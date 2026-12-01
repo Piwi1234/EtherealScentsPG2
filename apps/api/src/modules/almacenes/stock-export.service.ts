@@ -94,18 +94,17 @@ function buildAttributeValueMap(variante: VarianteRow): Map<string, string> {
   return map;
 }
 
-/** Excel no admite "/", "\", "?", "*", "[", "]", ":" en nombres de hoja, ni más de 31 caracteres —
- * se usa "／" (slash de ancho completo) en vez de "/" para mantener el formato "Cat/Subcat" legible. */
-function sheetName(rootName: string, subName: string, used: Set<string>): string {
-  const base = `${rootName}／${subName}`.replace(/[\\?*[\]:]/g, "-").slice(0, 31);
-  let name = base;
+/** Excel no admite "/", "\\", "?", "*", "[", "]", ":" en nombres de hoja, ni más de 31 caracteres; y no puede haber dos hojas con el mismo nombre. */
+function sheetName(base: string, used: Set<string>): string {
+  const limpio = (base.replace(/[\\/?*[\]:]/g, "-").trim() || "Sin categoría").slice(0, 31);
+  let name = limpio;
   let suffix = 2;
-  while (used.has(name)) {
-    const cut = base.slice(0, 31 - String(suffix).length - 1);
+  while (used.has(name.toLowerCase())) {
+    const cut = limpio.slice(0, 31 - String(suffix).length - 1);
     name = `${cut}~${suffix}`;
     suffix++;
   }
-  used.add(name);
+  used.add(name.toLowerCase());
   return name;
 }
 
@@ -251,74 +250,80 @@ export class StockExportService {
     );
   }
 
-  /** Una hoja por SUBcategoría (nombre "Categoría／Subcategoría"). Columnas fijas Almacén/Marca/
-   * Producto, después una por cada atributo marcado "mostrar en tarjeta" (o con precio propio) definido para esa
-   * subcategoría (propio o heredado de su raíz, en el orden de la tarjeta), y al final las columnas
-   * extra propias de cada export. */
+  /** Una hoja por CATEGORÍA (la raíz: Perfumes, Vapes...), con una columna «Subcategoría» para no llenar el Excel de hojas; los decants (ml)
+   * van aparte, en su propia hoja «Decants». Columnas fijas Almacén/Subcategoría/Marca/Producto, después una por cada atributo marcado
+   * «mostrar en tarjeta» (o con precio propio) de las categorías de esa hoja (propio o heredado de su raíz, en el orden de la tarjeta), y al
+   * final las columnas extra propias de cada export. Cada hoja va ordenada alfabéticamente por producto y, a igual nombre, por marca. */
   private async buildWorkbook(entries: ExportEntry[], extraColumns: ExtraColumn[], emptyMessage: string): Promise<Buffer> {
-    const porSubcategoria = new Map<string, { rootName: string; subName: string; parentId: string | null; entries: ExportEntry[] }>();
+    const categorias = await this.prisma.category.findMany({ select: { id: true, name: true, parentId: true } });
+    const categoriaPorId = new Map(categorias.map((c) => [c.id, c]));
+    const raizDe = (id: string | undefined): { id: string; name: string } | null => {
+      let actual = id ? categoriaPorId.get(id) : undefined;
+      let guardia = 0;
+      while (actual?.parentId && categoriaPorId.get(actual.parentId) && guardia++ < 20) actual = categoriaPorId.get(actual.parentId);
+      return actual ? { id: actual.id, name: actual.name } : null;
+    };
+
+    // Un grupo por categoría raíz, más uno para los decants.
+    const DECANTS = "__decants__";
+    const grupos = new Map<string, { nombre: string; entries: (ExportEntry & { subcategoria: string })[] }>();
     for (const entry of entries) {
       const category = entry.variante.product.category;
-      const subId = category?.id ?? "sin-categoria";
-      const grupo = porSubcategoria.get(subId);
-      if (grupo) grupo.entries.push(entry);
-      else
-        porSubcategoria.set(subId, {
-          rootName: "",
-          subName: category?.name ?? "Sin categoría",
-          parentId: category?.parentId ?? null,
-          entries: [entry],
-        });
+      const raiz = raizDe(category?.id);
+      const esDecant = entry.variante.unidad === "ML";
+      const clave = esDecant ? DECANTS : (raiz?.id ?? "sin-categoria");
+      const grupo = grupos.get(clave) ?? { nombre: esDecant ? "Decants" : (raiz?.name ?? "Sin categoría"), entries: [] };
+      // «Subcategoría» queda vacía si el producto está directo en la categoría raíz; en la hoja de decants sí se ve de cuál viene.
+      const subcategoria = category && (esDecant ? category.name : category.parentId ? category.name : "");
+      grupo.entries.push({ ...entry, subcategoria: subcategoria ?? "" });
+      grupos.set(clave, grupo);
     }
 
-    // rootName se resuelve aparte porque category.parent no viene en el include (para no duplicar la
-    // misma info en cada fila) — se busca una sola vez por cada subcategoría con datos.
-    const rootIds = Array.from(new Set(Array.from(porSubcategoria.values()).map((g) => g.parentId).filter((id): id is string => id !== null)));
-    const roots = rootIds.length > 0 ? await this.prisma.category.findMany({ where: { id: { in: rootIds } }, select: { id: true, name: true } }) : [];
-    const rootNameById = new Map(roots.map((r) => [r.id, r.name]));
-    for (const grupo of porSubcategoria.values()) {
-      grupo.rootName = grupo.parentId ? (rootNameById.get(grupo.parentId) ?? "") : "";
-    }
-
-    // Atributos de tarjeta de cada subcategoría: propios + heredados de su raíz, unificados por nombre.
-    const attributeColumnsBySub = new Map<string, string[]>();
-    for (const [subId, grupo] of porSubcategoria) {
-      const categoryIds = grupo.parentId ? [subId, grupo.parentId] : [subId];
-      const attributes = await this.prisma.attribute.findMany({
-        // Los de tarjeta y, siempre, los de precio propio (ej. Sabor en Vapes): cada fila del export es una variante, así que
-        // su valor es justo lo que distingue una fila de otra.
-        where: { categoryId: { in: categoryIds }, OR: [{ mostrarEnTarjeta: true }, { variantMode: AttributeVariantMode.PRICED_VARIANT }] },
-        select: { name: true, ordenTarjeta: true },
-        orderBy: { ordenTarjeta: "asc" },
-      });
-      const seen = new Map<string, number>();
-      for (const attr of attributes) {
-        if (!seen.has(attr.name)) seen.set(attr.name, attr.ordenTarjeta);
-      }
-      attributeColumnsBySub.set(
-        subId,
-        Array.from(seen.entries())
-          .sort((a, b) => a[1] - b[1])
-          .map(([name]) => name),
-      );
-    }
+    const comparar = (a: string, b: string) => a.localeCompare(b, "es", { sensitivity: "base" });
+    const ordenados = Array.from(grupos.entries()).sort((a, b) => {
+      if (a[0] === DECANTS) return 1;
+      if (b[0] === DECANTS) return -1;
+      return comparar(a[1].nombre, b[1].nombre);
+    });
 
     const wb = new ExcelJS.Workbook();
     wb.creator = "Ethereal Scents";
     wb.created = new Date();
-
     const usedSheetNames = new Set<string>();
-    const sorted = Array.from(porSubcategoria.entries()).sort((a, b) => {
-      const rootCmp = a[1].rootName.localeCompare(b[1].rootName);
-      return rootCmp !== 0 ? rootCmp : a[1].subName.localeCompare(b[1].subName);
-    });
 
-    for (const [subId, grupo] of sorted) {
-      const attributeNames = attributeColumnsBySub.get(subId) ?? [];
-      const sheet = wb.addWorksheet(sheetName(grupo.rootName, grupo.subName, usedSheetNames));
+    for (const [, grupo] of ordenados) {
+      // Atributos de tarjeta de las categorías de esta hoja (propias + heredadas de su raíz), unificados por nombre.
+      const categoryIds = new Set<string>();
+      for (const e of grupo.entries) {
+        let actual = e.variante.product.category ? categoriaPorId.get(e.variante.product.category.id) : undefined;
+        let guardia = 0;
+        while (actual && guardia++ < 20) {
+          categoryIds.add(actual.id);
+          actual = actual.parentId ? categoriaPorId.get(actual.parentId) : undefined;
+        }
+      }
+      const attributes = categoryIds.size
+        ? await this.prisma.attribute.findMany({
+            // Los de tarjeta y, siempre, los de precio propio (ej. Sabor en Vapes): cada fila del export es una variante, así que
+            // su valor es justo lo que distingue una fila de otra.
+            where: { categoryId: { in: Array.from(categoryIds) }, OR: [{ mostrarEnTarjeta: true }, { variantMode: AttributeVariantMode.PRICED_VARIANT }] },
+            select: { name: true, ordenTarjeta: true },
+            orderBy: { ordenTarjeta: "asc" },
+          })
+        : [];
+      const seen = new Map<string, number>();
+      for (const attr of attributes) {
+        if (!seen.has(attr.name)) seen.set(attr.name, attr.ordenTarjeta);
+      }
+      const attributeNames = Array.from(seen.entries())
+        .sort((a, b) => a[1] - b[1])
+        .map(([name]) => name);
+
+      const sheet = wb.addWorksheet(sheetName(grupo.nombre, usedSheetNames));
       const extrasDeHoja = extraColumns.filter((c) => !c.soloSiHayValor || grupo.entries.some((e) => e.extras[c.key]));
       sheet.columns = [
         { header: "Almacén", key: "almacen", width: 20 },
+        { header: "Subcategoría", key: "subcategoria", width: 22 },
         { header: "Marca", key: "marca", width: 22 },
         { header: "Producto", key: "producto", width: 32 },
         ...attributeNames.map((name, i) => ({ header: name, key: `attr${i}`, width: 18 })),
@@ -328,12 +333,17 @@ export class StockExportService {
       sheet.getRow(1).eachCell((cell) => (cell.fill = HEADER_FILL));
       sheet.views = [{ state: "frozen", ySplit: 1 }];
 
-      for (const entry of grupo.entries) {
+      // Alfabético por producto y, a igual nombre, por marca (el orden es estable: el resto conserva el de la consulta).
+      const filas = [...grupo.entries].sort(
+        (a, b) => comparar(a.variante.product.name, b.variante.product.name) || comparar(a.variante.product.brand?.name ?? "", b.variante.product.brand?.name ?? ""),
+      );
+      for (const entry of filas) {
         const valores = buildAttributeValueMap(entry.variante);
         const record: Record<string, string | number | null> = {
           almacen: entry.almacen,
           marca: entry.variante.product.brand?.name ?? "—",
           producto: entry.variante.product.name,
+          subcategoria: entry.subcategoria,
           ...entry.extras,
         };
         attributeNames.forEach((name, i) => {

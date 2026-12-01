@@ -695,9 +695,11 @@ export type StockResumenRow = {
 export type StockOrden = "producto" | "categoria" | "disponible" | "fisica" | "reservada" | "transito" | "valor" | "almacenes";
 
 export type StockResumen = Page<StockResumenRow> & {
-  indicadores: { productos: number; unidadesFisicas: number; reservadas: number; enTransito: number; reservadoTransito: number; sinDisponible: number; valorBs: number };
+  indicadores: { productos: number; unidadesFisicas: number; reservadas: number; enTransito: number; reservadoTransito: number; mlDecants: number; mlDecantsReservados: number; perfumesDecants: number; sinDisponible: number; valorBs: number };
   /** Productos y unidades por categoría (la propia del producto) con todos los filtros menos el de categoría: los conteos de los chips. */
   categorias: { categoryId: string; productos: number; unidades: number }[];
+  /** Productos en ml (decants) con esos filtros: el chip «Decants» (categoryId = "decants"). */
+  decants: number;
 };
 
 type ClienteRef = { id: string; nombre: string } | null;
