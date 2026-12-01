@@ -2,9 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { getCampanaActiva } from "./api";
+import type { TemaCampana } from "./types";
 
 /** Campaña activa ahora mismo en la tienda (ej. Black Friday): su nombre y sus fechas. */
-export type CampanaActiva = { nombre: string; descripcion: string | null; inicio: string; fin: string };
+export type CampanaActiva = { nombre: string; descripcion: string | null; tema: TemaCampana; envoltorioRegalo: boolean; inicio: string; fin: string };
+
+/** Los temas que se pueden elegir al crear o editar una campaña. */
+export const TEMAS_CAMPANA: { valor: TemaCampana; nombre: string; detalle: string }[] = [
+  { valor: "ESTANDAR", nombre: "Estándar", detalle: "Oscuro y dorado de siempre" },
+  { valor: "NOCHE_DE_INVIERNO", nombre: "Noche de invierno", detalle: "Navidad: azul marino, nieve y estrella" },
+];
+
+/** Clase que le da a una sección de la tienda los colores y adornos del tema de la campaña ("" = el estándar). */
+export const claseTemaCampana = (c: Pick<CampanaActiva, "tema"> | null | undefined): string => (c?.tema === "NOCHE_DE_INVIERNO" ? "campana-tema--invierno" : "");
 
 /** El texto de la campaña en la tienda: el que se le puso o, si no, el de siempre. */
 export const DESCRIPCION_CAMPANA_POR_DEFECTO = "Las mejores ofertas del año, hasta agotar stock.";
@@ -19,7 +29,7 @@ function cargar(): Promise<CampanaActiva | null> {
   if (cache && Date.now() - cache.at < TTL_MS) return Promise.resolve(cache.valor);
   if (!pendiente) {
     pendiente = getCampanaActiva()
-      .then((r) => (r.activa ? { nombre: r.nombre, descripcion: r.descripcion, inicio: r.inicio, fin: r.fin } : null))
+      .then((r) => (r.activa ? { nombre: r.nombre, descripcion: r.descripcion, tema: r.tema ?? "ESTANDAR", envoltorioRegalo: Boolean(r.envoltorioRegalo), inicio: r.inicio, fin: r.fin } : null))
       .catch(() => null)
       .then((valor) => {
         cache = { at: Date.now(), valor };

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { ApiError, actualizarDescripcionCampana, eliminarCampana, getCampanas, programarCampana, revertirCampana } from "../../../lib/api";
 import { Modal } from "../../../components/Modal";
 import { DESCRIPCION_CAMPANA_POR_DEFECTO } from "../../../lib/campana";
-import type { Campana, EstadoCampana } from "../../../lib/types";
+import { SelectorTemaCampana } from "../../../components/campanas/SelectorTemaCampana";
+import type { Campana, EstadoCampana, TemaCampana } from "../../../lib/types";
 
 const ESTADO: Record<EstadoCampana, { texto: string; clase: string }> = {
   BORRADOR: { texto: "Borrador", clase: "badge badge-muted" },
@@ -35,6 +36,8 @@ export default function CampanasPage() {
   // Edición del texto de una campaña (en cualquier estado: no toca precios ni fechas).
   const [editando, setEditando] = useState<Campana | null>(null);
   const [textoNuevo, setTextoNuevo] = useState("");
+  const [temaNuevo, setTemaNuevo] = useState<TemaCampana>("ESTANDAR");
+  const [regaloNuevo, setRegaloNuevo] = useState(false);
   const [guardandoTexto, setGuardandoTexto] = useState(false);
   const [errorTexto, setErrorTexto] = useState("");
 
@@ -43,7 +46,7 @@ export default function CampanasPage() {
     setGuardandoTexto(true);
     setErrorTexto("");
     try {
-      await actualizarDescripcionCampana(editando.id, textoNuevo.trim());
+      await actualizarDescripcionCampana(editando.id, textoNuevo.trim(), temaNuevo, regaloNuevo);
       setEditando(null);
       cargar();
     } catch (e) {
@@ -137,8 +140,8 @@ export default function CampanasPage() {
                     <td>
                       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
                         {(c.estado === "BORRADOR" || c.estado === "PROGRAMADA" || c.estado === "ACTIVA") && (
-                          <button type="button" className="action-btn" onClick={() => { setEditando(c); setTextoNuevo(c.descripcion ?? ""); setErrorTexto(""); }}>
-                            Editar texto
+                          <button type="button" className="action-btn" onClick={() => { setEditando(c); setTextoNuevo(c.descripcion ?? ""); setTemaNuevo(c.tema ?? "ESTANDAR"); setRegaloNuevo(Boolean(c.envoltorioRegalo)); setErrorTexto(""); }}>
+                            Texto y tema
                           </button>
                         )}
                         {c.estado === "BORRADOR" && (
@@ -167,13 +170,21 @@ export default function CampanasPage() {
       )}
 
       {editando && (
-        <Modal title={`Texto de «${editando.nombre}»`} onClose={() => setEditando(null)} maxWidth={520}>
+        <Modal title={`Texto y tema de «${editando.nombre}»`} onClose={() => setEditando(null)} maxWidth={520}>
           <div className="form-grid">
             <p className="cell-muted" style={{ margin: 0, fontSize: 13 }}>
               Es el texto que aparece debajo del nombre en el bloque del inicio y en la portada de la campaña. Se cambia en cualquier momento, aunque ya esté activa. Vacío =
               el texto de siempre.
             </p>
             <textarea className="field" rows={3} maxLength={200} value={textoNuevo} onChange={(e) => setTextoNuevo(e.target.value)} placeholder={DESCRIPCION_CAMPANA_POR_DEFECTO} aria-label="Texto de la campaña" />
+            <div>
+              <label className="filter-label">Tema de la tienda</label>
+              <SelectorTemaCampana valor={temaNuevo} onChange={setTemaNuevo} />
+            </div>
+            <label className="checkbox-row">
+              <input type="checkbox" checked={regaloNuevo} onChange={(e) => setRegaloNuevo(e.target.checked)} />
+              Mostrar el aviso «Envoltorio de regalo disponible en tu pedido»
+            </label>
             <p className="cell-muted" style={{ fontSize: 12, margin: 0 }}>{textoNuevo.length}/200 · en la tienda se actualiza en menos de un minuto.</p>
             {errorTexto && <p className="error-text">{errorTexto}</p>}
             <div className="form-actions">
@@ -181,7 +192,7 @@ export default function CampanasPage() {
                 Cancelar
               </button>
               <button type="button" className="button" disabled={guardandoTexto} onClick={guardarTexto}>
-                {guardandoTexto ? "Guardando..." : "Guardar texto"}
+                {guardandoTexto ? "Guardando..." : "Guardar"}
               </button>
             </div>
           </div>

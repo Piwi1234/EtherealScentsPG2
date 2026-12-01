@@ -268,6 +268,8 @@ export type DecantItem = Product & {
   };
 };
 
+/** Cómo se ve la campaña en la tienda: ESTANDAR (oscuro y dorado) o NOCHE_DE_INVIERNO (Navidad). */
+export type TemaCampana = "ESTANDAR" | "NOCHE_DE_INVIERNO";
 export type EstadoCampana = "BORRADOR" | "PROGRAMADA" | "ACTIVA" | "TERMINADA" | "REVERTIDA";
 export type TipoDescuentoCampana = "NINGUNO" | "PORCENTAJE" | "MONTO";
 
@@ -276,6 +278,8 @@ export type Campana = {
   id: string;
   nombre: string;
   descripcion: string | null;
+  tema: TemaCampana;
+  envoltorioRegalo: boolean;
   estado: EstadoCampana;
   inicio: string;
   fin: string;
@@ -291,6 +295,8 @@ export type Campana = {
 export type CampanaInput = {
   nombre: string;
   descripcion?: string;
+  tema?: TemaCampana;
+  envoltorioRegalo?: boolean;
   inicio: string;
   fin: string;
   tipoDescuento: TipoDescuentoCampana;
@@ -324,7 +330,7 @@ export type CampanaVistaPrevia = {
 };
 
 /** GET /catalog/campana: la campaña activa en la tienda, si hay. */
-export type CampanaPublica = { activa: false } | { activa: true; nombre: string; descripcion: string | null; inicio: string; fin: string };
+export type CampanaPublica = { activa: false } | { activa: true; nombre: string; descripcion: string | null; tema: TemaCampana; envoltorioRegalo: boolean; inicio: string; fin: string };
 
 export type DecantFiltros = {
   total: number;

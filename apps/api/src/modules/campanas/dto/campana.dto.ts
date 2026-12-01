@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsISO8601, IsNumber, IsOptional, IsString, IsUUID, MaxLength, Max, Min, MinLength, ValidateNested } from "class-validator";
-import { TipoDescuentoCampana } from "@app/database";
+import { TemaCampana, TipoDescuentoCampana } from "@app/database";
 
 export class AlcanceCampanaDto {
   @ApiPropertyOptional({ description: "Categoría (incluye sus subcategorías)." })
@@ -90,17 +90,37 @@ export class CrearCampanaDto extends VistaPreviaCampanaDto {
   @MaxLength(200)
   descripcion?: string;
 
+  @ApiPropertyOptional({ enum: TemaCampana, description: "Cómo se ve la campaña en la tienda. Por defecto, el estándar (oscuro y dorado)." })
+  @IsOptional()
+  @IsEnum(TemaCampana)
+  tema?: TemaCampana;
+
+  @ApiPropertyOptional({ description: "Muestra en la tienda el aviso de envoltorio de regalo. Por defecto, no." })
+  @IsOptional()
+  @IsBoolean()
+  envoltorioRegalo?: boolean;
+
   @ApiPropertyOptional({ description: "true = crearla ya programada (si el inicio ya pasó, se aplica al instante)." })
   @IsOptional()
   @IsBoolean()
   programar?: boolean;
 }
 
-/** Cambia solo el texto de la campaña (se puede en cualquier estado: no toca precios ni fechas). */
+/** Cambia solo el texto y el tema de la campaña (se puede en cualquier estado: no toca precios ni fechas). */
 export class ActualizarDescripcionDto {
   @ApiPropertyOptional({ description: "Texto nuevo; vacío o ausente = volver al de siempre." })
   @IsOptional()
   @IsString()
   @MaxLength(200)
   descripcion?: string;
+
+  @ApiPropertyOptional({ enum: TemaCampana, description: "Tema nuevo; ausente = no se cambia." })
+  @IsOptional()
+  @IsEnum(TemaCampana)
+  tema?: TemaCampana;
+
+  @ApiPropertyOptional({ description: "Activa o desactiva el aviso de envoltorio de regalo; ausente = no se cambia." })
+  @IsOptional()
+  @IsBoolean()
+  envoltorioRegalo?: boolean;
 }

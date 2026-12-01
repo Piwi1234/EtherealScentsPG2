@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, crearCampana, getBrands, getCategories, vistaPreviaCampana } from "../../../../lib/api";
-import type { Brand, Category, CampanaInput, CampanaVistaPrevia, TipoDescuentoCampana } from "../../../../lib/types";
+import type { Brand, Category, CampanaInput, CampanaVistaPrevia, TemaCampana, TipoDescuentoCampana } from "../../../../lib/types";
 import { Selector } from "../../../../components/stock/ExistenciasLista";
 import { DESCRIPCION_CAMPANA_POR_DEFECTO } from "../../../../lib/campana";
+import { SelectorTemaCampana } from "../../../../components/campanas/SelectorTemaCampana";
 
 type Alcance = "CATEGORIA" | "CODIGOS";
 
@@ -33,6 +34,8 @@ export default function NuevaCampanaPage() {
 
   const [nombre, setNombre] = useState("BLACK FRIDAY");
   const [descripcion, setDescripcion] = useState("");
+  const [tema, setTema] = useState<TemaCampana>("ESTANDAR");
+  const [envoltorioRegalo, setEnvoltorioRegalo] = useState(false);
   const [tipo, setTipo] = useState<TipoDescuentoCampana>("PORCENTAJE");
   const [valor, setValor] = useState("20");
   const [alcanceTipo, setAlcanceTipo] = useState<Alcance>("CATEGORIA");
@@ -104,7 +107,7 @@ export default function NuevaCampanaPage() {
     setGuardando(true);
     setError("");
     try {
-      await crearCampana({ nombre: nombre.trim(), descripcion: descripcion.trim() || undefined, inicio: aIso(inicio), fin: aIso(fin), ...solicitud, programar });
+      await crearCampana({ nombre: nombre.trim(), descripcion: descripcion.trim() || undefined, tema, envoltorioRegalo, inicio: aIso(inicio), fin: aIso(fin), ...solicitud, programar });
       router.push("/dashboard/campanas");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
@@ -246,6 +249,15 @@ export default function NuevaCampanaPage() {
               <textarea className="field" rows={2} value={descripcion} maxLength={200} onChange={(e) => setDescripcion(e.target.value)} placeholder={DESCRIPCION_CAMPANA_POR_DEFECTO} />
               <p className="cell-muted" style={{ fontSize: 12, margin: "4px 0 0" }}>Aparece debajo del nombre en el bloque del inicio y en la portada de la campaña. Vacío = el texto de siempre.</p>
             </div>
+            <div>
+              <label className="filter-label">Tema de la tienda</label>
+              <SelectorTemaCampana valor={tema} onChange={setTema} />
+              <p className="cell-muted" style={{ fontSize: 12, margin: "4px 0 0" }}>Cambia los colores y adornos del bloque del inicio, la barra de arriba y la portada de la campaña.</p>
+            </div>
+            <label className="checkbox-row">
+              <input type="checkbox" checked={envoltorioRegalo} onChange={(e) => setEnvoltorioRegalo(e.target.checked)} />
+              Mostrar el aviso «Envoltorio de regalo disponible en tu pedido»
+            </label>
             <p className="cell-muted" style={{ fontSize: 12, margin: 0 }}>La hora es la de la tienda (GMT-4). Al terminar, los precios vuelven solos a lo que tenían.</p>
           </div>
         </div>

@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { apiGet, getBrands, getCasaMatrizLogo, getHistoriaDestacada, getLandingImages, getPublicCombos, getPublicDecants } from "../../lib/api";
 import { brandLinkHref, descuentoPct, getContrastTextColor, offerVariantEntries, productImageSrc } from "../../lib/catalog-display";
-import { descripcionCampana, rangoCampana, useCampana } from "../../lib/campana";
+import { claseTemaCampana, descripcionCampana, rangoCampana, useCampana } from "../../lib/campana";
 import { HISTORIA_CATEGORIA_LABELS, historiaImageSrc, historiaParagraphs, renderHistoriaInline } from "../../lib/historia-display";
 import type { Attribute, Brand, CarouselImage, Category, Combo, ContactoInfo, DecantItem, HistoriaDetalle, Page, Product } from "../../lib/types";
 import { LandingNavbar } from "../../components/landing/LandingNavbar";
@@ -16,6 +16,8 @@ import { HomeCombos } from "../../components/landing/HomeCombos";
 import { CampanaCountdown } from "../../components/landing/CampanaCountdown";
 import { ComboCard } from "../../components/landing/ComboCard";
 import { DecantCard } from "../../components/landing/DecantCard";
+import { EstrellaCampana, NieveCampana, NombreCampana } from "../../components/landing/NieveCampana";
+import { AvisoRegaloCampana } from "../../components/landing/AvisoRegaloCampana";
 
 const OFFERS_SLIDE_SIZE = 5;
 const OFFERS_SLIDE_SIZE_MOBILE = 2;
@@ -595,13 +597,15 @@ export function HomeClient({
       </section>
 
       {/* ================= 3. Descuento y Ofertas ================= */}
-      <section id="catalogo" className={`landing-section landing-section--offers-dark${campana ? " landing-section--campana" : ""}`}>
+      <section id="catalogo" className={`landing-section landing-section--offers-dark${campana ? ` landing-section--campana ${claseTemaCampana(campana)}` : ""}`}>
+        {campana?.tema === "NOCHE_DE_INVIERNO" && <NieveCampana />}
         <div className="landing-container">
           {campana ? (
             <div className="campana-cabecera">
               <div>
+                {campana.tema === "NOCHE_DE_INVIERNO" && <EstrellaCampana />}
                 <p className="landing-eyebrow">Campaña · {rangoCampana(campana.inicio, campana.fin)}</p>
-                <h2 className="landing-section-title campana-titulo">{campana.nombre}</h2>
+                <h2 className="landing-section-title campana-titulo"><NombreCampana nombre={campana.nombre} invierno={campana.tema === "NOCHE_DE_INVIERNO"} /></h2>
                 <p className="landing-section-lead">{descripcionCampana(campana)}</p>
               </div>
               <CampanaCountdown fin={campana.fin} variante="bloque" />
@@ -792,6 +796,8 @@ export function HomeClient({
               </button>
             </div>
           )}
+
+          {campana?.envoltorioRegalo && <AvisoRegaloCampana />}
 
           {offersTotal > 0 && (
             <div className="landing-offers-channel-cta">
