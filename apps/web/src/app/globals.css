@@ -13250,19 +13250,6 @@ input.field--sin-flechas::-webkit-inner-spin-button {
   color: var(--es-gold);
 }
 
-.campana-barra.campana-tema--invierno {
-  color: #0d1730;
-}
-
-.campana-barra.campana-tema--invierno .campana-barra-tiempo {
-  background: #0d1730;
-  color: #fff;
-}
-
-.campana-barra.campana-tema--invierno .campana-barra-enlace {
-  color: #0d1730;
-}
-
 .campana-hero.campana-tema--invierno {
   position: relative;
   overflow: hidden;
@@ -13380,7 +13367,7 @@ input.field--sin-flechas::-webkit-inner-spin-button {
 }
 
 
-/* Detalles en rojo vino (#8A263B) del tema de invierno: moños en las tarjetas, etiqueta de descuento y el cronómetro de la barra. */
+/* Detalles en rojo vino (#8A263B) del tema de invierno: moños en las tarjetas y etiqueta de descuento. */
 .landing-section--campana.campana-tema--invierno .landing-product-image-wrap::after {
   content: "";
   position: absolute;
@@ -13400,11 +13387,67 @@ input.field--sin-flechas::-webkit-inner-spin-button {
   color: #fff;
 }
 
-.campana-barra.campana-tema--invierno .campana-barra-tiempo {
-  background: #8a263b;
-  color: #fff;
-}
-
 .campana-tema--invierno .campana-estrella i {
   background: linear-gradient(90deg, transparent, #8a263b 30%, var(--es-gold) 50%, #8a263b 70%, transparent);
+}
+
+
+/* Barra superior de la campaña de invierno: rojo vino con texto dorado y blanco, cronómetro dorado, costura punteada y nieve. */
+.campana-barra.campana-tema--invierno {
+  position: relative;
+  overflow: hidden;
+  padding: 11px 16px 13px;
+  background: linear-gradient(90deg, #6a1a2b 0%, #8a263b 50%, #6a1a2b 100%);
+  color: #f3dfe3;
+}
+
+.campana-barra.campana-tema--invierno::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle at 5% 9px, rgba(255, 255, 255, 0.5) 2px, transparent 2.6px), radial-gradient(circle at 16% 24px, rgba(255, 255, 255, 0.45) 1.5px, transparent 2px),
+    radial-gradient(circle at 81% 12px, rgba(255, 255, 255, 0.5) 2px, transparent 2.6px), radial-gradient(circle at 93% 22px, rgba(255, 255, 255, 0.45) 1.5px, transparent 2px);
+}
+
+.campana-barra.campana-tema--invierno::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  border-bottom: 1px dashed rgba(233, 216, 176, 0.65);
+  pointer-events: none;
+}
+
+.campana-barra.campana-tema--invierno .campana-barra-nombre {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #ecdcb4;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.campana-barra.campana-tema--invierno .campana-barra-nombre::before,
+.campana-barra.campana-tema--invierno .campana-barra-nombre::after {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ecdcb4'%3E%3Cpath d='M12 1l2.2 6.8L21 10l-6.8 2.2L12 19l-2.2-6.8L3 10l6.8-2.2z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.campana-barra.campana-tema--invierno .campana-barra-tiempo {
+  padding: 3px 14px;
+  border-radius: 999px;
+  background: #ecdcb4;
+  color: #4a1220;
+  font-weight: 800;
+}
+
+.campana-barra.campana-tema--invierno .campana-barra-enlace {
+  color: #fff;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.55);
 }

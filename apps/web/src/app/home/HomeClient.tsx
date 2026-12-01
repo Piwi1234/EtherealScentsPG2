@@ -144,6 +144,7 @@ export function HomeClient({
   const offersFrameRef = useRef<HTMLDivElement>(null);
   const [offersHeight, setOffersHeight] = useState<number | null>(null);
   const offersAlturaMaxRef = useRef(0);
+  const columnasMedidasRef = useRef<number | null>(null);
   // null = todavía no se sabe (ver el layout effect de más abajo) — se trata igual que "sí es
   // mobile" en todo lo que decide CUÁNTOS productos entran por página del carrusel de abajo (ver
   // offersSlideSize): un server no tiene forma de saber el ancho real del dispositivo, así que el
@@ -433,6 +434,13 @@ export function HomeClient({
       offersAlturaMaxRef.current = 0;
       measure();
     };
+    // Al cruzar un punto de corte (5 → 3 → 2 columnas) el evento de resize llega ANTES de que React redistribuya las tarjetas: esa medida
+    // todavía es la de la distribución vieja en un ancho nuevo (tarjetas desbordadas a más filas) y, al conservarse el mayor alto visto, el
+    // bloque se quedaba altísimo, con las flechas perdidas a la mitad de ese alto. Por eso, cuando cambian las columnas se empieza de cero.
+    if (columnasMedidasRef.current !== offersColumns) {
+      columnasMedidasRef.current = offersColumns;
+      offersAlturaMaxRef.current = 0;
+    }
     measure();
     window.addEventListener("resize", alRedimensionar);
     return () => window.removeEventListener("resize", alRedimensionar);
