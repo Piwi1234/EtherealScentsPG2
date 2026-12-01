@@ -22,6 +22,7 @@ import type {
   CuentaPorCobrarGrupo,
   Campana,
   CampanaInput,
+  TemaCampana,
   CampanaPublica,
   CampanaVistaPrevia,
   DecantDetalle,
@@ -1608,8 +1609,8 @@ export function programarCampana(id: string) {
   return apiPost<Campana>(`/campanas/${id}/programar`, {});
 }
 
-export function actualizarDescripcionCampana(id: string, descripcion: string) {
-  return apiPatch<Campana>(`/campanas/${id}/descripcion`, { descripcion });
+export function actualizarDescripcionCampana(id: string, descripcion: string, tema?: TemaCampana, envoltorioRegalo?: boolean) {
+  return apiPatch<Campana>(`/campanas/${id}/descripcion`, { descripcion, ...(tema ? { tema } : {}), ...(envoltorioRegalo !== undefined ? { envoltorioRegalo } : {}) });
 }
 
 export function revertirCampana(id: string) {

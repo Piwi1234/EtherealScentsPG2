@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { apiGet, getBrands, getCasaMatrizLogo, getHistoriaDestacada, getLandingImages, getPublicCombos, getPublicDecants } from "../../lib/api";
 import { brandLinkHref, descuentoPct, getContrastTextColor, offerVariantEntries, productImageSrc } from "../../lib/catalog-display";
-import { descripcionCampana, rangoCampana, useCampana } from "../../lib/campana";
+import { claseTemaCampana, descripcionCampana, rangoCampana, useCampana } from "../../lib/campana";
 import { HISTORIA_CATEGORIA_LABELS, historiaImageSrc, historiaParagraphs, renderHistoriaInline } from "../../lib/historia-display";
 import type { Attribute, Brand, CarouselImage, Category, Combo, ContactoInfo, DecantItem, HistoriaDetalle, Page, Product } from "../../lib/types";
 import { LandingNavbar } from "../../components/landing/LandingNavbar";
@@ -16,6 +16,8 @@ import { HomeCombos } from "../../components/landing/HomeCombos";
 import { CampanaCountdown } from "../../components/landing/CampanaCountdown";
 import { ComboCard } from "../../components/landing/ComboCard";
 import { DecantCard } from "../../components/landing/DecantCard";
+import { EstrellaCampana, NieveCampana, NombreCampana } from "../../components/landing/NieveCampana";
+import { AvisoRegaloCampana } from "../../components/landing/AvisoRegaloCampana";
 
 const OFFERS_SLIDE_SIZE = 5;
 const OFFERS_SLIDE_SIZE_MOBILE = 2;
@@ -142,6 +144,7 @@ export function HomeClient({
   const offersFrameRef = useRef<HTMLDivElement>(null);
   const [offersHeight, setOffersHeight] = useState<number | null>(null);
   const offersAlturaMaxRef = useRef(0);
+  const columnasMedidasRef = useRef<number | null>(null);
   // null = todavía no se sabe (ver el layout effect de más abajo) — se trata igual que "sí es
   // mobile" en todo lo que decide CUÁNTOS productos entran por página del carrusel de abajo (ver
   // offersSlideSize): un server no tiene forma de saber el ancho real del dispositivo, así que el
@@ -431,6 +434,13 @@ export function HomeClient({
       offersAlturaMaxRef.current = 0;
       measure();
     };
+    // Al cruzar un punto de corte (5 → 3 → 2 columnas) el evento de resize llega ANTES de que React redistribuya las tarjetas: esa medida
+    // todavía es la de la distribución vieja en un ancho nuevo (tarjetas desbordadas a más filas) y, al conservarse el mayor alto visto, el
+    // bloque se quedaba altísimo, con las flechas perdidas a la mitad de ese alto. Por eso, cuando cambian las columnas se empieza de cero.
+    if (columnasMedidasRef.current !== offersColumns) {
+      columnasMedidasRef.current = offersColumns;
+      offersAlturaMaxRef.current = 0;
+    }
     measure();
     window.addEventListener("resize", alRedimensionar);
     return () => window.removeEventListener("resize", alRedimensionar);
@@ -595,13 +605,15 @@ export function HomeClient({
       </section>
 
       {/* ================= 3. Descuento y Ofertas ================= */}
-      <section id="catalogo" className={`landing-section landing-section--offers-dark${campana ? " landing-section--campana" : ""}`}>
+      <section id="catalogo" className={`landing-section landing-section--offers-dark${campana ? ` landing-section--campana ${claseTemaCampana(campana)}` : ""}`}>
+        {campana?.tema === "NOCHE_DE_INVIERNO" && <NieveCampana />}
         <div className="landing-container">
           {campana ? (
             <div className="campana-cabecera">
               <div>
+                {campana.tema === "NOCHE_DE_INVIERNO" && <EstrellaCampana />}
                 <p className="landing-eyebrow">Campaña · {rangoCampana(campana.inicio, campana.fin)}</p>
-                <h2 className="landing-section-title campana-titulo">{campana.nombre}</h2>
+                <h2 className="landing-section-title campana-titulo"><NombreCampana nombre={campana.nombre} invierno={campana.tema === "NOCHE_DE_INVIERNO"} /></h2>
                 <p className="landing-section-lead">{descripcionCampana(campana)}</p>
               </div>
               <CampanaCountdown fin={campana.fin} variante="bloque" />
@@ -792,6 +804,8 @@ export function HomeClient({
               </button>
             </div>
           )}
+
+          {campana?.envoltorioRegalo && <AvisoRegaloCampana />}
 
           {offersTotal > 0 && (
             <div className="landing-offers-channel-cta">

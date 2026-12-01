@@ -50,7 +50,7 @@ export class CampanasController {
   @Patch(":id/descripcion")
   @ApiOperation({ summary: "Cambia el texto de la campaña en la tienda (en cualquier estado)." })
   actualizarDescripcion(@Param("id", ParseUUIDPipe) id: string, @Body() dto: ActualizarDescripcionDto) {
-    return this.campanas.actualizarDescripcion(id, dto.descripcion);
+    return this.campanas.actualizarDescripcion(id, dto.descripcion, dto.tema, dto.envoltorioRegalo);
   }
 
   @Post(":id/programar")

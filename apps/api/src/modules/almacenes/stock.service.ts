@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { EstadoEnvio, EstadoProforma, EstadoSolicitudStock, OrigenAsignacion, Prisma, TipoProforma } from "@app/database";
+import { EstadoEnvio, EstadoProforma, EstadoSolicitudStock, OrigenAsignacion, Prisma, TipoProforma, UnidadVariante } from "@app/database";
 import { getPagination } from "@app/shared";
 import { PrismaService } from "../../common/prisma.service";
 import { normalizarBusqueda } from "../../common/busqueda";
@@ -154,7 +154,9 @@ export class StockService {
     dir?: string;
   }) {
     const { page, pageSize, skip, take } = getPagination({ page: query.page ?? "1", pageSize: query.pageSize ?? "20" });
-    const categoryIds = query.categoryId ? await this.collectCategoryIds(query.categoryId) : undefined;
+    // «decants» no es una categoría: es el filtro de los ml de decants (variantes en ml), que van aparte de las categorías.
+    const soloDecants = query.categoryId === "decants";
+    const categoryIds = query.categoryId && !soloDecants ? await this.collectCategoryIds(query.categoryId) : undefined;
 
     // La categoría NO entra en este filtro: se aplica más abajo, en memoria, para poder contar cuántos productos hay en cada
     // categoría con el resto de los filtros puestos (los conteos de los chips de categoría).
@@ -250,6 +252,7 @@ export class StockService {
     // Productos y unidades por categoría (la propia del producto), con todos los filtros menos el de categoría.
     const conteo = new Map<string, { categoryId: string; productos: number; unidades: number }>();
     for (const f of conVariante) {
+      if (f.variante.unidad === UnidadVariante.ML) continue;
       const c = conteo.get(f.variante.product.categoryId) ?? { categoryId: f.variante.product.categoryId, productos: 0, unidades: 0 };
       c.productos += 1;
       c.unidades += f.cantidadFisica;
@@ -257,14 +260,26 @@ export class StockService {
     }
 
     const categoriaSet = categoryIds ? new Set(categoryIds) : null;
-    const filtradas = categoriaSet ? conVariante.filter((f) => categoriaSet.has(f.variante.product.categoryId)) : conVariante;
+    const decantsTotal = conVariante.filter((f) => f.variante.unidad === UnidadVariante.ML).length;
+    // Una categoría trae solo sus piezas (los decants se ven con su propio filtro); «Todas» trae todo.
+    const filtradas = soloDecants
+      ? conVariante.filter((f) => f.variante.unidad === UnidadVariante.ML)
+      : categoriaSet
+        ? conVariante.filter((f) => categoriaSet.has(f.variante.product.categoryId) && f.variante.unidad !== UnidadVariante.ML)
+        : conVariante;
 
+    // Unidades (frascos, vapes…) por un lado y ml de decants por otro: sumar piezas con mililitros no significa nada.
+    const piezas = filtradas.filter((f) => f.variante.unidad !== UnidadVariante.ML);
+    const decants = filtradas.filter((f) => f.variante.unidad === UnidadVariante.ML);
     const indicadores = {
       productos: filtradas.length,
-      unidadesFisicas: filtradas.reduce((n, f) => n + f.cantidadFisica, 0),
-      reservadas: filtradas.reduce((n, f) => n + f.cantidadReservada, 0),
-      enTransito: filtradas.reduce((n, f) => n + f.cantidadEnTransito, 0),
-      reservadoTransito: filtradas.reduce((n, f) => n + f.cantidadReservadaTransito, 0),
+      unidadesFisicas: piezas.reduce((n, f) => n + f.cantidadFisica, 0),
+      reservadas: piezas.reduce((n, f) => n + f.cantidadReservada, 0),
+      enTransito: piezas.reduce((n, f) => n + f.cantidadEnTransito, 0),
+      reservadoTransito: piezas.reduce((n, f) => n + f.cantidadReservadaTransito, 0),
+      mlDecants: decants.reduce((n, f) => n + f.cantidadFisica, 0),
+      mlDecantsReservados: decants.reduce((n, f) => n + f.cantidadReservada, 0),
+      perfumesDecants: decants.length,
       sinDisponible: filtradas.filter((f) => f.disponible <= 0).length,
       valorBs: Math.round(filtradas.reduce((n, f) => n + f.valorBs, 0) * 100) / 100,
     };
@@ -302,7 +317,7 @@ export class StockService {
       return cmp * dir || porProducto(a, b);
     });
 
-    return { items: ordenadas.slice(skip, skip + take), total: ordenadas.length, page, pageSize, indicadores, categorias: Array.from(conteo.values()) };
+    return { items: ordenadas.slice(skip, skip + take), total: ordenadas.length, page, pageSize, indicadores, categorias: Array.from(conteo.values()), decants: decantsTotal };
   }
 
   /**

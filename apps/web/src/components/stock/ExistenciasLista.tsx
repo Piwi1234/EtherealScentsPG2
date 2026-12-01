@@ -376,7 +376,8 @@ export function ExistenciasLista({
   const descendientes = (id: string): string[] => [id, ...(hijasDe.get(id) ?? []).flatMap((h) => descendientes(h.id))];
   const conteoPropio = new Map((page?.categorias ?? []).map((c) => [c.categoryId, c]));
   const conteoDe = (id: string) => descendientes(id).reduce((n, d) => n + (conteoPropio.get(d)?.productos ?? 0), 0);
-  const totalProductos = (page?.categorias ?? []).reduce((n, c) => n + c.productos, 0);
+  const decants = page?.decants ?? 0;
+  const totalProductos = (page?.categorias ?? []).reduce((n, c) => n + c.productos, 0) + decants;
 
   const raices = categories.filter((c) => c.parentId === null).sort((a, b) => a.orden - b.orden || a.name.localeCompare(b.name));
   const seleccionada = categories.find((c) => c.id === categoryId) ?? null;
@@ -384,7 +385,7 @@ export function ExistenciasLista({
   const subcategorias = raizSeleccionada ? (hijasDe.get(raizSeleccionada.id) ?? []).filter((c) => conteoDe(c.id) > 0 || c.id === categoryId) : [];
 
   // Marcas: las enlazadas a la categoría elegida (o a alguna de sus hijas); sin categoría, todas.
-  const marcas = categoryId
+  const marcas = categoryId && categoryId !== "decants"
     ? brands.filter((b) => b.categories.some((bc) => descendientes(categoryId).includes(bc.categoryId)))
     : brands;
 
@@ -512,6 +513,11 @@ export function ExistenciasLista({
               {c.name} <b>{conteoDe(c.id)}</b>
             </button>
           ))}
+        {(decants > 0 || categoryId === "decants") && (
+          <button type="button" className={`ex-chip${categoryId === "decants" ? " ex-chip--on" : ""}`} onClick={() => onCategory("decants")}>
+            Decants <b>{decants}</b>
+          </button>
+        )}
       </div>
       {raizSeleccionada && subcategorias.length > 0 && (
         <div className="ex-chips ex-chips--sub" role="group" aria-label={`Subcategorías de ${raizSeleccionada.name}`}>

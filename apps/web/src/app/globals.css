@@ -11101,7 +11101,9 @@ body:has(.landing-filters-drawer) .landing-cart-fab { display: none; }
 
 .ex-kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Una columna por tarjeta: 4, o 5 cuando hay ml de decants. */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   margin-bottom: 18px;
   border: 1px solid var(--color-divider);
   border-radius: 14px;
@@ -11147,6 +11149,7 @@ body:has(.landing-filters-drawer) .landing-cart-fab { display: none; }
 
 @media (max-width: 900px) {
   .ex-kpis {
+    grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ex-kpis > div:nth-child(2) {
@@ -13071,4 +13074,380 @@ input.field--sin-flechas::-webkit-outer-spin-button,
 input.field--sin-flechas::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
+}
+
+
+/* ---- Selector de tema de campaña (gestión) ---- */
+.tema-campana-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tema-campana {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--color-divider);
+  border-radius: 10px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.tema-campana:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-divider));
+}
+
+.tema-campana--on {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.tema-campana-mini {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 5px;
+  height: 64px;
+  padding: 8px;
+  border-radius: 6px;
+}
+
+.tema-campana-mini i {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+}
+
+.tema-campana strong {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.tema-campana small {
+  font-size: 11.5px;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+
+
+/* ---- Tema «Noche de invierno» (Navidad): azul marino con plata, dorado, nieve y estrella. Se suma a .landing-section--campana / .campana-hero /
+   .campana-barra con la clase campana-tema--invierno. ---- */
+.campana-nieve {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.campana-copo {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  background: #e8eefc;
+  opacity: 0.6;
+  animation: campana-caer var(--dur, 18s) linear var(--delay, 0s) infinite;
+}
+
+@keyframes campana-caer {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(var(--deriva, 20px), 1100px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .campana-copo {
+    animation: none;
+    top: var(--y, 20%);
+  }
+}
+
+@media (max-width: 700px) {
+  .campana-copo:nth-child(n + 20) {
+    display: none;
+  }
+}
+
+.campana-estrella {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  color: var(--es-gold);
+}
+
+.campana-estrella i {
+  display: block;
+  width: 120px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--es-gold), transparent);
+}
+
+.landing-section--campana.campana-tema--invierno {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(900px 420px at 50% -80px, #1c2f5e 0%, transparent 70%), linear-gradient(180deg, #0d1730 0%, #080e1d 75%);
+}
+
+.campana-tema--invierno .landing-container {
+  position: relative;
+  z-index: 1;
+}
+
+.campana-tema--invierno .campana-titulo {
+  font-family: var(--font-playfair-display), Georgia, serif;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #f4f6fb;
+}
+
+.campana-tema--invierno .campana-titulo-acento {
+  color: var(--es-gold);
+}
+
+.campana-tema--invierno .campana-caja {
+  border-color: rgba(201, 169, 110, 0.5);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.campana-tema--invierno .campana-caja--seg {
+  border-color: var(--es-gold);
+}
+
+.campana-tema--invierno .campana-etiqueta,
+.campana-tema--invierno .campana-filtros-etiqueta,
+.campana-tema--invierno .campana-orden {
+  color: #8d9bbd;
+}
+
+.campana-tema--invierno .landing-section-lead {
+  color: #b8c3dc;
+}
+
+.campana-tema--invierno .landing-pill {
+  border-color: #2c3d68;
+}
+
+.campana-tema--invierno .landing-pill-active {
+  border-color: var(--es-gold);
+}
+
+.landing-section--campana.campana-tema--invierno .landing-product-offer-badge {
+  background: linear-gradient(180deg, #e0c689, #c9a96e);
+  color: #0d1730;
+}
+
+.campana-tema--invierno .landing-product-save {
+  color: var(--es-gold);
+}
+
+.campana-hero.campana-tema--invierno {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(800px 380px at 50% -60px, #22386c 0%, transparent 70%), linear-gradient(180deg, #0d1730, #080e1d);
+}
+
+.campana-hero.campana-tema--invierno .landing-container {
+  position: relative;
+  z-index: 1;
+}
+
+.campana-hero.campana-tema--invierno .campana-hero-titulo {
+  font-family: var(--font-playfair-display), Georgia, serif;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #f4f6fb;
+}
+
+.campana-hero.campana-tema--invierno .campana-titulo-acento {
+  color: var(--es-gold);
+}
+
+.campana-hero.campana-tema--invierno .campana-hero-texto {
+  color: #b8c3dc;
+}
+
+.campana-hero.campana-tema--invierno .campana-caja {
+  border-color: rgba(201, 169, 110, 0.5);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.campana-hero.campana-tema--invierno .campana-caja--seg {
+  border-color: var(--es-gold);
+}
+
+
+/* Guirnalda del tema de invierno: un festón con bolas doradas, plateadas y azules y una estrella, que se repite a todo el ancho. */
+.campana-guirnalda {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  height: 64px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='64' viewBox='0 0 320 64'%3E%3Cpath d='M0 8Q160 56 320 8' fill='none' stroke='%236f86b8' stroke-width='2'/%3E%3Cpath d='M0 8Q160 56 320 8' fill='none' stroke='%23c9a96e' stroke-width='1' stroke-dasharray='2 7' opacity='.85'/%3E%3Cline x1='48' y1='20' x2='48' y2='27' stroke='%237d92c4' stroke-width='1'/%3E%3Crect x='45' y='24' width='6' height='3' rx='1' fill='%23c9a96e'/%3E%3Ccircle cx='48' cy='33' r='6.5' fill='%23c9a96e'/%3E%3Ccircle cx='46' cy='31' r='1.8' fill='%23ffffff' opacity='.55'/%3E%3Cline x1='112' y1='30' x2='112' y2='37' stroke='%237d92c4' stroke-width='1'/%3E%3Crect x='109' y='34' width='6' height='3' rx='1' fill='%23c9a96e'/%3E%3Ccircle cx='112' cy='43' r='6.5' fill='%23dfe6f2'/%3E%3Ccircle cx='110' cy='41' r='1.8' fill='%23ffffff' opacity='.55'/%3E%3Cline x1='208' y1='30' x2='208' y2='37' stroke='%237d92c4' stroke-width='1'/%3E%3Crect x='205' y='34' width='6' height='3' rx='1' fill='%23c9a96e'/%3E%3Ccircle cx='208' cy='43' r='6.5' fill='%234d79d6'/%3E%3Ccircle cx='206' cy='41' r='1.8' fill='%23ffffff' opacity='.55'/%3E%3Cline x1='272' y1='20' x2='272' y2='27' stroke='%237d92c4' stroke-width='1'/%3E%3Crect x='269' y='24' width='6' height='3' rx='1' fill='%23c9a96e'/%3E%3Ccircle cx='272' cy='33' r='6.5' fill='%238A263B'/%3E%3Ccircle cx='270' cy='31' r='1.8' fill='%23ffffff' opacity='.55'/%3E%3Cpath d='M80 26 C69 16 61 21 64 27 C67 33 75 32 80 26z' fill='%238A263B'/%3E%3Cpath d='M80 26 C91 16 99 21 96 27 C93 33 85 32 80 26z' fill='%238A263B'/%3E%3Cpath d='M78 28 L73 39 L78 36 L80 40z' fill='%236e1c2e'/%3E%3Cpath d='M82 28 L87 39 L82 36 L80 40z' fill='%236e1c2e'/%3E%3Cpath d='M68 25 C71 22 74 23 76 25' stroke='%23c46b80' stroke-width='1' fill='none' opacity='.7'/%3E%3Ccircle cx='80' cy='26' r='3.2' fill='%23a8344d'/%3E%3Cpath d='M240 26 C229 16 221 21 224 27 C227 33 235 32 240 26z' fill='%238A263B'/%3E%3Cpath d='M240 26 C251 16 259 21 256 27 C253 33 245 32 240 26z' fill='%238A263B'/%3E%3Cpath d='M238 28 L233 39 L238 36 L240 40z' fill='%236e1c2e'/%3E%3Cpath d='M242 28 L247 39 L242 36 L240 40z' fill='%236e1c2e'/%3E%3Cpath d='M228 25 C231 22 234 23 236 25' stroke='%23c46b80' stroke-width='1' fill='none' opacity='.7'/%3E%3Ccircle cx='240' cy='26' r='3.2' fill='%23a8344d'/%3E%3Cpath d='M160 33l2.4 5.6 5.6 2.4 -5.6 2.4 -2.4 5.6 -2.4 -5.6 -5.6 -2.4 5.6 -2.4z' fill='%23c9a96e'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-position: center top;
+  pointer-events: none;
+}
+
+.campana-tema--invierno.landing-section--campana {
+  padding-top: 40px;
+}
+
+/* Estrellitas que titilan (de cuatro puntas, doradas y plateadas) repartidas detrás del contenido. */
+.campana-brillo {
+  position: absolute;
+  opacity: 0.6;
+  animation: campana-brillar var(--dur, 4s) ease-in-out var(--delay, 0s) infinite;
+}
+
+@keyframes campana-brillar {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.65);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .campana-brillo {
+    animation: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .campana-brillo:nth-child(n + 9) {
+    display: none;
+  }
+  .campana-guirnalda {
+    height: 52px;
+    background-size: 260px auto;
+  }
+}
+
+
+/* Aviso «Envoltorio de regalo» de la campaña. */
+.campana-regalo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 26px 0 0;
+  color: #c9ccda;
+  font-size: 14px;
+}
+
+.campana-regalo svg {
+  color: var(--es-gold);
+  flex: none;
+}
+
+.campana-regalo--claro {
+  margin: 36px 0 0;
+  color: #3a4468;
+}
+
+.campana-regalo--claro svg {
+  color: #a8873f;
+}
+
+
+/* Detalles en rojo vino (#8A263B) del tema de invierno: moños en las tarjetas y etiqueta de descuento. */
+.landing-section--campana.campana-tema--invierno .landing-product-image-wrap::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  width: 40px;
+  height: 29px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='32' viewBox='0 0 44 32'%3E%3Cpath d='M22 14 C10 3 1 8 4 15 C7 22 16 21 22 14z' fill='%238A263B'/%3E%3Cpath d='M22 14 C34 3 43 8 40 15 C37 22 28 21 22 14z' fill='%238A263B'/%3E%3Cpath d='M20 16 L14 29 L20 25 L22 30z' fill='%236e1c2e'/%3E%3Cpath d='M24 16 L30 29 L24 25 L22 30z' fill='%236e1c2e'/%3E%3Cpath d='M8 10 C11 7 15 8 18 11' stroke='%23c46b80' stroke-width='1.2' fill='none' opacity='.7'/%3E%3Ccircle cx='22' cy='14' r='4' fill='%23a8344d'/%3E%3Ccircle cx='21' cy='13' r='1.2' fill='%23fff' opacity='.5'/%3E%3C/svg%3E") no-repeat center / contain;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+  pointer-events: none;
+}
+
+.landing-section--campana.campana-tema--invierno .landing-product-offer-badge {
+  background: #8a263b;
+  border: 1px solid var(--es-gold);
+  color: #fff;
+}
+
+.campana-tema--invierno .campana-estrella i {
+  background: linear-gradient(90deg, transparent, #8a263b 30%, var(--es-gold) 50%, #8a263b 70%, transparent);
+}
+
+
+/* Barra superior de la campaña de invierno: rojo vino con texto dorado y blanco, cronómetro dorado, costura punteada y nieve. */
+.campana-barra.campana-tema--invierno {
+  position: relative;
+  overflow: hidden;
+  padding: 11px 16px 13px;
+  background: linear-gradient(90deg, #6a1a2b 0%, #8a263b 50%, #6a1a2b 100%);
+  color: #f3dfe3;
+}
+
+.campana-barra.campana-tema--invierno::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle at 5% 9px, rgba(255, 255, 255, 0.5) 2px, transparent 2.6px), radial-gradient(circle at 16% 24px, rgba(255, 255, 255, 0.45) 1.5px, transparent 2px),
+    radial-gradient(circle at 81% 12px, rgba(255, 255, 255, 0.5) 2px, transparent 2.6px), radial-gradient(circle at 93% 22px, rgba(255, 255, 255, 0.45) 1.5px, transparent 2px);
+}
+
+.campana-barra.campana-tema--invierno::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  border-bottom: 1px dashed rgba(233, 216, 176, 0.65);
+  pointer-events: none;
+}
+
+.campana-barra.campana-tema--invierno .campana-barra-nombre {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #ecdcb4;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.campana-barra.campana-tema--invierno .campana-barra-nombre::before,
+.campana-barra.campana-tema--invierno .campana-barra-nombre::after {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ecdcb4'%3E%3Cpath d='M12 1l2.2 6.8L21 10l-6.8 2.2L12 19l-2.2-6.8L3 10l6.8-2.2z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.campana-barra.campana-tema--invierno .campana-barra-tiempo {
+  padding: 3px 14px;
+  border-radius: 999px;
+  background: #ecdcb4;
+  color: #4a1220;
+  font-weight: 800;
+}
+
+.campana-barra.campana-tema--invierno .campana-barra-enlace {
+  color: #fff;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.55);
 }

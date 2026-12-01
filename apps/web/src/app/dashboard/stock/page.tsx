@@ -439,6 +439,13 @@ export default function StockPage() {
               <strong>{stockPage.indicadores.unidadesFisicas}</strong>
               <small className="ex-nota-reservada">{stockPage.indicadores.reservadas} reservadas</small>
             </div>
+            {stockPage.indicadores.perfumesDecants > 0 && (
+              <div>
+                <span>ML de decants</span>
+                <strong>{stockPage.indicadores.mlDecants.toLocaleString("es-VE")} ml</strong>
+                <small className="ex-nota-reservada">{stockPage.indicadores.mlDecantsReservados} ml reservados</small>
+              </div>
+            )}
             <div>
               <span>En tránsito</span>
               <strong>{stockPage.indicadores.enTransito}</strong>

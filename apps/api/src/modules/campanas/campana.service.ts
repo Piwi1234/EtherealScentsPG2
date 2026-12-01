@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { EstadoCampana, Prisma, TipoDescuentoCampana } from "@app/database";
+import { EstadoCampana, Prisma, TemaCampana, TipoDescuentoCampana } from "@app/database";
 import { PrismaService } from "../../common/prisma.service";
 import { CategoryService } from "../../catalog/category/category.service";
 import { SettingsService } from "../../settings/settings.service";
@@ -145,6 +145,8 @@ export class CampanaService implements OnModuleInit, OnModuleDestroy {
       data: {
         nombre: dto.nombre.trim(),
         descripcion: dto.descripcion?.trim() || null,
+        tema: dto.tema ?? TemaCampana.ESTANDAR,
+        envoltorioRegalo: dto.envoltorioRegalo ?? false,
         inicio,
         fin,
         tipoDescuento: p.tipoDescuento,
@@ -170,6 +172,8 @@ export class CampanaService implements OnModuleInit, OnModuleDestroy {
       data: {
         nombre: dto.nombre.trim(),
         descripcion: dto.descripcion?.trim() || null,
+        ...(dto.tema ? { tema: dto.tema } : {}),
+        ...(dto.envoltorioRegalo !== undefined ? { envoltorioRegalo: dto.envoltorioRegalo } : {}),
         inicio,
         fin,
         tipoDescuento: p.tipoDescuento,
@@ -181,10 +185,10 @@ export class CampanaService implements OnModuleInit, OnModuleDestroy {
     return dto.programar ? this.programar(id) : this.findOne(id);
   }
 
-  /** El texto de la campaña se cambia en cualquier momento (no toca precios ni fechas); vacío = el de siempre. */
-  async actualizarDescripcion(id: string, descripcion?: string) {
+  /** El texto y el tema de la campaña se cambian en cualquier momento (no tocan precios ni fechas); texto vacío = el de siempre. */
+  async actualizarDescripcion(id: string, descripcion?: string, tema?: TemaCampana, envoltorioRegalo?: boolean) {
     await this.getOrFail(id);
-    await this.prisma.campana.update({ where: { id }, data: { descripcion: descripcion?.trim() || null } });
+    await this.prisma.campana.update({ where: { id }, data: { descripcion: descripcion?.trim() || null, ...(tema ? { tema } : {}), ...(envoltorioRegalo !== undefined ? { envoltorioRegalo } : {}) } });
     return this.findOne(id);
   }
 
@@ -239,7 +243,7 @@ export class CampanaService implements OnModuleInit, OnModuleDestroy {
     const c = await this.prisma.campana.findFirst({
       where: { estado: EstadoCampana.ACTIVA, inicio: { lte: ahora }, fin: { gt: ahora } },
       orderBy: { fin: "asc" },
-      select: { nombre: true, descripcion: true, inicio: true, fin: true },
+      select: { nombre: true, descripcion: true, tema: true, envoltorioRegalo: true, inicio: true, fin: true },
     });
     return c ? { activa: true as const, ...c } : { activa: false as const };
   }

@@ -1778,6 +1778,14 @@ enum EstadoCampana {
   @@map("estado_campana")
 }
 
+/// Cómo se ve la campaña en la tienda: ESTANDAR = el oscuro y dorado de siempre; NOCHE_DE_INVIERNO = azul marino con nieve y estrella (Navidad).
+enum TemaCampana {
+  ESTANDAR
+  NOCHE_DE_INVIERNO
+
+  @@map("tema_campana")
+}
+
 /// NINGUNO = solo vitrina: pone el nombre, las fechas y la cuenta regresiva en la tienda, sin tocar ningún precio.
 enum TipoDescuentoCampana {
   NINGUNO
@@ -1796,6 +1804,10 @@ model Campana {
   nombre        String
   /// Texto que acompaña al nombre en la tienda (bloque del home y portada de la campaña). Null = el de siempre.
   descripcion   String?
+  /// Tema visual de la campaña en la tienda (colores y adornos del bloque del inicio, la barra y la portada).
+  tema          TemaCampana          @default(ESTANDAR)
+  /// Muestra en la tienda el aviso «Envoltorio de regalo disponible en tu pedido» (bloque del inicio y portada de la campaña).
+  envoltorioRegalo Boolean            @default(false) @map("envoltorio_regalo")
   estado        EstadoCampana        @default(BORRADOR)
   inicio        DateTime
   fin           DateTime

@@ -9,7 +9,7 @@ import type { Attribute, Category, Page, Product } from "../../lib/types";
 import { formatCartAtributos } from "../proformas/AtributosVisibles";
 import { getCustomerUser, type CustomerUser } from "../../lib/customer-auth";
 import { getAuthUser } from "../../lib/auth";
-import { rangoCampana, useCampana } from "../../lib/campana";
+import { claseTemaCampana, rangoCampana, useCampana } from "../../lib/campana";
 import { CampanaCountdown } from "./CampanaCountdown";
 
 /** Sin tildes y en minúsculas, para reconocer el atributo "Género" aunque se escriba distinto. */
@@ -255,7 +255,7 @@ export function LandingNavbar({
       <header className={navbarClass}>
       {/* Campaña activa (Black Friday, etc.): franja con el nombre, las fechas y cuánto falta. */}
       {campana && (
-        <div className="campana-barra">
+        <div className={`campana-barra ${claseTemaCampana(campana)}`}>
           <strong className="campana-barra-nombre">{campana.nombre}</strong>
           <span className="campana-barra-fechas">{rangoCampana(campana.inicio, campana.fin)} · termina en</span>
           <CampanaCountdown fin={campana.fin} variante="barra" />

@@ -4,13 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { apiGet, getPublicCombos } from "../../lib/api";
 import { descuentoPct, offerVariantEntries } from "../../lib/catalog-display";
-import { descripcionCampana, rangoCampana, useCampana } from "../../lib/campana";
+import { claseTemaCampana, descripcionCampana, rangoCampana, useCampana } from "../../lib/campana";
 import type { Category, Combo, Page, Product } from "../../lib/types";
 import { LandingNavbar } from "../../components/landing/LandingNavbar";
 import { LandingFooter } from "../../components/landing/LandingFooter";
 import { CampanaCountdown } from "../../components/landing/CampanaCountdown";
 import { ProductCard } from "../../components/landing/ProductCard";
 import { ComboCard } from "../../components/landing/ComboCard";
+import { EstrellaCampana, NieveCampana, NombreCampana } from "../../components/landing/NieveCampana";
+import { AvisoRegaloCampana } from "../../components/landing/AvisoRegaloCampana";
 
 const REBAJADOS = 8;
 
@@ -86,10 +88,12 @@ export default function CampanaPage() {
         </section>
       ) : (
         <>
-          <section className="campana-hero">
+          <section className={`campana-hero ${claseTemaCampana(campana)}`}>
+            {campana.tema === "NOCHE_DE_INVIERNO" && <NieveCampana />}
             <div className="landing-container">
+              {campana.tema === "NOCHE_DE_INVIERNO" && <EstrellaCampana />}
               <p className="campana-hero-eyebrow">{rangoCampana(campana.inicio, campana.fin)}</p>
-              <h1 className="campana-hero-titulo">{campana.nombre}</h1>
+              <h1 className="campana-hero-titulo"><NombreCampana nombre={campana.nombre} invierno={campana.tema === "NOCHE_DE_INVIERNO"} /></h1>
               <p className="campana-hero-texto">{descripcionCampana(campana)}</p>
               <div className="campana-hero-cuenta">
                 <CampanaCountdown fin={campana.fin} variante="bloque" />
@@ -172,6 +176,7 @@ export default function CampanaPage() {
           )}
 
           <div className="landing-container">
+            {campana.envoltorioRegalo && <AvisoRegaloCampana claro />}
             <p className="campana-condiciones">
               Promoción válida del {rangoCampana(campana.inicio, campana.fin)} o hasta agotar stock. Los precios se muestran en bolivianos y las
               existencias son limitadas.

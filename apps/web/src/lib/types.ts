@@ -268,6 +268,8 @@ export type DecantItem = Product & {
   };
 };
 
+/** Cómo se ve la campaña en la tienda: ESTANDAR (oscuro y dorado) o NOCHE_DE_INVIERNO (Navidad). */
+export type TemaCampana = "ESTANDAR" | "NOCHE_DE_INVIERNO";
 export type EstadoCampana = "BORRADOR" | "PROGRAMADA" | "ACTIVA" | "TERMINADA" | "REVERTIDA";
 export type TipoDescuentoCampana = "NINGUNO" | "PORCENTAJE" | "MONTO";
 
@@ -276,6 +278,8 @@ export type Campana = {
   id: string;
   nombre: string;
   descripcion: string | null;
+  tema: TemaCampana;
+  envoltorioRegalo: boolean;
   estado: EstadoCampana;
   inicio: string;
   fin: string;
@@ -291,6 +295,8 @@ export type Campana = {
 export type CampanaInput = {
   nombre: string;
   descripcion?: string;
+  tema?: TemaCampana;
+  envoltorioRegalo?: boolean;
   inicio: string;
   fin: string;
   tipoDescuento: TipoDescuentoCampana;
@@ -324,7 +330,7 @@ export type CampanaVistaPrevia = {
 };
 
 /** GET /catalog/campana: la campaña activa en la tienda, si hay. */
-export type CampanaPublica = { activa: false } | { activa: true; nombre: string; descripcion: string | null; inicio: string; fin: string };
+export type CampanaPublica = { activa: false } | { activa: true; nombre: string; descripcion: string | null; tema: TemaCampana; envoltorioRegalo: boolean; inicio: string; fin: string };
 
 export type DecantFiltros = {
   total: number;
@@ -695,9 +701,11 @@ export type StockResumenRow = {
 export type StockOrden = "producto" | "categoria" | "disponible" | "fisica" | "reservada" | "transito" | "valor" | "almacenes";
 
 export type StockResumen = Page<StockResumenRow> & {
-  indicadores: { productos: number; unidadesFisicas: number; reservadas: number; enTransito: number; reservadoTransito: number; sinDisponible: number; valorBs: number };
+  indicadores: { productos: number; unidadesFisicas: number; reservadas: number; enTransito: number; reservadoTransito: number; mlDecants: number; mlDecantsReservados: number; perfumesDecants: number; sinDisponible: number; valorBs: number };
   /** Productos y unidades por categoría (la propia del producto) con todos los filtros menos el de categoría: los conteos de los chips. */
   categorias: { categoryId: string; productos: number; unidades: number }[];
+  /** Productos en ml (decants) con esos filtros: el chip «Decants» (categoryId = "decants"). */
+  decants: number;
 };
 
 type ClienteRef = { id: string; nombre: string } | null;
