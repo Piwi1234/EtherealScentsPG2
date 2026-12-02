@@ -673,24 +673,30 @@ function CategoryTilesEditor({
   onSet: (category: Category, file: File) => void;
   onRemove: (category: Category, imageId: string) => void;
 }) {
+  // Misma regla que el home: la principal es la que contiene "perfum" (si no, la primera).
+  const principalId = (categories.find((c) => /perfum/i.test(`${c.slug} ${c.name}`)) ?? categories[0])?.id;
   return (
     <div style={{ border: "1px solid var(--color-divider, var(--line))", borderRadius: 8, padding: 14 }}>
       <label style={{ fontSize: 14, fontWeight: 600, display: "block", marginBottom: 4 }}>Explora por categoría</label>
       <p className="cell-muted" style={{ fontSize: 11.5, margin: "0 0 12px", lineHeight: 1.4, maxWidth: 720 }}>
         Una imagen por categoría para su tarjeta en el home (debajo de &quot;Descuento y Ofertas&quot;). El nombre de la categoría y sus
-        subcategorías se muestran solos sobre la imagen. Recorte casi cuadrado: 1200×900px o más (relación 4:3); en el celular se
-        recorta un poco más a lo ancho (3:2), así que conviene dejar el producto al centro. Si subes otra imagen, reemplaza la anterior.
+        subcategorías se muestran solos sobre la imagen, abajo, así que conviene dejar esa franja sin detalles importantes. Perfumes es la
+        tarjeta principal (grande): 1400×1180px o más (relación ~7:6). Las demás categorías son tarjetas apaisadas: 1000×560px o más
+        (relación 16:9). En el celular se recortan a los lados, así que deja el producto al centro. Si subes otra imagen, reemplaza la anterior.
       </p>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
         {categories.map((cat) => {
           const imagen = cat.carouselImages[0] ?? null;
           const busy = busySlot === `${cat.id}-feature`;
+          const principal = cat.id === principalId;
           return (
-            <div key={cat.id} style={{ width: 240 }}>
-              <p style={{ fontSize: 13, fontWeight: 600, margin: "0 0 6px" }}>{cat.name}</p>
+            <div key={cat.id} style={{ width: principal ? 300 : 240 }}>
+              <p style={{ fontSize: 13, fontWeight: 600, margin: "0 0 6px" }}>
+                {cat.name} <span className="cell-muted" style={{ fontWeight: 400, fontSize: 11 }}>{principal ? "· principal · 1400×1180 (7:6)" : "· 1000×560 (16:9)"}</span>
+              </p>
               <div className="image-uploader" style={{ padding: 6, justifyContent: "center", position: "relative" }}>
                 {imagen ? (
-                  <img src={imgSrc(imagen.imageUrl)!} alt={cat.name} style={{ aspectRatio: "4 / 3", objectFit: "cover", width: "100%" }} />
+                  <img src={imgSrc(imagen.imageUrl)!} alt={cat.name} style={{ aspectRatio: principal ? "7 / 6" : "16 / 9", objectFit: "cover", width: "100%" }} />
                 ) : (
                   <span className="cell-muted" style={{ fontSize: 12, padding: "28px 0" }}>Sin imagen (se usa un degradado)</span>
                 )}
