@@ -827,8 +827,8 @@ export function HomeClient({
         </div>
       </section>
 
-      {/* ================= 3a. Explora por categoría (reemplaza a los bloques de carrusel por categoría) ================= */}
-      <CategoryExplorer categories={categories} />
+      {/* ================= 3a-0. Explora Nuestras Marcas (debajo de Descuento y Ofertas) ================= */}
+      <BrandsShowcase rootCategories={rootCategories} brands={brands} />
 
       {/* ================= 3b. Colección de la semana ================= */}
       {landingImages?.weeklyCollectionBrand && weeklyCollectionProducts.length > 0 && (
@@ -872,11 +872,11 @@ export function HomeClient({
         </section>
       )}
 
+      {/* ================= 3b-1. Explora por categoría (reemplaza a los bloques de carrusel por categoría) ================= */}
+      <CategoryExplorer categories={categories} />
+
       {/* ================= 3b-2. Combos ================= */}
       <HomeCombos />
-
-      {/* ================= 3c. Explora Nuestras Marcas ================= */}
-      <BrandsShowcase rootCategories={rootCategories} brands={brands} />
 
       {/* ================= 3d. Encuentra tu aroma ideal ================= */}
       {perfumesCategory && (

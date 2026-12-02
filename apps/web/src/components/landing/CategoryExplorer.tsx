@@ -28,6 +28,64 @@ export function CategoryExplorer({ categories }: { categories: Category[] }) {
     el.scrollBy({ left: direccion * paso, behavior: "smooth" });
   }
 
+  // Mosaico (hasta 3 categorías): la principal (Perfumes; si no existe, la primera) grande a la izquierda y el resto apilado.
+  if (!carrusel) {
+    const principal = raices.find((c) => /perfum/i.test(`${c.slug} ${c.name}`)) ?? raices[0];
+    const otras = raices.filter((c) => c.id !== principal.id);
+    const imagenDe = (cat: Category) => {
+      const img = cat.carouselImages[0]?.imageUrl ?? null;
+      return img ? productImageSrc(img) : null;
+    };
+    const tarjeta = (cat: Category, grande: boolean) => {
+      const subs = categories.filter((c) => c.parentId === cat.id);
+      const src = imagenDe(cat);
+      return (
+        <article className={`landing-catm-card${grande ? " landing-catm-card--grande" : ""}`} key={cat.id}>
+          <Link href={`/categoria/${cat.slug}`} className="landing-catm-link" aria-label={`Ver ${cat.name}`}>
+            {src ? <img src={src} alt={cat.name} loading="lazy" /> : <span className="landing-catm-fallback" aria-hidden="true" />}
+          </Link>
+          <div className="landing-catm-info">
+            <h3 className="landing-catm-nombre">{cat.name}</h3>
+            <div className="landing-catm-fila">
+              {subs.length > 0 ? (
+                <div className="landing-catx-tags">
+                  {subs.map((sub) => (
+                    <Link key={sub.id} href={`/categoria/${sub.slug}`} className="landing-catx-tag">
+                      {sub.name}
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <span />
+              )}
+              {grande ? (
+                <Link href={`/categoria/${cat.slug}`} className="landing-catx-cta">
+                  Explorar →
+                </Link>
+              ) : (
+                <Link href={`/categoria/${cat.slug}`} className="landing-catm-circ" aria-label={`Explorar ${cat.name}`}>
+                  →
+                </Link>
+              )}
+            </div>
+          </div>
+        </article>
+      );
+    };
+    return (
+      <section id="categorias" className="landing-section">
+        <div className="landing-container">
+          <p className="landing-eyebrow">Explora por categoría</p>
+          <h2 className="landing-section-title">Encuentra lo que buscas</h2>
+          <div className={`landing-catm landing-catm--${otras.length}`}>
+            {tarjeta(principal, true)}
+            {otras.map((c) => tarjeta(c, false))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section id="categorias" className="landing-section">
       <div className="landing-container">
