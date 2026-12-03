@@ -185,7 +185,16 @@ export class CatalogBrowseService {
     }
 
     if (query.brandId) {
-      const brandIds = query.brandId.split(",").map((v) => v.trim()).filter(Boolean);
+      // Acepta ids (uuid) y slugs de marca mezclados: la URL pública usa el slug (?marca=lattafa), pero los links viejos
+      // con el uuid siguen funcionando.
+      const tokens = query.brandId.split(",").map((v) => v.trim()).filter(Boolean);
+      const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const brandIds = tokens.filter((t) => UUID.test(t));
+      const slugs = tokens.filter((t) => !UUID.test(t));
+      if (slugs.length > 0) {
+        const rows = await this.prisma.brand.findMany({ where: { slug: { in: slugs } }, select: { id: true } });
+        brandIds.push(...rows.map((r) => r.id));
+      }
       andConditions.push({ brandId: { in: brandIds } });
     }
 
@@ -578,8 +587,9 @@ export class CatalogBrowseService {
 
     const brandIds = brandGroups.map((g) => g.brandId).filter((id): id is string => id !== null);
     const brandRows =
-      brandIds.length > 0 ? await this.prisma.brand.findMany({ where: { id: { in: brandIds } }, select: { id: true, name: true } }) : [];
+      brandIds.length > 0 ? await this.prisma.brand.findMany({ where: { id: { in: brandIds } }, select: { id: true, name: true, slug: true } }) : [];
     const brandNameById = new Map(brandRows.map((b) => [b.id, b.name]));
+    const brandSlugById = new Map(brandRows.map((b) => [b.id, b.slug]));
 
     let inStockCount = 0;
     let maxPriceBs = 0;
@@ -610,7 +620,7 @@ export class CatalogBrowseService {
       subcategoryCounts: Object.fromEntries(subcategoryGroups.map((g) => [g.categoryId, g._count._all])),
       brands: brandGroups
         .filter((g): g is typeof g & { brandId: string } => g.brandId !== null)
-        .map((g) => ({ id: g.brandId, name: brandNameById.get(g.brandId) ?? "?", count: g._count._all }))
+        .map((g) => ({ id: g.brandId, name: brandNameById.get(g.brandId) ?? "?", slug: brandSlugById.get(g.brandId) ?? "", count: g._count._all }))
         .sort((a, b) => a.name.localeCompare(b.name)),
       discountCount,
       flashCount,

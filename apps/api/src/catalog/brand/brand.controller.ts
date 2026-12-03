@@ -70,6 +70,13 @@ export class BrandController {
     return this.brands.applyNormalizeCase();
   }
 
+  // Antes de ":id" a propósito (si no, ":id" capturaría "slug" como un uuid inválido).
+  @Public()
+  @Get("slug/:slug")
+  findBySlug(@Param("slug") slug: string) {
+    return this.brands.findBySlug(slug);
+  }
+
   @Public()
   @Get(":id")
   findOne(@Param("id", ParseUUIDPipe) id: string) {

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsBoolean, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Matches, Min } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Matches, Min } from "class-validator";
 
 export class CreateCategoryDto {
   @ApiProperty({ example: "Celulares" })
@@ -40,6 +40,22 @@ export class CreateCategoryDto {
   @IsOptional()
   @IsString()
   comentario?: string;
+
+  @ApiPropertyOptional({ description: "Título principal (h1) de la página pública; si se omite se usa el nombre." })
+  @IsOptional()
+  @IsString()
+  seoTitulo?: string | null;
+
+  @ApiPropertyOptional({ description: "Texto descriptivo de la página pública (párrafos separados por línea en blanco)." })
+  @IsOptional()
+  @IsString()
+  seoTexto?: string | null;
+
+  @ApiPropertyOptional({ description: "Preguntas frecuentes: [{ pregunta, respuesta }]." })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(12)
+  seoFaq?: { pregunta: string; respuesta: string }[] | null;
 
   @ApiPropertyOptional({
     description: "Solo válido en categorías raíz (sin padre): orden en que aparece su bloque en el Home (menor primero).",

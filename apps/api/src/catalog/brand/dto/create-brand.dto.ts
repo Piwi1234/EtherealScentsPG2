@@ -13,6 +13,11 @@ export class CreateBrandDto {
   @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/, { message: "slug debe ser kebab-case (ej: 'mi-marca')" })
   slug?: string;
 
+  @ApiPropertyOptional({ description: "Texto descriptivo de la página pública /marca/[slug] (párrafos separados por línea en blanco)." })
+  @IsOptional()
+  @IsString()
+  seoTexto?: string | null;
+
   @ApiPropertyOptional({ type: [String], description: "Categorías a las que se asigna la marca." })
   @IsOptional()
   @IsArray()

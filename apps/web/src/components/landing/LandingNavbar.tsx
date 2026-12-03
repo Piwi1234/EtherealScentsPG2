@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { apiGet, getCasaMatrizLogo } from "../../lib/api";
+import { useEmpresaLogoInicial } from "./EmpresaLogoContext";
 import { cardImageUrl, displayPrice, productImageSrc } from "../../lib/catalog-display";
 import type { Attribute, Category, Page, Product } from "../../lib/types";
 import { formatCartAtributos } from "../proformas/AtributosVisibles";
@@ -50,7 +51,7 @@ export function LandingNavbar({
   overlay?: boolean;
 }) {
   const campana = useCampana();
-  const [empresa, setEmpresa] = useState<{ nombre: string | null; logoUrl: string | null } | null>(null);
+  const [empresa, setEmpresa] = useState<{ nombre: string | null; logoUrl: string | null } | null>(useEmpresaLogoInicial());
   const [categories, setCategories] = useState<Category[]>([]);
   // Por categoría raíz: su atributo "Género" (si tiene) para armar la columna POR PERFIL del menú.
   const [generos, setGeneros] = useState<Record<string, GeneroCategoria>>({});
@@ -267,7 +268,7 @@ export function LandingNavbar({
           .landing-navbar-categories), como su mega-menú separado. */}
       <div className="landing-container landing-navbar-inner">
         <Link href="/home" className="landing-navbar-brand" onClick={handleLogoClick}>
-          {logoSrc ? <img className="landing-navbar-logo" src={logoSrc} alt={brandName} /> : brandName}
+          {logoSrc ? <img className="landing-navbar-logo" src={logoSrc} alt={brandName} fetchPriority="high" decoding="async" /> : brandName}
         </Link>
 
         <div className={`landing-navbar-search${mobileSearchOpen ? " landing-navbar-search--mobile-open" : ""}`}>

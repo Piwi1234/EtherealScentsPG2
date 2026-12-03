@@ -10802,6 +10802,115 @@ body:has(.landing-filters-drawer) .landing-cart-fab { display: none; }
   }
 }
 
+/* Bloque de contenido para buscadores (categorías y marcas) */
+.landing-seo {
+  background: var(--lp-surface, #f4f6fa);
+}
+
+.landing-seo-inner {
+  max-width: 860px;
+}
+
+.landing-seo-titulo {
+  margin: 0 0 14px;
+  font-family: var(--font-playfair-display, serif);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.landing-seo-texto {
+  margin: 0 0 12px;
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: #3b4660;
+}
+
+.landing-seo-enlaces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 6px;
+}
+
+.landing-seo-enlaces-titulo {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5a6785;
+  margin-right: 4px;
+}
+
+.landing-seo-enlace {
+  padding: 5px 13px;
+  border: 1px solid rgba(13, 26, 48, 0.2);
+  border-radius: 999px;
+  font-size: 13.5px;
+  color: #0d1a30;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.landing-seo-enlace:hover {
+  background: #0d1a30;
+  color: #fff;
+}
+
+.landing-seo-faq {
+  margin-top: 26px;
+}
+
+.landing-seo-faq-titulo {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.landing-seo-faq-item {
+  border-bottom: 1px solid rgba(13, 26, 48, 0.14);
+  padding: 12px 0;
+}
+
+.landing-seo-faq-item summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.landing-seo-faq-item p {
+  margin: 10px 0 0;
+  line-height: 1.65;
+  color: #3b4660;
+}
+
+/* Página de marca (/marca/[slug]) */
+.landing-marca-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 28px;
+}
+
+.landing-marca-pagination a,
+.landing-marca-pagination span {
+  min-width: 40px;
+  padding: 8px 12px;
+  border: 1px solid rgba(13, 26, 48, 0.2);
+  border-radius: 8px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.landing-marca-pagination span[aria-current="page"] {
+  background: #0d1a30;
+  color: #fff;
+  border-color: #0d1a30;
+}
+
+.landing-marca-pagination a:hover {
+  background: rgba(13, 26, 48, 0.06);
+}
+
 
 /* Seguimiento: pestañas como tarjetas con el conteo grande */
 .seg-cards {

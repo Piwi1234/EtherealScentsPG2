@@ -70,7 +70,19 @@ export default async function CategoriaPage({
     initialProductsPage = await apiGet<Page<Product>>(`/catalog/products?${productsParams.toString()}`).catch(() => null);
   }
 
+  // Preguntas frecuentes de la categoría (cargadas en Gestión) como datos estructurados para Google.
+  const faqJsonLd =
+    category?.seoFaq && category.seoFaq.length > 0
+      ? JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: category.seoFaq.map((f) => ({ "@type": "Question", name: f.pregunta, acceptedAnswer: { "@type": "Answer", text: f.respuesta } })),
+        }).replace(/</g, "\\u003c")
+      : null;
+
   return (
+    <>
+      {faqJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqJsonLd }} />}
     <CategoriaClient
       initialCategory={category}
       initialNotFound={notFound}
@@ -81,5 +93,6 @@ export default async function CategoriaPage({
       // sidebar — mismo criterio que el efecto de slug de CategoriaClient para esto mismo.
       initialSubCategoryId={subCategory?.id ?? (category?.parentId ? category.id : "")}
     />
+    </>
   );
 }

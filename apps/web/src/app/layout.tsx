@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { Inter, Manrope, Playfair_Display } from "next/font/google";
 import "./globals.css";
+import { preload } from "react-dom";
 import { CartRoot } from "../components/landing/CartRoot";
+import { EmpresaLogoProvider } from "../components/landing/EmpresaLogoContext";
+import { getCasaMatrizLogo } from "../lib/api";
+import { productImageSrc } from "../lib/catalog-display";
 
 // Inter: tipografía del Dashboard interno (.nocturne-theme) — declarada por nombre en globals.css
 // pero nunca cargada de verdad hasta ahora (sin esto, el navegador caía al fallback system-ui).
@@ -58,7 +62,12 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Logo del navbar/pie: se trae acá (cacheado 5 min) y se precarga, para que salga con el primer HTML sin retraso.
+  const empresa = await getCasaMatrizLogo({ next: { revalidate: 300 } }).catch(() => null);
+  const logoSrc = productImageSrc(empresa?.logoUrl ?? null);
+  if (logoSrc) preload(logoSrc, { as: "image", fetchPriority: "high" });
+
   return (
     <html lang="es" className={`${inter.variable} ${manrope.variable} ${playfairDisplay.variable}`}>
       <body>
@@ -72,7 +81,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             ]),
           }}
         />
-        <CartRoot>{children}</CartRoot>
+        <EmpresaLogoProvider value={empresa}>
+          <CartRoot>{children}</CartRoot>
+        </EmpresaLogoProvider>
       </body>
     </html>
   );

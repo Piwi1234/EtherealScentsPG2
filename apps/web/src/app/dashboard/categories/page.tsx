@@ -84,6 +84,9 @@ export default function CategoriesPage() {
   const [comentario, setComentario] = useState("");
   const [orden, setOrden] = useState("");
   const [permiteDecants, setPermiteDecants] = useState(false);
+  const [seoTitulo, setSeoTitulo] = useState("");
+  const [seoTexto, setSeoTexto] = useState("");
+  const [seoFaq, setSeoFaq] = useState("");
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -105,6 +108,9 @@ export default function CategoriesPage() {
     setComentario("");
     setOrden("");
     setPermiteDecants(false);
+    setSeoTitulo("");
+    setSeoTexto("");
+    setSeoFaq("");
     setFormError("");
     setModalOpen(true);
   }
@@ -119,6 +125,9 @@ export default function CategoriesPage() {
     setComentario(node.comentario ?? "");
     setOrden(node.parentId ? "" : String(node.orden));
     setPermiteDecants(node.permiteDecants);
+    setSeoTitulo(node.seoTitulo ?? "");
+    setSeoTexto(node.seoTexto ?? "");
+    setSeoFaq((node.seoFaq ?? []).map((f) => `${f.pregunta}\n${f.respuesta}`).join("\n\n"));
     setFormError("");
     setModalOpen(true);
   }
@@ -153,7 +162,14 @@ export default function CategoriesPage() {
         : {};
       const comentarioField = parentId ? {} : { comentario: comentario.trim() || null };
       const ordenField = parentId ? {} : { orden: orden.trim() === "" ? 0 : Number(orden) };
-      const payload = { name, parentId: parentId || undefined, ...costs, ...comentarioField, ...ordenField, permiteDecants };
+      // Preguntas frecuentes: bloques separados por línea en blanco; la 1ª línea es la pregunta y el resto la respuesta.
+      const faq = seoFaq
+        .split(/\n\s*\n/)
+        .map((b) => b.trim().split("\n"))
+        .map(([pregunta, ...resto]) => ({ pregunta: pregunta.trim(), respuesta: resto.join(" ").trim() }))
+        .filter((f) => f.pregunta && f.respuesta);
+      const seoFields = { seoTitulo: seoTitulo.trim() || null, seoTexto: seoTexto.trim() || null, seoFaq: faq.length > 0 ? faq : null };
+      const payload = { name, parentId: parentId || undefined, ...costs, ...comentarioField, ...ordenField, permiteDecants, ...seoFields };
       if (editing) {
         await apiPatch(`/categories/${editing.id}`, { ...payload, parentId: parentId || null });
       } else {
@@ -259,6 +275,32 @@ export default function CategoriesPage() {
                 </p>
               </div>
             )}
+            <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14 }}>
+              <label style={{ display: "block", marginBottom: 8 }}>Para Google (página pública de la categoría)</label>
+              <label style={{ fontSize: 12, color: "var(--muted)" }}>Título principal (opcional)</label>
+              <input
+                className="field"
+                value={seoTitulo}
+                onChange={(e) => setSeoTitulo(e.target.value)}
+                placeholder="Ej: Perfumes originales en Bolivia (si se deja vacío, se usa el nombre)"
+              />
+              <label style={{ fontSize: 12, color: "var(--muted)", display: "block", marginTop: 10 }}>Texto descriptivo (opcional)</label>
+              <textarea
+                className="field"
+                rows={6}
+                value={seoTexto}
+                onChange={(e) => setSeoTexto(e.target.value)}
+                placeholder="Párrafos separados por una línea en blanco. Si se deja vacío, se muestra un texto genérico."
+              />
+              <label style={{ fontSize: 12, color: "var(--muted)", display: "block", marginTop: 10 }}>Preguntas frecuentes (opcional)</label>
+              <textarea
+                className="field"
+                rows={6}
+                value={seoFaq}
+                onChange={(e) => setSeoFaq(e.target.value)}
+                placeholder={"Una por bloque, separadas por una línea en blanco.\nLa primera línea es la pregunta y las siguientes la respuesta.\n\n¿Los perfumes son originales?\nSí, ..."}
+              />
+            </div>
             {!parentId && (
               <div>
                 <label>Comentario (opcional)</label>

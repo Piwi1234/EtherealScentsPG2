@@ -10,11 +10,12 @@ import type { SortBy, PriceRange } from "../../../lib/categoria-query";
 import type { Attribute, Category, CategoryAggregates, Combo, Page, Product } from "../../../lib/types";
 import { LandingNavbar } from "../../../components/landing/LandingNavbar";
 import { LandingFooter } from "../../../components/landing/LandingFooter";
+import { SeoBloque } from "../../../components/landing/SeoBloque";
 import { ProductCard } from "../../../components/landing/ProductCard";
 import { ComboCard } from "../../../components/landing/ComboCard";
 import { FilterOptionList, type FilterOption } from "../../../components/landing/FilterOptionList";
 
-type BrandCount = { id: string; name: string; count: number };
+type BrandCount = { id: string; name: string; slug: string; count: number };
 
 // 4 tarjetas por fila x 5 filas visibles — a partir de ahí se pagina.
 // Exportada — page.tsx (Server Component) la necesita igual para pedir el mismo tamaño de página en
@@ -309,7 +310,11 @@ export function CategoriaClient({
     // corto y legible que el uuid que tenía antes.
     const subCategorySlug = subCategoryFilter ? (categories.find((c) => c.id === subCategoryFilter)?.slug ?? "") : "";
     setOrDelete("subcategoria", subCategorySlug || null);
-    setOrDelete("marca", brandFilters.length > 0 ? brandFilters.join(",") : null);
+    // La URL guarda el slug de la marca (?marca=lattafa), no su uuid. Mientras `aggregates` (de donde sale el slug) no
+    // llegó, se deja ?marca= como esté en vez de reescribirlo con ids.
+    const brandSlugs = brandFilters.map((v) => brandsWithCounts.find((b) => b.id === v)?.slug ?? (brandsWithCounts.some((b) => b.slug === v) ? v : null));
+    if (brandFilters.length === 0) params.delete("marca");
+    else if (brandSlugs.every((s): s is string => s !== null)) params.set("marca", brandSlugs.join(","));
     setOrDelete("descuento", discountOnly ? "true" : null);
     setOrDelete("flash", flashOnly ? "true" : null);
     setOrDelete("preventa", preventaOnly ? "true" : null);
@@ -336,6 +341,7 @@ export function CategoriaClient({
     categories,
     subCategoryFilter,
     brandFilters,
+    aggregates,
     discountOnly,
     flashOnly,
     preventaOnly,
@@ -480,6 +486,17 @@ export function CategoriaClient({
   const inStockCount = aggregates?.inStockCount ?? 0;
   const brandsWithCounts: BrandCount[] = aggregates?.brands ?? [];
 
+  // ?marca= llega con slugs (o con uuids de links viejos): apenas se conocen las marcas de la categoría, los slugs se
+  // pasan a id, que es lo que usa el resto de esta página (chips, casillas del filtro).
+  useEffect(() => {
+    if (brandsWithCounts.length === 0) return;
+    setBrandFilters((prev) => {
+      const mapped = prev.map((v) => brandsWithCounts.find((b) => b.slug === v)?.id ?? v);
+      return mapped.some((v, i) => v !== prev[i]) ? mapped : prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aggregates]);
+
   // Marca, precio y orden ya se resuelven en el fetch de arriba (server-side) — acá no queda nada
   // que filtrar/ordenar/paginar de nuevo: `productsPage.items` ya es exactamente la página pedida.
   const totalPages = productsPage ? Math.max(1, Math.ceil(productsPage.total / CARDS_PER_PAGE)) : 1;
@@ -612,7 +629,7 @@ export function CategoriaClient({
 
       <section className="landing-category-header">
         <div className="landing-container">
-          <h1>{category?.name ?? "Cargando..."}</h1>
+          <h1>{category?.seoTitulo || category?.name || "Cargando..."}</h1>
           <p className="landing-category-lead">
             {category?.comentario || `Descubrí nuestra selección de ${(category?.name ?? "").toLowerCase()}, con stock real y precios claros.`}
           </p>
@@ -792,6 +809,22 @@ export function CategoriaClient({
             </div>
           </div>
         </div>
+      )}
+
+      {category && (
+        <SeoBloque
+          titulo={`${category.name} originales en Bolivia`}
+          texto={
+            category.seoTexto ||
+            `En Ethereal Scents encuentras ${category.name.toLowerCase()} originales con precios en bolivianos (Bs), ofertas y stock real. Filtra por marca, subcategoría y precio para encontrar lo que buscas.`
+          }
+          enlacesTitulo="Explora"
+          enlaces={[
+            ...subcategories.map((s) => ({ href: `/categoria/${s.slug}`, label: s.name })),
+            ...brandsWithCounts.slice(0, 12).map((b) => ({ href: `/marca/${b.slug}`, label: b.name })),
+          ].filter((e) => e.href !== `/categoria/${category.slug}`)}
+          faq={category.seoFaq}
+        />
       )}
 
       <LandingFooter />

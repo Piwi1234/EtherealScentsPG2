@@ -187,15 +187,18 @@ export function ProductoDetailClient({
 
           <div className="landing-product-detail-info">
             {product.brand && (
-              productImageSrc(product.brand.logoUrl) ? (
-                <img
-                  className="landing-product-detail-brand-logo"
-                  src={productImageSrc(product.brand.logoUrl)!}
-                  alt={product.brand.name}
-                />
-              ) : (
-                <p className="landing-product-detail-brand">{product.brand.name}</p>
-              )
+              // El logo/nombre de la marca lleva a su página (/marca/[slug]): enlace interno que ayuda a Google a conectar productos y marca.
+              <Link href={`/marca/${product.brand.slug}`} aria-label={`Ver todos los productos de ${product.brand.name}`}>
+                {productImageSrc(product.brand.logoUrl) ? (
+                  <img
+                    className="landing-product-detail-brand-logo"
+                    src={productImageSrc(product.brand.logoUrl)!}
+                    alt={product.brand.name}
+                  />
+                ) : (
+                  <p className="landing-product-detail-brand">{product.brand.name}</p>
+                )}
+              </Link>
             )}
             <h1 className="landing-product-detail-name">{product.name}</h1>
             <p className="landing-product-detail-code">Código del producto: {codigo}</p>

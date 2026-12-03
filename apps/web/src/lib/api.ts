@@ -296,8 +296,8 @@ export function getEmpresas(query: { page?: number; pageSize?: number } = {}) {
 }
 
 /** Público (sin auth) — nombre/logo de la casa matriz, para el navbar de la landing y el login. */
-export function getCasaMatrizLogo() {
-  return apiGet<{ nombre: string | null; logoUrl: string | null }>("/empresas/casa-matriz-logo");
+export function getCasaMatrizLogo(init?: RequestInit) {
+  return apiGet<{ nombre: string | null; logoUrl: string | null }>("/empresas/casa-matriz-logo", init);
 }
 
 /** Público (sin auth) — ciudades activas para el select de "Mi cuenta" (cliente). */
