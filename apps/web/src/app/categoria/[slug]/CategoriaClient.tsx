@@ -14,7 +14,7 @@ import { ProductCard } from "../../../components/landing/ProductCard";
 import { ComboCard } from "../../../components/landing/ComboCard";
 import { FilterOptionList, type FilterOption } from "../../../components/landing/FilterOptionList";
 
-type BrandCount = { id: string; name: string; count: number };
+type BrandCount = { id: string; name: string; slug: string; count: number };
 
 // 4 tarjetas por fila x 5 filas visibles — a partir de ahí se pagina.
 // Exportada — page.tsx (Server Component) la necesita igual para pedir el mismo tamaño de página en
@@ -309,7 +309,11 @@ export function CategoriaClient({
     // corto y legible que el uuid que tenía antes.
     const subCategorySlug = subCategoryFilter ? (categories.find((c) => c.id === subCategoryFilter)?.slug ?? "") : "";
     setOrDelete("subcategoria", subCategorySlug || null);
-    setOrDelete("marca", brandFilters.length > 0 ? brandFilters.join(",") : null);
+    // La URL guarda el slug de la marca (?marca=lattafa), no su uuid. Mientras `aggregates` (de donde sale el slug) no
+    // llegó, se deja ?marca= como esté en vez de reescribirlo con ids.
+    const brandSlugs = brandFilters.map((v) => brandsWithCounts.find((b) => b.id === v)?.slug ?? (brandsWithCounts.some((b) => b.slug === v) ? v : null));
+    if (brandFilters.length === 0) params.delete("marca");
+    else if (brandSlugs.every((s): s is string => s !== null)) params.set("marca", brandSlugs.join(","));
     setOrDelete("descuento", discountOnly ? "true" : null);
     setOrDelete("flash", flashOnly ? "true" : null);
     setOrDelete("preventa", preventaOnly ? "true" : null);
@@ -336,6 +340,7 @@ export function CategoriaClient({
     categories,
     subCategoryFilter,
     brandFilters,
+    aggregates,
     discountOnly,
     flashOnly,
     preventaOnly,
@@ -479,6 +484,17 @@ export function CategoriaClient({
   const preventaCount = aggregates?.preventaCount ?? 0;
   const inStockCount = aggregates?.inStockCount ?? 0;
   const brandsWithCounts: BrandCount[] = aggregates?.brands ?? [];
+
+  // ?marca= llega con slugs (o con uuids de links viejos): apenas se conocen las marcas de la categoría, los slugs se
+  // pasan a id, que es lo que usa el resto de esta página (chips, casillas del filtro).
+  useEffect(() => {
+    if (brandsWithCounts.length === 0) return;
+    setBrandFilters((prev) => {
+      const mapped = prev.map((v) => brandsWithCounts.find((b) => b.slug === v)?.id ?? v);
+      return mapped.some((v, i) => v !== prev[i]) ? mapped : prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aggregates]);
 
   // Marca, precio y orden ya se resuelven en el fetch de arriba (server-side) — acá no queda nada
   // que filtrar/ordenar/paginar de nuevo: `productsPage.items` ya es exactamente la página pedida.

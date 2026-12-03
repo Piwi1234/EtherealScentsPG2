@@ -17,7 +17,7 @@ export function brandLinkHref(rootCategory: { id: string; slug: string }, brand:
   const ownSubcategorySlugs = new Set(
     brand.categories.filter((bc) => bc.category.parentId === rootCategory.id).map((bc) => bc.category.slug),
   );
-  const params = new URLSearchParams({ marca: brand.id });
+  const params = new URLSearchParams({ marca: brand.slug });
   if (ownSubcategorySlugs.size === 1) params.set("subcategoria", Array.from(ownSubcategorySlugs)[0]);
   return `/categoria/${rootCategory.slug}?${params.toString()}`;
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { API_ORIGIN, apiGet, getCasaMatrizLogo } from "../../lib/api";
+import { useEmpresaLogoInicial } from "./EmpresaLogoContext";
 import { productImageSrc } from "../../lib/catalog-display";
 import type { Category, ContactoInfo, RedSocial } from "../../lib/types";
 
@@ -34,7 +35,7 @@ function FooterColChevron({ open }: { open: boolean }) {
 
 /** Footer de todo el sitio público — trae el ancla #contacto usada por LandingNavbar. */
 export function LandingFooter() {
-  const [empresa, setEmpresa] = useState<{ nombre: string | null; logoUrl: string | null } | null>(null);
+  const [empresa, setEmpresa] = useState<{ nombre: string | null; logoUrl: string | null } | null>(useEmpresaLogoInicial());
   const [categories, setCategories] = useState<Category[]>([]);
   const [contacto, setContacto] = useState<ContactoInfo | null>(null);
   const [redes, setRedes] = useState<RedSocial[]>([]);

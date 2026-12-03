@@ -1,6 +1,7 @@
 "use client";
 
 import { SmartImg } from "../../components/landing/SmartImg";
+import { useEmpresaLogoInicial } from "../../components/landing/EmpresaLogoContext";
 import { CategoryExplorer } from "../../components/landing/CategoryExplorer";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -89,7 +90,7 @@ export function HomeClient({
   initialOffers: InitialOffers | null;
 }) {
   // --- Datos: empresa (nombre para textos propios), categorías reales y productos del catálogo público ---
-  const [empresa, setEmpresa] = useState<{ nombre: string | null } | null>(null);
+  const [empresa, setEmpresa] = useState<{ nombre: string | null } | null>(useEmpresaLogoInicial());
   const [categories, setCategories] = useState<Category[]>(initialOffers?.categories ?? []);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [categoryFilter, setCategoryFilter] = useState(initialOffers?.defaultCategoryId ?? "");

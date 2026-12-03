@@ -470,7 +470,7 @@ export type Page<T> = { items: T[]; total: number; page: number; pageSize: numbe
  * (ella + sus subcategorías), calculados sobre el total real, no sobre una tanda paginada. */
 export type CategoryAggregates = {
   subcategoryCounts: Record<string, number>;
-  brands: { id: string; name: string; count: number }[];
+  brands: { id: string; name: string; slug: string; count: number }[];
   discountCount: number;
   flashCount: number;
   preventaCount: number;

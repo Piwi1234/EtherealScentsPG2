@@ -231,7 +231,7 @@ export default function MarcasPage() {
                     <Link
                       href={
                         selectedCategory && subCategorySlug
-                          ? `/categoria/${selectedCategory.slug}?marca=${brand.id}&subcategoria=${subCategorySlug}`
+                          ? `/categoria/${selectedCategory.slug}?marca=${brand.slug}&subcategoria=${subCategorySlug}`
                           : selectedCategory
                             ? brandLinkHref(selectedCategory, brand)
                             : "#"
