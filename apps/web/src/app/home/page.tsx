@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { preload } from "react-dom";
 
 export const metadata: Metadata = {
   title: "Ethereal Scents — Perfumes originales en Bolivia",
@@ -7,6 +8,8 @@ export const metadata: Metadata = {
 };
 
 import { apiGet, getLandingImages } from "../../lib/api";
+import { productImageSrc } from "../../lib/catalog-display";
+import { buildSrcSet } from "../../lib/image-variants";
 import type { Category, Page, Product } from "../../lib/types";
 import { HomeClient } from "./HomeClient";
 
@@ -42,6 +45,23 @@ export default async function HomePage() {
     getLandingImages(CACHE_SERVIDOR).catch(() => null),
     apiGet<Category[]>("/categories", CACHE_SERVIDOR).catch(() => [] as Category[]),
   ]);
+
+  // La imagen del Hero es el elemento más grande de la primera pantalla (LCP): se avisa en el <head> para que el
+  // navegador la pida de inmediato, en paralelo al JS, con la versión reducida que corresponde al ancho de pantalla.
+  // Si tiene versión mobile (<picture>), cada una se precarga solo en su rango de pantalla (1000px, igual que ImageCarousel).
+  const heroImage = landingImages?.heroImages?.[0];
+  const heroSrc = heroImage ? productImageSrc(heroImage.imageUrl) : null;
+  if (heroImage && heroSrc) {
+    const heroMobileSrc = heroImage.mobileImageUrl ? productImageSrc(heroImage.mobileImageUrl) : null;
+    preload(heroSrc, {
+      as: "image",
+      fetchPriority: "high",
+      imageSrcSet: buildSrcSet(heroSrc),
+      imageSizes: "100vw",
+      ...(heroMobileSrc ? { media: "(min-width: 1001px)" } : {}),
+    });
+    if (heroMobileSrc) preload(heroMobileSrc, { as: "image", fetchPriority: "high", media: "(max-width: 1000px)" });
+  }
 
   const defaultCategoryId = categories.find((c) => c.parentId === null)?.id ?? null;
 

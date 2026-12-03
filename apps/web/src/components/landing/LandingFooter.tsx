@@ -70,7 +70,7 @@ export function LandingFooter() {
         <div className="landing-footer-grid">
           <div className="landing-footer-brand-col">
             {logoSrc ? (
-              <img className="landing-footer-logo" src={logoSrc} alt={brandName} />
+              <img className="landing-footer-logo" src={logoSrc} alt={brandName} loading="lazy" decoding="async" />
             ) : (
               <p className="landing-footer-brand">{brandName}</p>
             )}
@@ -113,7 +113,7 @@ export function LandingFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {whatsappLogoSrc && <img className="landing-footer-whatsapp-icon" src={whatsappLogoSrc} alt="WhatsApp" />}
+                  {whatsappLogoSrc && <img className="landing-footer-whatsapp-icon" src={whatsappLogoSrc} alt="WhatsApp" loading="lazy" decoding="async" />}
                   {tel}
                 </a>
               ))}
@@ -144,7 +144,7 @@ export function LandingFooter() {
                 {redes.map((red) =>
                   redSocialLogoSrc(red.logoUrl) ? (
                     <a key={red.id} href={red.url} target="_blank" rel="noopener noreferrer" aria-label={red.nombre}>
-                      <img src={redSocialLogoSrc(red.logoUrl)!} alt={red.nombre} />
+                      <img src={redSocialLogoSrc(red.logoUrl)!} alt={red.nombre} loading="lazy" decoding="async" />
                     </a>
                   ) : null,
                 )}

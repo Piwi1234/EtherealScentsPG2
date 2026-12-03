@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { productImageSrc } from "../../lib/catalog-display";
 import type { CarouselImage } from "../../lib/types";
+import { SmartImg } from "./SmartImg";
 
 /** <img> normal, o <picture> con una variante mobile de abajo de `mobileMediaQuery` si la imagen
  * tiene `mobileImageUrl` cargado — si no, siempre la de desktop, como antes de este campo. El resto
@@ -10,17 +11,32 @@ import type { CarouselImage } from "../../lib/types";
 function CarouselImg({
   image,
   mobileMediaQuery,
+  priority,
+  sizes,
   ...imgProps
 }: {
   image: CarouselImage;
   mobileMediaQuery: string;
-} & React.ImgHTMLAttributes<HTMLImageElement>) {
+  /** Imagen principal de la página (el Hero): se pide primero y sin carga diferida. El resto se carga diferido. */
+  priority?: boolean;
+  sizes?: string;
+} & Omit<React.ImgHTMLAttributes<HTMLImageElement>, "src" | "srcSet">) {
   const mobileSrc = image.mobileImageUrl ? productImageSrc(image.mobileImageUrl) : null;
-  if (!mobileSrc) return <img src={productImageSrc(image.imageUrl)!} {...imgProps} />;
+  // SmartImg pide la versión reducida que corresponde al ancho de pantalla (y vuelve a la original si no existe).
+  const img = (
+    <SmartImg
+      src={productImageSrc(image.imageUrl)!}
+      sizes={sizes}
+      loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : "auto"}
+      {...imgProps}
+    />
+  );
+  if (!mobileSrc) return img;
   return (
     <picture>
       <source media={mobileMediaQuery} srcSet={mobileSrc} />
-      <img src={productImageSrc(image.imageUrl)!} {...imgProps} />
+      {img}
     </picture>
   );
 }
@@ -55,6 +71,8 @@ export function ImageCarousel({
   renderOverlay,
   visibleCount = 1,
   mobileMediaQuery = "(max-width: 1000px)",
+  priority = false,
+  sizes = "100vw",
 }: {
   images: CarouselImage[];
   alt: string;
@@ -67,6 +85,10 @@ export function ImageCarousel({
    * no solo el ancho real de un celular), para que el recorte panorámico no se estire de más antes
    * de pasar al encuadre mobile. */
   mobileMediaQuery?: string;
+  /** true solo para la imagen principal de la página (Hero): carga con prioridad alta y sin diferir. */
+  priority?: boolean;
+  /** `sizes` del <img>: ancho que ocupa la imagen en pantalla (100vw por default; en carruseles de varias columnas, menos). */
+  sizes?: string;
 }) {
   const [current, setCurrent] = useState(0);
   // Transición en curso (null = en reposo). `dir` decide el sentido del recorrido de la tira: 1 =
@@ -155,7 +177,7 @@ export function ImageCarousel({
         >
           {visible.map((image) => (
             <div key={image.id} className="landing-image-carousel-grid-item">
-              <CarouselImg image={image} mobileMediaQuery={mobileMediaQuery} className={imgClassName} alt={alt} />
+              <CarouselImg image={image} mobileMediaQuery={mobileMediaQuery} priority={priority} sizes={sizes} className={imgClassName} alt={alt} />
               {renderOverlay ? renderOverlay(image) : null}
             </div>
           ))}
@@ -164,7 +186,7 @@ export function ImageCarousel({
     }
 
     const image = images[index];
-    const img = <CarouselImg image={image} mobileMediaQuery={mobileMediaQuery} className={imgClassName} alt={alt} />;
+    const img = <CarouselImg image={image} mobileMediaQuery={mobileMediaQuery} priority={priority} sizes={sizes} className={imgClassName} alt={alt} />;
     return (
       <>
         {image.url ? (
