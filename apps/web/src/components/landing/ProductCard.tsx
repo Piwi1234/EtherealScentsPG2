@@ -1,5 +1,6 @@
 "use client";
 
+import { SmartImg } from "./SmartImg";
 import type { MouseEvent } from "react";
 import Link from "next/link";
 import { useCart } from "../../lib/cart-context";
@@ -136,7 +137,7 @@ export function ProductCard({
     <Link href={href} className={`landing-product-card${className ? ` ${className}` : ""}`}>
       <div className="landing-product-image-wrap">
         {image ? (
-          <img className="landing-product-image" src={image} alt={product.name} />
+          <SmartImg className="landing-product-image" src={image} alt={product.name} sizes="(max-width: 768px) 46vw, 300px" widths={[400, 800]} />
         ) : (
           <div className="landing-product-image-placeholder">
             <ProductPlaceholderBottle />

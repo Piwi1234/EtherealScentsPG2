@@ -5,7 +5,8 @@
     "dev": "nest start --watch",
     "build": "nest build",
     "start": "node dist/main.js",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "r2:backfill": "node --env-file=.env scripts/r2-backfill.mjs"
   },
   "dependencies": {
     "@app/database": "workspace:*",

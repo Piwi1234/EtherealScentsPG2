@@ -1,5 +1,6 @@
 "use client";
 
+import { SmartImg } from "../../components/landing/SmartImg";
 import { CategoryExplorer } from "../../components/landing/CategoryExplorer";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -533,7 +534,7 @@ export function HomeClient({
       {heroImages.length > 0 && (
         <section className="landing-hero-banners">
           <div className="landing-hero-banner-frame">
-            <ImageCarousel images={heroImages} alt="" imgClassName="landing-hero-banner-image" autoplayMs={HERO_AUTOPLAY_MS} />
+            <ImageCarousel images={heroImages} alt="" imgClassName="landing-hero-banner-image" autoplayMs={HERO_AUTOPLAY_MS} priority />
           </div>
         </section>
       )}
@@ -929,10 +930,10 @@ export function HomeClient({
                     (mobileImgUrl ? (
                       <picture>
                         <source media="(max-width: 900px)" srcSet={mobileImgUrl} />
-                        <img className="landing-historia-split-image" src={imgUrl} alt={historiaDestacada.titulo} />
+                        <img className="landing-historia-split-image" src={imgUrl} alt={historiaDestacada.titulo} loading="lazy" decoding="async" />
                       </picture>
                     ) : (
-                      <img className="landing-historia-split-image" src={imgUrl} alt={historiaDestacada.titulo} />
+                      <img className="landing-historia-split-image" src={imgUrl} alt={historiaDestacada.titulo} loading="lazy" decoding="async" />
                     ))}
                   <div className="landing-historia-split-fade" />
                 </div>
@@ -1102,7 +1103,7 @@ function BrandsCarousel({ brands, rootCategory }: { brands: Brand[]; rootCategor
         {chunks[slide].map((brand, i) =>
           brand.logoUrl ? (
             <Link href={brandLinkHref(rootCategory, brand)} className="landing-brand-card" key={brand.id} title={brand.name}>
-              <img className="landing-brand-card-logo" src={productImageSrc(brand.logoUrl)!} alt={brand.name} />
+              <SmartImg className="landing-brand-card-logo" src={productImageSrc(brand.logoUrl)!} alt={brand.name} sizes="200px" widths={[400]} />
             </Link>
           ) : (
             <Link href={brandLinkHref(rootCategory, brand)} className="landing-brand-card" key={brand.id}>

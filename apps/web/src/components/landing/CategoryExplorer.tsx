@@ -1,5 +1,6 @@
 "use client";
 
+import { SmartImg } from "./SmartImg";
 import { useRef } from "react";
 import Link from "next/link";
 import { productImageSrc } from "../../lib/catalog-display";
@@ -42,7 +43,7 @@ export function CategoryExplorer({ categories }: { categories: Category[] }) {
       return (
         <article className={`landing-catm-card${grande ? " landing-catm-card--grande" : ""}`} key={cat.id}>
           <Link href={`/categoria/${cat.slug}`} className="landing-catm-link" aria-label={`Ver ${cat.name}`}>
-            {src ? <img src={src} alt={cat.name} loading="lazy" /> : <span className="landing-catm-fallback" aria-hidden="true" />}
+            {src ? <SmartImg src={src} alt={cat.name} sizes={grande ? "(max-width: 768px) 100vw, 700px" : "(max-width: 768px) 50vw, 460px"} widths={[400, 800, 1400]} /> : <span className="landing-catm-fallback" aria-hidden="true" />}
           </Link>
           <div className="landing-catm-info">
             <h3 className="landing-catm-nombre">{cat.name}</h3>
@@ -106,7 +107,7 @@ export function CategoryExplorer({ categories }: { categories: Category[] }) {
             return (
               <article className="landing-catx-card" key={cat.id}>
                 <Link href={`/categoria/${cat.slug}`} className="landing-catx-media" aria-label={`Ver ${cat.name}`}>
-                  {src ? <img src={src} alt={cat.name} loading="lazy" /> : <span className="landing-catx-media-fallback" aria-hidden="true" />}
+                  {src ? <SmartImg src={src} alt={cat.name} sizes="(max-width: 768px) 82vw, 380px" widths={[400, 800]} /> : <span className="landing-catx-media-fallback" aria-hidden="true" />}
                   <span className="landing-catx-name">{cat.name}</span>
                 </Link>
                 <div className="landing-catx-body">

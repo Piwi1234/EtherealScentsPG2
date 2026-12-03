@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { preload } from "react-dom";
 
 export const metadata: Metadata = {
   title: "Ethereal Scents — Perfumes originales en Bolivia",
@@ -7,6 +8,8 @@ export const metadata: Metadata = {
 };
 
 import { apiGet, getLandingImages } from "../../lib/api";
+import { productImageSrc } from "../../lib/catalog-display";
+import { buildSrcSet } from "../../lib/image-variants";
 import type { Category, Page, Product } from "../../lib/types";
 import { HomeClient } from "./HomeClient";
 
@@ -32,11 +35,33 @@ import { HomeClient } from "./HomeClient";
 // archivos que ya no existían). force-dynamic fuerza SSR en cada request, igual que esas otras dos.
 export const dynamic = "force-dynamic";
 
+// Los datos que arman la portada se guardan 30 s en la caché de datos de Next.js (el HTML se sigue generando en cada
+// request, así que nada queda congelado como pasaba con la página estática): sin esto, cada visita esperaba a la API y
+// la base de datos antes de recibir el primer byte. Un cambio en gestión se ve en la portada en menos de ~30 s.
+const CACHE_SERVIDOR: RequestInit = { next: { revalidate: 30 } };
+
 export default async function HomePage() {
   const [landingImages, categories] = await Promise.all([
-    getLandingImages().catch(() => null),
-    apiGet<Category[]>("/categories").catch(() => [] as Category[]),
+    getLandingImages(CACHE_SERVIDOR).catch(() => null),
+    apiGet<Category[]>("/categories", CACHE_SERVIDOR).catch(() => [] as Category[]),
   ]);
+
+  // La imagen del Hero es el elemento más grande de la primera pantalla (LCP): se avisa en el <head> para que el
+  // navegador la pida de inmediato, en paralelo al JS, con la versión reducida que corresponde al ancho de pantalla.
+  // Si tiene versión mobile (<picture>), cada una se precarga solo en su rango de pantalla (1000px, igual que ImageCarousel).
+  const heroImage = landingImages?.heroImages?.[0];
+  const heroSrc = heroImage ? productImageSrc(heroImage.imageUrl) : null;
+  if (heroImage && heroSrc) {
+    const heroMobileSrc = heroImage.mobileImageUrl ? productImageSrc(heroImage.mobileImageUrl) : null;
+    preload(heroSrc, {
+      as: "image",
+      fetchPriority: "high",
+      imageSrcSet: buildSrcSet(heroSrc),
+      imageSizes: "100vw",
+      ...(heroMobileSrc ? { media: "(min-width: 1001px)" } : {}),
+    });
+    if (heroMobileSrc) preload(heroMobileSrc, { as: "image", fetchPriority: "high", media: "(max-width: 1000px)" });
+  }
 
   const defaultCategoryId = categories.find((c) => c.parentId === null)?.id ?? null;
 
@@ -46,10 +71,11 @@ export default async function HomePage() {
 
   if (defaultCategoryId) {
     const [flashPage, preventaPage, offersPage] = await Promise.all([
-      apiGet<Page<Product>>("/catalog/products?onlyFlash=true&pageSize=1").catch(() => null),
-      apiGet<Page<Product>>("/catalog/products?onlyPreventa=true&pageSize=1").catch(() => null),
+      apiGet<Page<Product>>("/catalog/products?onlyFlash=true&pageSize=1", CACHE_SERVIDOR).catch(() => null),
+      apiGet<Page<Product>>("/catalog/products?onlyPreventa=true&pageSize=1", CACHE_SERVIDOR).catch(() => null),
       apiGet<Page<Product>>(
         `/catalog/products?onlyDiscounted=true&categoryId=${defaultCategoryId}&pageSize=40&sortBy=actualizados`,
+        CACHE_SERVIDOR,
       ).catch(() => null),
     ]);
     hasFlashOffers = (flashPage?.total ?? 0) > 0;

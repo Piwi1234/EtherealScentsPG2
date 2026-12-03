@@ -1,10 +1,12 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query } from "@nestjs/common";
+import { Controller, Get, Param, ParseUUIDPipe, Query, UseInterceptors } from "@nestjs/common";
+import { PublicCacheInterceptor } from "../../common/public-cache.interceptor";
 import { ApiTags } from "@nestjs/swagger";
 import { Public } from "../../modules/auth/decorators/public.decorator";
 import { CatalogBrowseService } from "./browse.service";
 
 /** Catálogo público (storefront): solo lectura, sin autenticación. */
 @Public()
+@UseInterceptors(PublicCacheInterceptor)
 @ApiTags("catalog")
 @Controller("catalog")
 export class CatalogBrowseController {

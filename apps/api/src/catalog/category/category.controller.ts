@@ -17,6 +17,7 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiTags } from "@nestjs/swagger";
 import { Public } from "../../modules/auth/decorators/public.decorator";
 import { WebpUploadInterceptor } from "../../common/webp-upload.interceptor";
+import { PublicCacheInterceptor } from "../../common/public-cache.interceptor";
 import { CategoryService } from "./category.service";
 import { CreateCategoryDto } from "./dto/create-category.dto";
 import { UpdateCategoryDto } from "./dto/update-category.dto";
@@ -31,6 +32,7 @@ export class CategoryController {
 
   // Lectura pública: el catálogo público (storefront) reusa este listado para su filtro de categorías.
   @Public()
+  @UseInterceptors(PublicCacheInterceptor)
   @Get()
   findAll(@Query("tree", new ParseBoolPipe({ optional: true })) tree?: boolean) {
     return this.categories.findAll({ tree });
@@ -45,6 +47,7 @@ export class CategoryController {
   // Antes de ":id" en la lectura del código por claridad, aunque no colisiona en el routing
   // (":id" solo matchea un segmento, "slug/:slug" son dos) — usado por /categoria/[slug] público.
   @Public()
+  @UseInterceptors(PublicCacheInterceptor)
   @Get("slug/:slug")
   findBySlug(@Param("slug") slug: string) {
     return this.categories.findBySlug(slug);

@@ -52,8 +52,26 @@ export function r2Configured(): boolean {
  * en adelante, a diferencia de la ruta relativa "/uploads/..." de antes de esta migración.
  */
 export async function uploadFileToR2(localPath: string, key: string, contentType: string): Promise<string> {
-  const body = await readFile(localPath);
-  await getClient().send(new PutObjectCommand({ Bucket: process.env.R2_BUCKET, Key: key, Body: body, ContentType: contentType }));
+  return uploadBufferToR2(await readFile(localPath), key, contentType);
+}
+
+/** Los nombres de archivo llevan timestamp + id aleatorio y nunca se reescriben (una imagen nueva es un
+ * archivo nuevo), así que el navegador y Cloudflare pueden guardarlas un año sin revalidar. */
+export const IMAGE_CACHE_CONTROL = "public, max-age=31536000, immutable";
+
+/** Anchos (px) de las versiones reducidas que se generan junto a cada imagen subida: "<nombre>-w400.webp", etc.
+ * La imageUrl guardada sigue siendo la original; el sitio arma las URLs de estas variantes (ver
+ * web/src/lib/image-variants.ts — mantener ambas listas iguales). */
+export const IMAGE_VARIANT_WIDTHS = [400, 800, 1400] as const;
+
+export function variantKey(key: string, width: number): string {
+  return key.replace(/\.webp$/i, `-w${width}.webp`);
+}
+
+export async function uploadBufferToR2(body: Buffer, key: string, contentType: string): Promise<string> {
+  await getClient().send(
+    new PutObjectCommand({ Bucket: process.env.R2_BUCKET, Key: key, Body: body, ContentType: contentType, CacheControl: IMAGE_CACHE_CONTROL }),
+  );
   return `${getPublicUrlBase()}/${key}`;
 }
 
@@ -68,11 +86,23 @@ export async function deleteFromR2(imageUrl: string): Promise<void> {
     // Mismo fallback que convertAndUploadToR2: sin R2 configurado, la imagen vive en el volumen
     // local bajo /uploads — borrar ahí en vez de llamar a R2 con credenciales inexistentes.
     if (!imageUrl.startsWith("/uploads/")) return;
-    await unlink(join(UPLOADS_ROOT, imageUrl.slice("/uploads/".length))).catch(() => {});
+    const rel = imageUrl.slice("/uploads/".length);
+    await unlink(join(UPLOADS_ROOT, rel)).catch(() => {});
+    if (/\.webp$/i.test(rel)) await Promise.all(IMAGE_VARIANT_WIDTHS.map((w) => unlink(join(UPLOADS_ROOT, variantKey(rel, w))).catch(() => {})));
     return;
   }
   const prefix = `${getPublicUrlBase()}/`;
   if (!imageUrl.startsWith(prefix)) return;
   const key = imageUrl.slice(prefix.length);
   await getClient().send(new DeleteObjectCommand({ Bucket: process.env.R2_BUCKET, Key: key }));
+  // Variantes reducidas (si existen; borrar una key inexistente en R2 no da error).
+  if (/\.webp$/i.test(key)) {
+    await Promise.all(
+      IMAGE_VARIANT_WIDTHS.map((w) =>
+        getClient()
+          .send(new DeleteObjectCommand({ Bucket: process.env.R2_BUCKET, Key: variantKey(key, w) }))
+          .catch(() => {}),
+      ),
+    );
+  }
 }
