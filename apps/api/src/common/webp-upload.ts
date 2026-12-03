@@ -1,8 +1,8 @@
 import { basename, dirname, extname, join, relative, sep } from "node:path";
-import { unlink } from "node:fs/promises";
+import { unlink, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 import { UPLOADS_ROOT } from "./uploads-root";
-import { r2Configured, uploadFileToR2 } from "./r2-storage";
+import { IMAGE_VARIANT_WIDTHS, r2Configured, uploadBufferToR2, uploadFileToR2, variantKey } from "./r2-storage";
 
 const CONVERTIBLE_MIME_TYPES = /^image\/(png|jpeg)$/;
 
@@ -32,18 +32,40 @@ export async function convertAndUploadToR2(file: Express.Multer.File): Promise<s
   }
 
   const key = relative(UPLOADS_ROOT, finalPath).split(sep).join("/");
+  const variants = await buildVariants(finalPath, key);
 
   if (!r2Configured()) {
     // Dev local sin credenciales de R2: se queda en el volumen local en vez de fallar — servido por
     // /uploads (ver app.useStaticAssets en main.ts), mismo esquema de antes de la migración a R2.
+    // Las variantes también quedan en el volumen local, junto a la original.
+    await Promise.all(variants.map((v) => writeFile(join(UPLOADS_ROOT, v.key), v.body).catch(() => {})));
     file.filename = `/uploads/${key}`;
     return file.filename;
   }
 
   try {
     file.filename = await uploadFileToR2(finalPath, key, contentType);
+    // Versiones reducidas (best-effort: si alguna falla, el sitio cae a la original sin romper nada).
+    await Promise.all(variants.map((v) => uploadBufferToR2(v.body, v.key, "image/webp").catch(() => {})));
     return file.filename;
   } finally {
     await unlink(finalPath).catch(() => {});
+  }
+}
+
+/** Versiones reducidas de una imagen WebP (solo anchos menores que el original). Para PNG/JPEG sin
+ * convertir, GIF u otros formatos no se generan variantes. */
+async function buildVariants(path: string, key: string): Promise<{ key: string; body: Buffer }[]> {
+  if (!/\.webp$/i.test(key)) return [];
+  try {
+    const width = (await sharp(path).metadata()).width ?? 0;
+    const out: { key: string; body: Buffer }[] = [];
+    for (const w of IMAGE_VARIANT_WIDTHS) {
+      if (width <= w) continue;
+      out.push({ key: variantKey(key, w), body: await sharp(path).resize({ width: w }).webp({ quality: 80 }).toBuffer() });
+    }
+    return out;
+  } catch {
+    return [];
   }
 }

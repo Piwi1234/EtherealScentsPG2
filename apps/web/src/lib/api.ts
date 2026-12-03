@@ -309,7 +309,7 @@ export function getCiudadesPublicas() {
  * home y del banner de "Colección de la semana" (ordenados, con su `url` de redirección si tiene),
  * la marca elegida para ese bloque, e imágenes de "Propuesta de valor"/"Sobre nosotros" del home
  * (ver Grid Imágenes en Configuración). */
-export function getLandingImages() {
+export function getLandingImages(init?: RequestInit) {
   return apiGet<{
     heroImages: CarouselImage[];
     marcasHeroImages: CarouselImage[];
@@ -318,7 +318,7 @@ export function getLandingImages() {
     weeklyCollectionBrand: { id: string; name: string; slug: string; logoUrl: string | null } | null;
     valueImageUrl: string | null;
     aboutImageUrl: string | null;
-  }>("/settings/landing-images");
+  }>("/settings/landing-images", init);
 }
 
 /** Modal promocional del sitio público (Configuración → Grid Imágenes) — aparece con un delay al

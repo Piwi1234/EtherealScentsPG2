@@ -1,5 +1,6 @@
 "use client";
 
+import { SmartImg } from "./SmartImg";
 import { useState } from "react";
 import Link from "next/link";
 import { useCart } from "../../lib/cart-context";
@@ -48,7 +49,7 @@ export function DecantCard({ item }: { item: DecantItem }) {
     <div className="landing-product-card landing-decant-card">
       <Link href={href} className="landing-product-image-wrap" aria-label={item.name}>
         {image ? (
-          <img className="landing-product-image" src={image} alt={item.name} />
+          <SmartImg className="landing-product-image" src={image} alt={item.name} sizes="(max-width: 768px) 46vw, 300px" widths={[400, 800]} />
         ) : (
           <div className="landing-product-image-placeholder" />
         )}

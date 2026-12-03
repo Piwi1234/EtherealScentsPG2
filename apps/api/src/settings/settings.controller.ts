@@ -14,6 +14,7 @@ import {
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiTags } from "@nestjs/swagger";
+import { PublicCacheInterceptor } from "../common/public-cache.interceptor";
 import { Public } from "../modules/auth/decorators/public.decorator";
 import { WebpUploadInterceptor } from "../common/webp-upload.interceptor";
 import { SettingsService } from "./settings.service";
@@ -44,6 +45,7 @@ export class SettingsController {
   // Público (sin auth): el home lo usa para pintar las secciones "Propuesta de valor" y "Sobre
   // nosotros" — sin login, como el resto del catálogo público.
   @Public()
+  @UseInterceptors(PublicCacheInterceptor)
   @Get("landing-images")
   getLandingImages() {
     return this.settings.getLandingImages();

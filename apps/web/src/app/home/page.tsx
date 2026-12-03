@@ -32,10 +32,15 @@ import { HomeClient } from "./HomeClient";
 // archivos que ya no existían). force-dynamic fuerza SSR en cada request, igual que esas otras dos.
 export const dynamic = "force-dynamic";
 
+// Los datos que arman la portada se guardan 30 s en la caché de datos de Next.js (el HTML se sigue generando en cada
+// request, así que nada queda congelado como pasaba con la página estática): sin esto, cada visita esperaba a la API y
+// la base de datos antes de recibir el primer byte. Un cambio en gestión se ve en la portada en menos de ~30 s.
+const CACHE_SERVIDOR: RequestInit = { next: { revalidate: 30 } };
+
 export default async function HomePage() {
   const [landingImages, categories] = await Promise.all([
-    getLandingImages().catch(() => null),
-    apiGet<Category[]>("/categories").catch(() => [] as Category[]),
+    getLandingImages(CACHE_SERVIDOR).catch(() => null),
+    apiGet<Category[]>("/categories", CACHE_SERVIDOR).catch(() => [] as Category[]),
   ]);
 
   const defaultCategoryId = categories.find((c) => c.parentId === null)?.id ?? null;
@@ -46,10 +51,11 @@ export default async function HomePage() {
 
   if (defaultCategoryId) {
     const [flashPage, preventaPage, offersPage] = await Promise.all([
-      apiGet<Page<Product>>("/catalog/products?onlyFlash=true&pageSize=1").catch(() => null),
-      apiGet<Page<Product>>("/catalog/products?onlyPreventa=true&pageSize=1").catch(() => null),
+      apiGet<Page<Product>>("/catalog/products?onlyFlash=true&pageSize=1", CACHE_SERVIDOR).catch(() => null),
+      apiGet<Page<Product>>("/catalog/products?onlyPreventa=true&pageSize=1", CACHE_SERVIDOR).catch(() => null),
       apiGet<Page<Product>>(
         `/catalog/products?onlyDiscounted=true&categoryId=${defaultCategoryId}&pageSize=40&sortBy=actualizados`,
+        CACHE_SERVIDOR,
       ).catch(() => null),
     ]);
     hasFlashOffers = (flashPage?.total ?? 0) > 0;

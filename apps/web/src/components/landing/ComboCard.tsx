@@ -1,5 +1,6 @@
 "use client";
 
+import { SmartImg } from "./SmartImg";
 import type { MouseEvent } from "react";
 import Link from "next/link";
 import { useCart } from "../../lib/cart-context";
@@ -47,7 +48,7 @@ export function ComboCard({ combo, className = "" }: { combo: Combo; className?:
     <Link href={`/combo/${combo.slug}`} className={`landing-product-card landing-combo-card${className ? ` ${className}` : ""}`}>
       <div className="landing-product-image-wrap">
         {image ? (
-          <img className="landing-product-image" src={image} alt={combo.nombre} />
+          <SmartImg className="landing-product-image" src={image} alt={combo.nombre} sizes="(max-width: 768px) 46vw, 300px" widths={[400, 800]} />
         ) : (
           <div className="landing-product-image-placeholder landing-combo-placeholder">{combo.items.length} productos</div>
         )}

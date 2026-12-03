@@ -1,5 +1,6 @@
 "use client";
 
+import { SmartImg } from "../../components/landing/SmartImg";
 import { CategoryExplorer } from "../../components/landing/CategoryExplorer";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -1102,7 +1103,7 @@ function BrandsCarousel({ brands, rootCategory }: { brands: Brand[]; rootCategor
         {chunks[slide].map((brand, i) =>
           brand.logoUrl ? (
             <Link href={brandLinkHref(rootCategory, brand)} className="landing-brand-card" key={brand.id} title={brand.name}>
-              <img className="landing-brand-card-logo" src={productImageSrc(brand.logoUrl)!} alt={brand.name} />
+              <SmartImg className="landing-brand-card-logo" src={productImageSrc(brand.logoUrl)!} alt={brand.name} sizes="200px" widths={[400]} />
             </Link>
           ) : (
             <Link href={brandLinkHref(rootCategory, brand)} className="landing-brand-card" key={brand.id}>
