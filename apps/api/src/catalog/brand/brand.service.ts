@@ -55,6 +55,7 @@ export class BrandService {
         data: {
           name: dto.name,
           slug: dto.slug ?? slugify(dto.name),
+          seoTexto: dto.seoTexto?.trim() || null,
           categories: { create: categoryIds.map((categoryId) => ({ categoryId })) },
         },
         include: includeCategories,
@@ -80,6 +81,13 @@ export class BrandService {
     return brand;
   }
 
+  /** Por slug (URL pública /marca/[slug]). */
+  async findBySlug(slug: string) {
+    const brand = await this.prisma.brand.findUnique({ where: { slug }, include: includeCategories });
+    if (!brand) throw new NotFoundException("Marca no encontrada.");
+    return brand;
+  }
+
   async update(id: string, dto: UpdateBrandDto) {
     await this.findOne(id);
 
@@ -100,7 +108,7 @@ export class BrandService {
 
         return tx.brand.update({
           where: { id },
-          data: { name: dto.name, slug: dto.slug },
+          data: { name: dto.name, slug: dto.slug, seoTexto: dto.seoTexto === undefined ? undefined : dto.seoTexto?.trim() || null },
           include: includeCategories,
         });
       });

@@ -55,5 +55,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  return [...staticEntries, ...categoryEntries, ...productEntries];
+  // Páginas de marca (/marca/[slug]): solo las que tienen al menos un producto publicado.
+  const brandSlugs = new Set(products.map((p) => p.brand?.slug).filter((s): s is string => Boolean(s)));
+  const brandEntries: MetadataRoute.Sitemap = Array.from(brandSlugs).map((slug) => ({
+    url: `${SITE_ORIGIN}/marca/${slug}`,
+    changeFrequency: "weekly",
+    priority: 0.7,
+  }));
+
+  return [...staticEntries, ...categoryEntries, ...brandEntries, ...productEntries];
 }

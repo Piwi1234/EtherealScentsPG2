@@ -251,6 +251,19 @@ export default function MarcasPage() {
               </div>
             </div>
           ))}
+
+          {brands.length > 0 && (
+            <div className="landing-seo-enlaces" style={{ marginTop: 40 }}>
+              <span className="landing-seo-enlaces-titulo">Páginas de marca</span>
+              {[...brands]
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map((b) => (
+                  <Link key={b.id} href={`/marca/${b.slug}`} className="landing-seo-enlace">
+                    {b.name}
+                  </Link>
+                ))}
+            </div>
+          )}
         </div>
       </section>
 

@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { Category, CarouselKind } from "@app/database";
+import { Category, CarouselKind, Prisma } from "@app/database";
 import { slugify } from "@app/shared";
 import { PrismaService } from "../../common/prisma.service";
 import { rethrowPrismaError } from "../../common/prisma-errors";
@@ -64,11 +64,26 @@ export class CategoryService {
           comentario: dto.parentId ? undefined : dto.comentario,
           orden: dto.parentId ? undefined : dto.orden,
           permiteDecants: dto.permiteDecants,
+          ...this.seoData(dto),
         },
       });
     } catch (error) {
       rethrowPrismaError(error, "Categoría");
     }
+  }
+
+  /** Campos de contenido para buscadores: vacíos se guardan como null; las preguntas frecuentes se limpian (solo pares con texto). */
+  private seoData(dto: Pick<CreateCategoryDto, "seoTitulo" | "seoTexto" | "seoFaq">) {
+    const clean = (v: string | null | undefined) => (v === undefined ? undefined : v?.trim() || null);
+    let seoFaq: Prisma.InputJsonValue | typeof Prisma.JsonNull | undefined;
+    if (dto.seoFaq === null) seoFaq = Prisma.JsonNull;
+    else if (dto.seoFaq) {
+      const pares = dto.seoFaq
+        .map((f) => ({ pregunta: String(f?.pregunta ?? "").trim(), respuesta: String(f?.respuesta ?? "").trim() }))
+        .filter((f) => f.pregunta && f.respuesta);
+      seoFaq = pares.length > 0 ? pares : Prisma.JsonNull;
+    }
+    return { seoTitulo: clean(dto.seoTitulo), seoTexto: clean(dto.seoTexto), seoFaq };
   }
 
   async findAll(options: { tree?: boolean } = {}) {
@@ -216,6 +231,7 @@ export class CategoryService {
           comentario: becomingSubcategory ? null : dto.comentario,
           orden: becomingSubcategory ? 0 : dto.orden,
           permiteDecants: dto.permiteDecants,
+          ...this.seoData(dto),
         },
       });
     } catch (error) {

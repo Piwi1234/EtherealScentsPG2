@@ -27,6 +27,11 @@ export type Category = {
   orden: number;
   // Habilita decants (unidad ML, presentaciones, conversión de frascos a ml) en los productos de esta categoría y sus subcategorías.
   permiteDecants: boolean;
+  // Contenido para buscadores de la página pública de la categoría (ver SeoBloque): título principal (h1), texto
+  // descriptivo y preguntas frecuentes. Todo opcional.
+  seoTitulo: string | null;
+  seoTexto: string | null;
+  seoFaq: { pregunta: string; respuesta: string }[] | null;
   // Solo aplica a categorías raíz — el carrusel del bloque "Producto destacado" del home.
   // Ordenado por `orden` (ya viene ordenado del backend).
   carouselImages: CarouselImage[];
@@ -45,6 +50,8 @@ export type Brand = {
   name: string;
   slug: string;
   logoUrl: string | null;
+  // Texto descriptivo de la página pública /marca/[slug] (párrafos separados por línea en blanco).
+  seoTexto?: string | null;
   categories: { categoryId: string; category: Category }[];
 };
 

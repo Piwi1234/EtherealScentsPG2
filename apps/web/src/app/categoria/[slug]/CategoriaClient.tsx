@@ -10,6 +10,7 @@ import type { SortBy, PriceRange } from "../../../lib/categoria-query";
 import type { Attribute, Category, CategoryAggregates, Combo, Page, Product } from "../../../lib/types";
 import { LandingNavbar } from "../../../components/landing/LandingNavbar";
 import { LandingFooter } from "../../../components/landing/LandingFooter";
+import { SeoBloque } from "../../../components/landing/SeoBloque";
 import { ProductCard } from "../../../components/landing/ProductCard";
 import { ComboCard } from "../../../components/landing/ComboCard";
 import { FilterOptionList, type FilterOption } from "../../../components/landing/FilterOptionList";
@@ -628,7 +629,7 @@ export function CategoriaClient({
 
       <section className="landing-category-header">
         <div className="landing-container">
-          <h1>{category?.name ?? "Cargando..."}</h1>
+          <h1>{category?.seoTitulo || category?.name || "Cargando..."}</h1>
           <p className="landing-category-lead">
             {category?.comentario || `Descubrí nuestra selección de ${(category?.name ?? "").toLowerCase()}, con stock real y precios claros.`}
           </p>
@@ -808,6 +809,22 @@ export function CategoriaClient({
             </div>
           </div>
         </div>
+      )}
+
+      {category && (
+        <SeoBloque
+          titulo={`${category.name} originales en Bolivia`}
+          texto={
+            category.seoTexto ||
+            `En Ethereal Scents encuentras ${category.name.toLowerCase()} originales con precios en bolivianos (Bs), ofertas y stock real. Filtra por marca, subcategoría y precio para encontrar lo que buscas.`
+          }
+          enlacesTitulo="Explora"
+          enlaces={[
+            ...subcategories.map((s) => ({ href: `/categoria/${s.slug}`, label: s.name })),
+            ...brandsWithCounts.slice(0, 12).map((b) => ({ href: `/marca/${b.slug}`, label: b.name })),
+          ].filter((e) => e.href !== `/categoria/${category.slug}`)}
+          faq={category.seoFaq}
+        />
       )}
 
       <LandingFooter />

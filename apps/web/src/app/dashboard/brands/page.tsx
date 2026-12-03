@@ -40,6 +40,7 @@ export default function BrandsPage() {
   const [editing, setEditing] = useState<Brand | null>(null);
   const [name, setName] = useState("");
   const [categoryIds, setCategoryIds] = useState<Set<string>>(new Set());
+  const [seoTexto, setSeoTexto] = useState("");
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [formError, setFormError] = useState("");
@@ -97,6 +98,7 @@ export default function BrandsPage() {
   function openCreate() {
     setEditing(null);
     setName("");
+    setSeoTexto("");
     setCategoryIds(new Set());
     setLogoFile(null);
     setLogoPreview(null);
@@ -107,6 +109,7 @@ export default function BrandsPage() {
   function openEdit(brand: Brand) {
     setEditing(brand);
     setName(brand.name);
+    setSeoTexto(brand.seoTexto ?? "");
     setCategoryIds(new Set(brand.categories.map((c) => c.categoryId)));
     setLogoFile(null);
     setLogoPreview(logoSrc(brand.logoUrl));
@@ -216,7 +219,7 @@ export default function BrandsPage() {
     setFormError("");
     setSubmitting(true);
     try {
-      const payload = { name, categoryIds: Array.from(categoryIds) };
+      const payload = { name, categoryIds: Array.from(categoryIds), seoTexto: seoTexto.trim() || null };
       const saved = editing ? await apiPatch<Brand>(`/brands/${editing.id}`, payload) : await apiPost<Brand>("/brands", payload);
       if (logoFile) {
         await apiUpload(`/brands/${saved.id}/logo`, logoFile);
@@ -382,6 +385,16 @@ export default function BrandsPage() {
             <div>
               <label>Nombre</label>
               <input className="field" value={name} onChange={(e) => setName(e.target.value)} required />
+            </div>
+            <div>
+              <label>Texto para Google (opcional)</label>
+              <textarea
+                className="field"
+                rows={4}
+                value={seoTexto}
+                onChange={(e) => setSeoTexto(e.target.value)}
+                placeholder="Descripción de la marca para su página pública. Párrafos separados por una línea en blanco; si se deja vacío, se muestra un texto genérico."
+              />
             </div>
             <div>
               <label>Logo (opcional)</label>
