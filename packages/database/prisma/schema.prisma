@@ -1790,6 +1790,14 @@ enum EstadoCampana {
 enum TemaCampana {
   ESTANDAR
   NOCHE_DE_INVIERNO
+  ANO_NUEVO
+  DIA_DE_LA_MADRE
+  SAN_VALENTIN
+  DIA_DE_LA_MUJER
+  DIA_DEL_PADRE
+  BLACK_FRIDAY
+  HALLOWEEN
+  CARNAVAL
 
   @@map("tema_campana")
 }

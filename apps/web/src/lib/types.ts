@@ -276,7 +276,17 @@ export type DecantItem = Product & {
 };
 
 /** Cómo se ve la campaña en la tienda: ESTANDAR (oscuro y dorado) o NOCHE_DE_INVIERNO (Navidad). */
-export type TemaCampana = "ESTANDAR" | "NOCHE_DE_INVIERNO";
+export type TemaCampana =
+  | "ESTANDAR"
+  | "NOCHE_DE_INVIERNO"
+  | "ANO_NUEVO"
+  | "DIA_DE_LA_MADRE"
+  | "SAN_VALENTIN"
+  | "DIA_DE_LA_MUJER"
+  | "DIA_DEL_PADRE"
+  | "BLACK_FRIDAY"
+  | "HALLOWEEN"
+  | "CARNAVAL";
 export type EstadoCampana = "BORRADOR" | "PROGRAMADA" | "ACTIVA" | "TERMINADA" | "REVERTIDA";
 export type TipoDescuentoCampana = "NINGUNO" | "PORCENTAJE" | "MONTO";
 
