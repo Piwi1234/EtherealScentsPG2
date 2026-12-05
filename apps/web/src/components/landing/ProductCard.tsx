@@ -13,6 +13,7 @@ import {
   formatPriceBs,
   getContrastTextColor,
   hasDiscount,
+  isNuevo,
   isPreventa,
   isSoldOut,
   productImageSrc,
@@ -94,6 +95,7 @@ export function ProductCard({
   const flashUntil = forcedVariant ? flashUntilFor(product, forcedVariant) : cardFlashUntil(product);
   const hasOffer = forcedVariant ? discountBs > 0 : hasDiscount(product);
   const inStock = forcedVariant ? forcedVariant.hasStock : product.hasStock;
+  const esNuevo = isNuevo(product.createdAt);
 
   // Misma key que usa CartItem para acumular cantidad (ver cart-context.tsx) — de acá sale cuánto ya
   // hay en el carrito de ESTA variante puntual, para decidir si la franja de abajo muestra "Agregar
@@ -151,6 +153,14 @@ export function ProductCard({
               <path d="M2.5 3h2.4l2.2 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 7H6" />
             </svg>
             {descuentoPct(bs, discountBs) >= 1 ? `−${descuentoPct(bs, discountBs)}%` : "Oferta"}
+          </span>
+        )}
+        {esNuevo && (
+          <span className={`landing-product-new-badge${hasOffer ? "" : " landing-product-new-badge--solo"}`}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 1l2.2 6.8L21 10l-6.8 2.2L12 19l-2.2-6.8L3 10l6.8-2.2z" fill="currentColor" />
+            </svg>
+            Nuevo
           </span>
         )}
         {preventa ? (

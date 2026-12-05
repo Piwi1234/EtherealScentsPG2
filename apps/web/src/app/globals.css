@@ -11850,6 +11850,109 @@ body:has(.landing-filters-drawer) .landing-cart-fab { display: none; }
 }
 
 
+/* Etiqueta «Nuevo» de las tarjetas (productos agregados hace menos de 5 días): píldora oscura con borde dorado, arriba a la izquierda; si hay
+   etiqueta de oferta, va justo debajo de ella. */
+.landing-product-new-badge {
+  position: absolute;
+  top: 38px;
+  left: 10px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  background: #0a0a0f;
+  border: 1px solid #c9a96e;
+  color: #e6cf9a;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+}
+
+.landing-product-new-badge svg {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+}
+
+.landing-product-new-badge--solo {
+  top: 10px;
+}
+
+.landing-product-grid--carousel .landing-product-new-badge {
+  top: 36px;
+}
+
+.landing-product-grid--weekly .landing-product-new-badge {
+  top: 32px;
+  padding: 3px 8px;
+}
+
+.landing-product-grid--carousel .landing-product-new-badge--solo {
+  top: 10px;
+}
+
+.landing-product-grid--weekly .landing-product-new-badge--solo {
+  top: 8px;
+}
+
+@media (max-width: 700px) {
+  .landing-product-new-badge {
+    padding: 3px 7px;
+    letter-spacing: 0.1em;
+  }
+}
+
+
+/* Etiquetas de la imagen de la tarjeta (descuento/oferta, Nuevo, En Stock, Preventa): todas con el mismo alto para que no se vean desparejas.
+   Nuevo va debajo de la de oferta con 6px de separación (alto + 6). */
+.landing-product-image-wrap {
+  --lp-badge-h: 22px;
+}
+
+.landing-product-grid--weekly .landing-product-image-wrap {
+  --lp-badge-h: 20px;
+}
+
+.landing-product-image-wrap .landing-product-offer-badge,
+.landing-product-image-wrap .landing-product-new-badge,
+.landing-product-image-wrap .landing-product-instock-badge,
+.landing-product-image-wrap .landing-product-preventa-badge {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: var(--lp-badge-h);
+  padding: 0 9px;
+  font-size: 9.5px;
+  line-height: 1;
+}
+
+.landing-product-image-wrap .landing-product-offer-badge svg,
+.landing-product-image-wrap .landing-product-new-badge svg {
+  width: 11px;
+  height: 11px;
+}
+
+.landing-product-image-wrap .landing-product-new-badge {
+  top: calc(10px + var(--lp-badge-h) + 6px);
+}
+
+.landing-product-image-wrap .landing-product-new-badge--solo {
+  top: 10px;
+}
+
+.landing-product-grid--weekly .landing-product-image-wrap .landing-product-new-badge {
+  top: calc(8px + var(--lp-badge-h) + 6px);
+}
+
+.landing-product-grid--weekly .landing-product-image-wrap .landing-product-new-badge--solo {
+  top: 8px;
+}
+
+
 /* Seguimiento: pestañas como tarjetas con el conteo grande */
 .seg-cards {
   display: grid;

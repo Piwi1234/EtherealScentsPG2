@@ -182,6 +182,17 @@ export function isSoldOut(product: Product): boolean {
  * `hasDiscount`/`hasActiveFlash`: alcanza con una sola variante, no hace falta que sea la que se
  * esté mostrando por precio. Mismo criterio que el filtro `onlyPreventa` del backend
  * (browse.service.ts). */
+/** Días que un producto recién agregado lleva la etiqueta «Nuevo» en su tarjeta. */
+export const DIAS_PRODUCTO_NUEVO = 5;
+
+/** true si el producto se creó hace menos de DIAS_PRODUCTO_NUEVO días (según su fecha de alta). */
+export function isNuevo(createdAt: string | null | undefined): boolean {
+  if (!createdAt) return false;
+  const t = new Date(createdAt).getTime();
+  if (Number.isNaN(t)) return false;
+  return Date.now() - t < DIAS_PRODUCTO_NUEVO * 24 * 60 * 60 * 1000;
+}
+
 export function isPreventa(product: Product): boolean {
   return product.variants.some((v) => v.estado === "PREVENTA");
 }
