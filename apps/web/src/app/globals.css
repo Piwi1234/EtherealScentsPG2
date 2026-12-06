@@ -12098,6 +12098,24 @@ body:has(.landing-filters-drawer) .landing-cart-fab { display: none; }
   outline-offset: 2px;
 }
 
+/* Sabores/variantes sin stock: grupo aparte "No disponibles" y en gris tachado (el navegador ignora estilos en algunos móviles, ahí queda el grupo y el texto). */
+.landing-product-detail-variant-select--agotado {
+  color: #8a8f9c;
+}
+
+.landing-product-detail-variant-optgroup--agotado {
+  color: #8a8f9c;
+}
+
+.landing-product-detail-variant-option--agotado {
+  color: #8a8f9c;
+  text-decoration: line-through;
+}
+
+.landing-product-detail-variant-select option:not(.landing-product-detail-variant-option--agotado) {
+  color: var(--es-navy-900, #0d1730);
+}
+
 .landing-product-detail-add-row {
   margin-top: 4px;
 }
