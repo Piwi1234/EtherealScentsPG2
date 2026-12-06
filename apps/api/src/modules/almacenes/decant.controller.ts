@@ -5,7 +5,7 @@ import { Roles } from "../auth/decorators/roles.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/strategies/jwt.strategy";
 import { DecantService } from "./decant.service";
-import { BajaMlDto, ConvertirDecantDto } from "./dto/decant.dto";
+import { BajaMlDto, IngresoMlDto } from "./dto/decant.dto";
 
 @ApiTags("decants")
 @ApiBearerAuth()
@@ -45,7 +45,7 @@ export class DecantController {
   }
 
   @Get("movimientos")
-  @ApiOperation({ summary: "Historial de conversiones y bajas de ml (paginado)." })
+  @ApiOperation({ summary: "Historial de ingresos, conversiones y bajas de ml (paginado)." })
   movimientos(
     @Query("page") page?: string,
     @Query("pageSize") pageSize?: string,
@@ -59,10 +59,18 @@ export class DecantController {
     return this.decants.movimientos({ page, pageSize, almacenId, tipo, usuarioId, search, desde, hasta });
   }
 
-  @Post("convertir")
-  @ApiOperation({ summary: "Convierte frascos del stock en ml de la variante Decants, heredando el costo real del lote." })
-  convertir(@Body() dto: ConvertirDecantDto, @CurrentUser() user: AuthenticatedUser) {
-    return this.decants.convertir(dto, user.id);
+  @Get("candidatos")
+  @Roles(Rol.ADMIN)
+  @ApiOperation({ summary: "Perfumes (variantes Decants) a los que se les puede ingresar ml por regularización." })
+  candidatos(@Query("search") search?: string) {
+    return this.decants.candidatos(search);
+  }
+
+  @Post("ingreso")
+  @Roles(Rol.ADMIN)
+  @ApiOperation({ summary: "Ingreso excepcional de ml (regularización) de un perfume que ya existía físicamente y nunca se registró. Solo Admin." })
+  ingreso(@Body() dto: IngresoMlDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.decants.ingresar(dto, user.id);
   }
 
   @Post("baja")
@@ -72,7 +80,7 @@ export class DecantController {
   }
 
   @Post("movimientos/:id/deshacer")
-  @ApiOperation({ summary: "Deshace una conversión mientras sus ml sigan intactos." })
+  @ApiOperation({ summary: "Deshace una conversión o un ingreso mientras sus ml sigan intactos." })
   deshacer(@Param("id", ParseUUIDPipe) id: string) {
     return this.decants.deshacer(id);
   }

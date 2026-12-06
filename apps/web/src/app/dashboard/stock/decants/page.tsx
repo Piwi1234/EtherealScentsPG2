@@ -8,12 +8,15 @@ import {
   darBajaMl,
   deshacerConversionDecant,
   getAlmacenes,
+  getDecantCandidatos,
   getDecantDetalle,
   getDecantUsuarios,
   getDecants,
   getMovimientosDecant,
+  ingresarMlDecant,
 } from "../../../../lib/api";
-import type { Almacen, DecantDetalle, DecantPresentacionFila, DecantResumen, DecantResumenRespuesta, MovimientoDecant, MovimientosDecantRespuesta, ProbadorVariante } from "../../../../lib/types";
+import { getAuthUser } from "../../../../lib/auth";
+import type { Almacen, DecantDetalle, DecantPresentacionFila, DecantResumen, DecantResumenRespuesta, DecantCandidato, MovimientoDecant, MovimientosDecantRespuesta, ProbadorVariante } from "../../../../lib/types";
 import { formatAtributosVisibles } from "../../../../components/proformas/AtributosVisibles";
 import { Modal } from "../../../../components/Modal";
 import { Selector } from "../../../../components/stock/ExistenciasLista";
@@ -35,6 +38,7 @@ const TIPOS: { valor: string; texto: string }[] = [
   { valor: "", texto: "Todos" },
   { valor: "CONVERSION", texto: "Convertidos" },
   { valor: "DESDE_PROBADOR", texto: "Desde probador" },
+  { valor: "INGRESO", texto: "Regularizaciones" },
   { valor: "BAJA", texto: "Bajas de ml" },
 ];
 
@@ -101,17 +105,18 @@ function precioPorMl(presentaciones: DecantPresentacionFila[]): string {
   return Math.abs(max - min) < 0.005 ? nf2(min) : `${nf2(min)} – ${nf2(max)}`;
 }
 
-const ETIQUETA_ORIGEN: Record<string, string> = { CONVERSION: "desde frascos", DESDE_PROBADOR: "desde probador", BAJA: "baja" };
+const ETIQUETA_ORIGEN: Record<string, string> = { CONVERSION: "desde frascos", DESDE_PROBADOR: "desde probador", INGRESO: "regularización", BAJA: "baja" };
 const ETIQUETA_TIPO: Record<MovimientoDecant["tipo"], { texto: string; clase: string }> = {
   CONVERSION: { texto: "Convertido", clase: "badge badge-ok" },
   DESDE_PROBADOR: { texto: "Desde probador", clase: "badge badge-info" },
+  INGRESO: { texto: "Regularización", clase: "badge badge-accent" },
   BAJA: { texto: "Baja de ml", clase: "badge badge-warn" },
 };
 
 /**
  * Decants (gestión): dos pestañas. «Stock de ml» lista lo que hay con su costo y precio por ml y abre un panel lateral con
- * lotes, presentaciones y últimos movimientos; «Historial» trae los movimientos con filtros y totales. Las conversiones se
- * hacen desde Existencias (botón «Decants» del producto) y las presentaciones, desde la ficha del producto.
+ * lotes, presentaciones y últimos movimientos; «Historial» trae los movimientos con filtros y totales. Los ml entran desde
+ * Probadores o por un ingreso excepcional (regularización, solo Admin); las presentaciones se crean en la ficha del producto.
  */
 export default function DecantsPage() {
   const [pestana, setPestana] = useState<Pestana>("stock");
@@ -119,6 +124,20 @@ export default function DecantsPage() {
   const [almacenId, setAlmacenId] = useState("");
   const [error, setError] = useState("");
   const [accionError, setAccionError] = useState("");
+  const [esAdmin, setEsAdmin] = useState(false);
+  useEffect(() => setEsAdmin(getAuthUser()?.rol === "ADMIN"), []);
+
+  // Ingreso excepcional (regularización) de ml, solo Admin.
+  const [ingresoAbierto, setIngresoAbierto] = useState(false);
+  const [ingBusqueda, setIngBusqueda] = useState("");
+  const [ingCandidatos, setIngCandidatos] = useState<DecantCandidato[]>([]);
+  const [ingVariante, setIngVariante] = useState<DecantCandidato | null>(null);
+  const [ingAlmacenId, setIngAlmacenId] = useState("");
+  const [ingMl, setIngMl] = useState("");
+  const [ingCosto, setIngCosto] = useState("");
+  const [ingNota, setIngNota] = useState("");
+  const [ingError, setIngError] = useState("");
+  const [ingGuardando, setIngGuardando] = useState(false);
 
   // Stock de ml
   const [searchInput, setSearchInput] = useState("");
@@ -247,8 +266,56 @@ export default function DecantsPage() {
     }
   }
 
+  // Al elegir el perfume, el costo por ml arranca con el que sale del precio de compra actual de su frasco (se puede cambiar).
+  function elegirPerfume(v: DecantCandidato | null) {
+    setIngVariante(v);
+    setIngCosto(v && v.sugerencias.length > 0 ? String(v.sugerencias[0].costoMlBs) : "");
+  }
+
+  function abrirIngreso() {
+    setIngBusqueda("");
+    setIngCandidatos([]);
+    setIngVariante(null);
+    setIngAlmacenId(almacenId || (almacenes.length === 1 ? almacenes[0].id : ""));
+    setIngMl("");
+    setIngCosto("");
+    setIngNota("");
+    setIngError("");
+    setIngresoAbierto(true);
+  }
+
+  useEffect(() => {
+    if (!ingresoAbierto || ingVariante) return;
+    const t = setTimeout(() => {
+      getDecantCandidatos(ingBusqueda)
+        .then(setIngCandidatos)
+        .catch((e) => setIngError(e instanceof Error ? e.message : String(e)));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [ingresoAbierto, ingBusqueda, ingVariante]);
+
+  async function confirmarIngreso() {
+    setIngError("");
+    const ml = Number(ingMl);
+    if (!ingVariante) return setIngError("Elige el perfume.");
+    if (!ingAlmacenId) return setIngError("Elige el almacén.");
+    if (!Number.isInteger(ml) || ml < 1) return setIngError("Indica los ml (número entero).");
+    if (!(Number(ingCosto) > 0)) return setIngError("Indica el costo por ml en Bs (debe ser mayor que 0).");
+    if (ingNota.trim().length < 5) return setIngError("Escribe el motivo (mínimo 5 caracteres).");
+    setIngGuardando(true);
+    try {
+      await ingresarMlDecant({ varianteId: ingVariante.id, almacenId: ingAlmacenId, cantidadMl: ml, costoPorMlBs: Number(ingCosto), nota: ingNota.trim() });
+      setIngresoAbierto(false);
+      cargarTodo();
+    } catch (e) {
+      setIngError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
+    } finally {
+      setIngGuardando(false);
+    }
+  }
+
   async function deshacer(m: MovimientoDecant) {
-    const que = m.tipo === "DESDE_PROBADOR" ? `Los probadores vuelven al conteo y se quitan ${m.cantidadMl} ml.` : `Los frascos vuelven al stock y se quitan ${m.cantidadMl} ml.`;
+    const que = m.tipo === "INGRESO" ? `Se quitan ${m.cantidadMl} ml del stock.` : m.tipo === "DESDE_PROBADOR" ? `Los probadores vuelven al conteo y se quitan ${m.cantidadMl} ml.` : `Los frascos vuelven al stock y se quitan ${m.cantidadMl} ml.`;
     if (!confirm(`¿Deshacer este movimiento? ${que}`)) return;
     setAccionError("");
     try {
@@ -289,9 +356,14 @@ export default function DecantsPage() {
         <div>
           <h1 style={{ margin: "0 0 4px", fontSize: 20 }}>Decants</h1>
           <p className="cell-muted" style={{ margin: 0, fontSize: 13 }}>
-            Stock de ml y el historial de lo que entró y salió. Para convertir frascos, ve a Existencias, abre el perfume y usa «Decants».
+            Stock de ml y el historial de lo que entró y salió. Los ml entran desde Probadores; lo que ya existía físicamente y nunca se registró lo ingresa un Admin como regularización.
           </p>
         </div>
+        {esAdmin && (
+          <button type="button" className="button" onClick={abrirIngreso}>
+            Ingresar ml (regularización)
+          </button>
+        )}
       </div>
 
       <div className="dg-tabs" role="tablist">
@@ -518,7 +590,7 @@ export default function DecantsPage() {
                               {m.nota && <div className="cell-muted" style={{ fontSize: 12, fontWeight: 400 }}>{m.nota}</div>}
                             </td>
                             <td className="cell-muted">
-                              {m.tipo === "CONVERSION" ? `${m.cantidadFrascos} × ${m.mlPorFrasco} ml` : m.tipo === "DESDE_PROBADOR" ? `${m.cantidadFrascos} probador${m.cantidadFrascos === 1 ? "" : "es"}` : "—"}
+                              {m.tipo === "CONVERSION" ? `${m.cantidadFrascos} × ${m.mlPorFrasco} ml` : m.tipo === "DESDE_PROBADOR" ? `${m.cantidadFrascos} probador${m.cantidadFrascos === 1 ? "" : "es"}` : m.tipo === "INGRESO" ? "Sin compra" : "—"}
                             </td>
                             <td className="num" style={{ fontWeight: 600, color: m.tipo === "BAJA" ? "#e5675b" : "#3fb68b" }}>
                               {m.tipo === "BAJA" ? "−" : "+"}
@@ -714,6 +786,94 @@ export default function DecantsPage() {
             </div>
           </aside>
         </>
+      )}
+
+      {ingresoAbierto && (
+        <Modal title="Ingresar ml (regularización)" onClose={() => setIngresoAbierto(false)} maxWidth={520}>
+          <div className="form-grid">
+            <p className="cell-muted" style={{ margin: 0, fontSize: 13 }}>
+              Solo para perfumes que ya teníamos físicamente y nunca se registraron: se crea un lote de ml sin compra detrás, con el costo por ml que indiques.
+              Queda en el historial con tu nombre y el motivo.
+            </p>
+            <div>
+              <label>Perfume</label>
+              {ingVariante ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <div style={{ flex: 1 }}>
+                    <Producto variante={ingVariante} />
+                    <small className="cell-muted">{ingVariante.mlTotales} ml registrados hoy</small>
+                  </div>
+                  <button type="button" className="link-button" onClick={() => elegirPerfume(null)}>
+                    Cambiar
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <input className="field" type="search" value={ingBusqueda} onChange={(e) => setIngBusqueda(e.target.value)} placeholder="Buscar perfume o marca…" />
+                  <div style={{ maxHeight: 190, overflowY: "auto", marginTop: 6, border: "1px solid var(--border, #2a3550)", borderRadius: 6 }}>
+                    {ingCandidatos.length === 0 ? (
+                      <p className="cell-muted" style={{ margin: 8, fontSize: 13 }}>Sin resultados.</p>
+                    ) : (
+                      ingCandidatos.map((v) => (
+                        <button key={v.id} type="button" className="link-button" style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 10px" }} onClick={() => elegirPerfume(v)}>
+                          <Producto variante={v} /> <small className="cell-muted">· {v.mlTotales} ml</small>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+            <div>
+              <label>Almacén</label>
+              <select className="field" value={ingAlmacenId} onChange={(e) => setIngAlmacenId(e.target.value)}>
+                <option value="">— Elegir —</option>
+                {almacenes.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label>ml que ingresan</label>
+              <input className="field" type="number" min={1} step={1} value={ingMl} onChange={(e) => setIngMl(e.target.value)} />
+            </div>
+            <div>
+              <label>Costo por ml (Bs)</label>
+              <input className="field" type="number" min={0.0001} step="0.0001" value={ingCosto} onChange={(e) => setIngCosto(e.target.value)} />
+              {ingVariante && (
+                ingVariante.sugerencias.length > 0 ? (
+                  <div className="cell-muted" style={{ fontSize: 12, marginTop: 6 }}>
+                    Sugerido con el costo de compra actual: precio de compra + logística, envío y seguridad de la categoría, × tipo de cambio ÷ ml del frasco. Puedes cambiarlo:
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
+                      {ingVariante.sugerencias.map((sg) => (
+                        <button key={sg.etiqueta} type="button" className={`action-btn${Number(ingCosto) === sg.costoMlBs ? " on" : ""}`} onClick={() => setIngCosto(String(sg.costoMlBs))}>
+                          {sg.etiqueta}: ${sg.costoUsd} → Bs {sg.costoMlBs}/ml
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="cell-muted" style={{ fontSize: 12, margin: "6px 0 0" }}>Este perfume no tiene costo de compra de un frasco con ml: ingresa el costo a mano.</p>
+                )
+              )}
+            </div>
+            <div>
+              <label>Motivo</label>
+              <input className="field" value={ingNota} maxLength={300} onChange={(e) => setIngNota(e.target.value)} placeholder="Ej. stock físico previo al sistema" />
+            </div>
+            {ingError && <p className="error-text">{ingError}</p>}
+            <div className="form-actions">
+              <button type="button" className="link-button" onClick={() => setIngresoAbierto(false)}>
+                Cancelar
+              </button>
+              <button type="button" className="button" disabled={ingGuardando} onClick={confirmarIngreso}>
+                {ingGuardando ? "Guardando..." : "Ingresar ml"}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {baja && (

@@ -91,6 +91,7 @@ import type {
   TraspasoAlmacenInput,
   MovimientoProbador,
   MovimientoDecant,
+  DecantCandidato,
   DecantResumen,
   ProbadorVariante,
   ProbadorResumen,
@@ -995,15 +996,14 @@ export function getMovimientosDecant(
   return apiGet<MovimientosDecantRespuesta>(`/decants/movimientos${qs ? `?${qs}` : ""}`);
 }
 
-export function convertirEnDecants(data: {
-  varianteOrigenId: string;
-  varianteId: string;
-  almacenId: string;
-  mlPorFrasco: number;
-  lotes: { loteCompraId: string; cantidad: number }[];
-  nota?: string;
-}) {
-  return apiPost<MovimientoDecant>("/decants/convertir", data);
+/** Perfumes (variantes Decants) a los que se les puede ingresar ml por regularización. Solo Admin. */
+export function getDecantCandidatos(search = "") {
+  return apiGet<DecantCandidato[]>(`/decants/candidatos${search.trim() ? `?search=${encodeURIComponent(search.trim())}` : ""}`);
+}
+
+/** Ingreso excepcional de ml (regularización): perfume que ya existía físicamente y nunca se registró. Solo Admin. */
+export function ingresarMlDecant(data: { varianteId: string; almacenId: string; cantidadMl: number; costoPorMlBs: number; nota: string }) {
+  return apiPost<MovimientoDecant>("/decants/ingreso", data);
 }
 
 export function darBajaMl(data: { varianteId: string; almacenId: string; cantidadMl: number; nota?: string }) {

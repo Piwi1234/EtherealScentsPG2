@@ -80,7 +80,6 @@ export function ExistenciaPanel({
   onClose,
   onTrasladar,
   onProbador,
-  onDecants,
   onSolicitar,
   onVerLotes,
 }: {
@@ -94,8 +93,6 @@ export function ExistenciaPanel({
   onClose: () => void;
   onTrasladar: (row: StockRow) => void;
   onProbador: (row: StockRow) => void;
-  /** Solo si el producto tiene variante Decants (ML): convierte frascos de esta fila en ml. */
-  onDecants?: (row: StockRow) => void;
   onSolicitar: () => void;
   onVerLotes: () => void;
 }) {
@@ -133,7 +130,7 @@ export function ExistenciaPanel({
           </p>
         ) : (
           <div className="exp-body">
-            <div className="exp-acciones" style={{ gridTemplateColumns: `repeat(${onDecants ? 4 : 3}, minmax(0, 1fr))` }}>
+            <div className="exp-acciones" style={{ gridTemplateColumns: `repeat(3, minmax(0, 1fr))` }}>
               <button type="button" className="exp-accion exp-accion--principal" onClick={onSolicitar}>
                 <Icono d={ICONO.mas} />
                 Solicitar
@@ -146,15 +143,9 @@ export function ExistenciaPanel({
                 <Icono d={ICONO.probador} />
                 Probador
               </button>
-              {onDecants && (
-                <button type="button" className="exp-accion" disabled={!principal || principal.variante.unidad !== "PZA"} onClick={() => principal && onDecants(principal)}>
-                  <Icono d={ICONO.gota} />
-                  Decants
-                </button>
-              )}
             </div>
             {conDisponible.length > 1 && (
-              <p className="exp-aviso">Trasladar, Probador y Decants usan el almacén con más disponible ({principal?.almacen.nombre}). Para otro almacén, usa los botones de cada uno abajo.</p>
+              <p className="exp-aviso">Trasladar y Probador usan el almacén con más disponible ({principal?.almacen.nombre}). Para otro almacén, usa los botones de cada uno abajo.</p>
             )}
 
             <Seccion titulo="Cómo está este stock">
@@ -256,11 +247,6 @@ export function ExistenciaPanel({
                             <button type="button" className="action-btn" onClick={() => onProbador(a)}>
                               Probador
                             </button>
-                            {onDecants && a.variante.unidad === "PZA" && (
-                              <button type="button" className="action-btn" onClick={() => onDecants(a)}>
-                                Decants
-                              </button>
-                            )}
                           </div>
                         )}
                       </div>
@@ -391,10 +377,16 @@ export function ExistenciaPanel({
                     <div className="exp-item" key={l.id}>
                       <div className="exp-item-txt">
                         <strong>
-                          <Link href={`/dashboard/proformas/${l.proformaDetalle.proforma.id}`} className="link-button">
-                            {l.proformaDetalle.proforma.codigo}
-                          </Link>
-                          <span className="exp-item-sub"> · {l.proformaDetalle.proveedor?.nombre ?? "—"}</span>
+                          {l.proformaDetalle ? (
+                            <>
+                              <Link href={`/dashboard/proformas/${l.proformaDetalle.proforma.id}`} className="link-button">
+                                {l.proformaDetalle.proforma.codigo}
+                              </Link>
+                              <span className="exp-item-sub"> · {l.proformaDetalle.proveedor?.nombre ?? "—"}</span>
+                            </>
+                          ) : (
+                            <span>Regularización <span className="exp-item-sub">· sin compra</span></span>
+                          )}
                         </strong>
                         <span>
                           {formatDate(l.fecha)} · {l.almacen.nombre}

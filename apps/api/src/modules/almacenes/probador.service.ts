@@ -247,6 +247,7 @@ export class ProbadorService {
               varianteId: dto.varianteId,
               almacenId: dto.almacenId,
               proformaDetalleId: ultimoLote.loteCompra.proformaDetalleId,
+              tipoCambioRegularizacion: ultimoLote.loteCompra.tipoCambioRegularizacion,
               costoUnitario: costoPorMl,
               cantidadInicial: dto.mlRescatados,
               cantidadDisponible: dto.mlRescatados,

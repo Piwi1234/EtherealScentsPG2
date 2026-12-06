@@ -739,7 +739,8 @@ export type StockDetalle = {
     cantidadInicial: number;
     cantidadDisponible: number;
     almacen: { id: string; nombre: string };
-    proformaDetalle: { proveedor: { id: string; nombre: string } | null; proforma: { id: string; codigo: string; tipoCambioProf: string | null } };
+    /** Null en un lote de regularización (ml sin compra detrás). */
+    proformaDetalle: { proveedor: { id: string; nombre: string } | null; proforma: { id: string; codigo: string; tipoCambioProf: string | null } } | null;
   }[];
   costoPromedioBs: number | null;
   valorBs: number;
@@ -765,7 +766,9 @@ export type LoteCompraConDetalle = LoteCompra & {
   almacen: { id: string; nombre: string };
   /** Tipo de cambio propio de la proforma de compra que trajo este lote — para valorar costoUnitario
    * en Bs. Null en lotes de compras creadas antes de este campo. */
-  proformaDetalle: { proforma: { tipoCambioProf: string | null } };
+  proformaDetalle: { proforma: { tipoCambioProf: string | null } } | null;
+  /** Solo en lotes de regularización (sin compra): el tipo de cambio con el que se pasa su costo a Bs. */
+  tipoCambioRegularizacion?: string | null;
 };
 
 export type TraspasoAlmacenLote = { id: string; loteOrigenId: string; loteDestinoId: string; cantidad: number };
@@ -860,7 +863,7 @@ export type DecantResumenRespuesta = {
 
 /** Detalle de un perfume en un almacén (panel lateral de Decants). */
 export type DecantDetalle = {
-  lotes: { id: string; fecha: string; cantidadInicial: number; cantidadDisponible: number; costoMlBs: number | null; origen: "CONVERSION" | "DESDE_PROBADOR" | "BAJA" | null; salidas: { cantidad: number; fecha: string; proformaId: string; codigo: string; tipo: string; estado: string }[] }[];
+  lotes: { id: string; fecha: string; cantidadInicial: number; cantidadDisponible: number; costoMlBs: number | null; origen: "CONVERSION" | "DESDE_PROBADOR" | "INGRESO" | "BAJA" | null; salidas: { cantidad: number; fecha: string; proformaId: string; codigo: string; tipo: string; estado: string }[] }[];
   presentaciones: DecantPresentacionFila[];
   movimientos: Pick<MovimientoDecant, "id" | "tipo" | "fecha" | "cantidadMl" | "cantidadFrascos" | "revertidoAt" | "costoTotal" | "creadoPor">[];
 };
@@ -870,9 +873,15 @@ export type MovimientosDecantRespuesta = Page<MovimientoDecant> & {
   totales: { mlEntraron: number; mlPerdidos: number; costoPerdido: number };
 };
 
+/** Perfume al que se le puede ingresar ml por regularización, con el costo por ml sugerido según el costo de compra actual de sus frascos (precio de compra + costos de la categoría). */
+export type DecantCandidato = ProbadorVariante & {
+  mlTotales: number;
+  sugerencias: { etiqueta: string; ml: number; compraUsd: number; costoUsd: number; costoMlBs: number }[];
+};
+
 export type MovimientoDecant = {
   id: string;
-  tipo: "CONVERSION" | "BAJA" | "DESDE_PROBADOR";
+  tipo: "CONVERSION" | "BAJA" | "DESDE_PROBADOR" | "INGRESO";
   fecha: string;
   varianteId: string;
   variante: ProbadorVariante;
