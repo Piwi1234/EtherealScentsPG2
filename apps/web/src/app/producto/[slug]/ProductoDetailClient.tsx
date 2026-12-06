@@ -113,6 +113,8 @@ export function ProductoDetailClient({
   }
 
   const parentCategory = product.category.parentId ? categories.find((c) => c.id === product.category.parentId) ?? null : null;
+  // Vapes: su grupo de opciones (sabores) puede llamarse "Sabor" o "Variante" y va como desplegable.
+  const esVape = /vape/i.test(`${product.category.slug} ${product.category.name}`) || /vape/i.test(`${parentCategory?.slug ?? ""} ${parentCategory?.name ?? ""}`);
   const image = productImageSrc(selectedVariant?.imageUrl ?? product.imageUrl ?? null);
   // Variante de decants: el precio es el de la presentación elegida (la variante en sí no tiene precio propio).
   const presentacion =
@@ -269,7 +271,7 @@ export function ProductoDetailClient({
             )}
 
             {variantGroups.map((group) => {
-              const esSabor = /sabor/i.test(group.attributeName);
+              const esSabor = /sabor/i.test(group.attributeName) || (esVape && /variante/i.test(group.attributeName));
               const optionVariantOf = (option: VariantOption) =>
                 option.presentacionId ? (product.variants.find((v) => v.id === option.varianteId) ?? null) : findVariantForOption(group.attributeId, option.optionValueId);
               const isActiveOf = (option: VariantOption) =>
