@@ -295,20 +295,28 @@ export function ProductoDetailClient({
                     </label>
                     <select
                       id={`variant-${group.attributeId}`}
-                      className="landing-product-detail-variant-select"
+                      className={`landing-product-detail-variant-select${activa && optionVariantOf(activa)?.estado === "NO_DISPONIBLE" ? " landing-product-detail-variant-select--agotado" : ""}`}
                       value={activa?.key ?? ""}
                       onChange={(e) => {
                         const option = group.options.find((o) => o.key === e.target.value);
                         if (option) pick(option);
                       }}
                     >
-                      {group.options.map((option) => {
-                        const ov = optionVariantOf(option);
+                      {[
+                        { titulo: "Disponibles", agotadas: false },
+                        { titulo: "No disponibles", agotadas: true },
+                      ].map(({ titulo, agotadas }) => {
+                        const opciones = group.options.filter((o) => (optionVariantOf(o)?.estado === "NO_DISPONIBLE") === agotadas);
+                        if (opciones.length === 0) return null;
                         return (
-                          <option key={option.key} value={option.key}>
-                            {option.label}
-                            {ov?.estado === "NO_DISPONIBLE" ? " — no disponible" : ""}
-                          </option>
+                          <optgroup key={titulo} label={titulo} className={agotadas ? "landing-product-detail-variant-optgroup--agotado" : undefined}>
+                            {opciones.map((option) => (
+                              <option key={option.key} value={option.key} className={agotadas ? "landing-product-detail-variant-option--agotado" : undefined}>
+                                {option.label}
+                                {agotadas ? " — no disponible" : ""}
+                              </option>
+                            ))}
+                          </optgroup>
                         );
                       })}
                     </select>
