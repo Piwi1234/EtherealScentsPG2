@@ -21,9 +21,15 @@ export class DecantController {
   }
 
   @Get("catalogo")
-  @ApiOperation({ summary: "Todos los perfumes con su variante Decants y en qué estado está para venderse." })
-  catalogo(@Query("search") search?: string, @Query("brandId") brandId?: string, @Query("estado") estado?: string) {
-    return this.decants.catalogo({ search, brandId, estado });
+  @ApiOperation({ summary: "Catálogo de decants: perfumes con presentaciones activas, los que se venden y los que no tienen ml (paginado)." })
+  catalogo(
+    @Query("search") search?: string,
+    @Query("brandId") brandId?: string,
+    @Query("estado") estado?: string,
+    @Query("page") page?: string,
+    @Query("pageSize") pageSize?: string,
+  ) {
+    return this.decants.catalogo({ search, brandId, estado, page, pageSize });
   }
 
   @Get("detalle")
