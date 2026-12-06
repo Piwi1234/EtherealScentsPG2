@@ -62,6 +62,7 @@ export default async function CategoriaPage({
       discountOnly: filters.discountOnly,
       flashOnly: filters.flashOnly,
       preventaOnly: filters.preventaOnly,
+      ofertasOr: filters.ofertasOr,
       inStockOnly: filters.inStockOnly,
       brandFilters: filters.brandFilters,
       priceApplied: filters.priceApplied,

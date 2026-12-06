@@ -425,7 +425,7 @@ export function LandingNavbar({
                           <Link href={`/categoria/${cat.slug}?orden=recientes`} onClick={() => setMobileMenuOpen(false)}>
                             Nuevos
                           </Link>
-                          <Link href={`/categoria/${cat.slug}?descuento=true`} onClick={() => setMobileMenuOpen(false)}>
+                          <Link href={`/categoria/${cat.slug}?descuento=true&flash=true&preventa=true&modo=o`} onClick={() => setMobileMenuOpen(false)}>
                             Ofertas
                           </Link>
                         </div>
@@ -451,7 +451,7 @@ export function LandingNavbar({
                     <div className="landing-navbar-mega-col">
                       <p className="landing-navbar-mega-title">Categorías</p>
                       {rootCategories.map((cat) => (
-                        <Link key={cat.id} href={`/categoria/${cat.slug}?descuento=true`} onClick={() => setMobileMenuOpen(false)}>
+                        <Link key={cat.id} href={`/categoria/${cat.slug}?descuento=true&flash=true&preventa=true&modo=o`} onClick={() => setMobileMenuOpen(false)}>
                           {cat.name}
                         </Link>
                       ))}
@@ -547,7 +547,7 @@ export function LandingNavbar({
                         <Link className="landing-navbar-mobile-sublink" href={`/categoria/${cat.slug}?orden=recientes`} onClick={closeMobileMenu}>
                           Nuevos
                         </Link>
-                        <Link className="landing-navbar-mobile-sublink" href={`/categoria/${cat.slug}?descuento=true`} onClick={closeMobileMenu}>
+                        <Link className="landing-navbar-mobile-sublink" href={`/categoria/${cat.slug}?descuento=true&flash=true&preventa=true&modo=o`} onClick={closeMobileMenu}>
                           Ofertas
                         </Link>
                         <Link className="landing-navbar-mobile-cta" href={`/categoria/${cat.slug}`} onClick={closeMobileMenu}>
@@ -582,7 +582,7 @@ export function LandingNavbar({
                   <div className="landing-navbar-mobile-subgroup">
                     <p className="landing-navbar-mobile-section-title">Categorías</p>
                     {rootCategories.map((cat) => (
-                      <Link key={`oferta-${cat.id}`} className="landing-navbar-mobile-sublink" href={`/categoria/${cat.slug}?descuento=true`} onClick={closeMobileMenu}>
+                      <Link key={`oferta-${cat.id}`} className="landing-navbar-mobile-sublink" href={`/categoria/${cat.slug}?descuento=true&flash=true&preventa=true&modo=o`} onClick={closeMobileMenu}>
                         {cat.name}
                       </Link>
                     ))}

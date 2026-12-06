@@ -91,6 +91,7 @@ export function CategoriaClient({
   const [discountOnly, setDiscountOnly] = useState(false);
   const [flashOnly, setFlashOnly] = useState(false);
   const [preventaOnly, setPreventaOnly] = useState(false);
+  const [ofertasOr, setOfertasOr] = useState(false);
   // Filtro "Combos": en vez de productos, la lista muestra los combos de la categoría (o subcategoría) marcada.
   const [combosOnly, setCombosOnly] = useState(false);
   const [combos, setCombos] = useState<Combo[]>([]);
@@ -144,6 +145,7 @@ export function CategoriaClient({
     setDiscountOnly(filters.discountOnly);
     setFlashOnly(filters.flashOnly);
     setPreventaOnly(filters.preventaOnly);
+    setOfertasOr(filters.ofertasOr);
     setCombosOnly(filters.combosOnly);
     setInStockOnly(filters.inStockOnly);
     setPriceRange(null);
@@ -259,6 +261,7 @@ export function CategoriaClient({
       discountOnly,
       flashOnly,
       preventaOnly,
+      ofertasOr,
       inStockOnly,
       brandFilters,
       priceApplied,
@@ -274,6 +277,7 @@ export function CategoriaClient({
     discountOnly,
     flashOnly,
     preventaOnly,
+    ofertasOr,
     inStockOnly,
     brandFilters,
     priceApplied,
@@ -318,6 +322,7 @@ export function CategoriaClient({
     setOrDelete("descuento", discountOnly ? "true" : null);
     setOrDelete("flash", flashOnly ? "true" : null);
     setOrDelete("preventa", preventaOnly ? "true" : null);
+    setOrDelete("modo", ofertasOr && (discountOnly || flashOnly || preventaOnly) ? "o" : null);
     setOrDelete("combos", combosOnly ? "true" : null);
     setOrDelete("stock", inStockOnly ? "true" : null);
     setOrDelete("orden", sortBy === "recientes" ? "recientes" : null);
@@ -345,6 +350,7 @@ export function CategoriaClient({
     discountOnly,
     flashOnly,
     preventaOnly,
+    ofertasOr,
     combosOnly,
     inStockOnly,
     priceApplied,
@@ -442,6 +448,7 @@ export function CategoriaClient({
     setDiscountOnly(false);
     setFlashOnly(false);
     setPreventaOnly(false);
+    setOfertasOr(false);
     setCombosOnly(false);
     setInStockOnly(false);
     setPriceRange(priceBoundsMax > 0 ? [0, priceBoundsMax] : null);
