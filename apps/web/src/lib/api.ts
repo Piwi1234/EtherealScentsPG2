@@ -966,11 +966,13 @@ export function getDecants(query: { almacenId?: string; search?: string; brandId
   return apiGet<DecantResumenRespuesta>(`/decants${qs ? `?${qs}` : ""}`);
 }
 
-export function getDecantCatalogo(query: { search?: string; brandId?: string; estado?: string } = {}) {
+export function getDecantCatalogo(query: { search?: string; brandId?: string; estado?: string; page?: number; pageSize?: number } = {}) {
   const params = new URLSearchParams();
   if (query.search) params.set("search", query.search);
   if (query.brandId) params.set("brandId", query.brandId);
   if (query.estado) params.set("estado", query.estado);
+  if (query.page) params.set("page", String(query.page));
+  if (query.pageSize) params.set("pageSize", String(query.pageSize));
   const qs = params.toString();
   return apiGet<DecantCatalogoRespuesta>(`/decants/catalogo${qs ? `?${qs}` : ""}`);
 }

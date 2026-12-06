@@ -877,12 +877,16 @@ export type DecantResumenRespuesta = {
 export type DecantCatalogoItem = ProbadorVariante & {
   mlDisponibles: number;
   presentaciones: DecantPresentacionFila[];
-  estado: "SE_VENDE" | "SIN_PRESENTACIONES" | "SIN_ML" | "VACIO";
+  estado: "SE_VENDE" | "SIN_ML";
 };
 export type DecantCatalogoRespuesta = {
   items: DecantCatalogoItem[];
+  /** Perfumes del estado elegido (para paginar). */
+  total: number;
+  page: number;
+  pageSize: number;
   marcas: { id: string; name: string }[];
-  resumen: { total: number; seVenden: number; sinPresentaciones: number; sinMl: number };
+  resumen: { total: number; seVenden: number; sinMl: number };
 };
 
 /** Detalle de un perfume en un almacén (panel lateral de Decants). */

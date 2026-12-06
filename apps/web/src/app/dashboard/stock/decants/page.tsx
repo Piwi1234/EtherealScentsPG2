@@ -23,6 +23,7 @@ import { Modal } from "../../../../components/Modal";
 import { Selector } from "../../../../components/stock/ExistenciasLista";
 
 const PAGE_SIZE = 15;
+const CATALOGO_PAGE_SIZE = 20;
 
 type Pestana = "stock" | "catalogo" | "historial";
 type Periodo = "" | "hoy" | "7" | "30" | "mes";
@@ -44,17 +45,13 @@ const TIPOS: { valor: string; texto: string }[] = [
 ];
 
 const ESTADOS_CATALOGO: { valor: string; texto: string }[] = [
-  { valor: "", texto: "Todos" },
   { valor: "SE_VENDE", texto: "Se venden" },
-  { valor: "SIN_PRESENTACIONES", texto: "Sin presentaciones" },
   { valor: "SIN_ML", texto: "Sin ml" },
 ];
 
 const ESTADO_CATALOGO: Record<string, { texto: string; clase: string }> = {
   SE_VENDE: { texto: "Se vende", clase: "badge badge-ok" },
-  SIN_PRESENTACIONES: { texto: "Con ml, sin presentaciones", clase: "badge badge-warn" },
-  SIN_ML: { texto: "Con presentaciones, sin ml", clase: "badge badge-warn" },
-  VACIO: { texto: "Sin presentaciones ni ml", clase: "badge badge-muted" },
+  SIN_ML: { texto: "Sin ml", clase: "badge badge-warn" },
 };
 
 const ESTADOS: { valor: string; texto: string }[] = [
@@ -164,7 +161,8 @@ export default function DecantsPage() {
   // Catálogo: todos los perfumes con su variante Decants
   const [catSearchInput, setCatSearchInput] = useState("");
   const [catSearch, setCatSearch] = useState("");
-  const [catEstado, setCatEstado] = useState("");
+  const [catEstado, setCatEstado] = useState("SE_VENDE");
+  const [catPagina, setCatPagina] = useState(1);
   const [catMarcaId, setCatMarcaId] = useState("");
   const [catalogo, setCatalogo] = useState<DecantCatalogoRespuesta | null>(null);
 
@@ -234,10 +232,10 @@ export default function DecantsPage() {
   }, [almacenId, tipo, usuarioId, histSearch, periodo, pagina]);
 
   const cargarCatalogo = useCallback(() => {
-    getDecantCatalogo({ search: catSearch || undefined, brandId: catMarcaId || undefined, estado: catEstado || undefined })
+    getDecantCatalogo({ search: catSearch || undefined, brandId: catMarcaId || undefined, estado: catEstado, page: catPagina, pageSize: CATALOGO_PAGE_SIZE })
       .then(setCatalogo)
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, [catSearch, catMarcaId, catEstado]);
+  }, [catSearch, catMarcaId, catEstado, catPagina]);
 
   useEffect(cargarStock, [cargarStock]);
   useEffect(cargarCatalogo, [cargarCatalogo]);
@@ -568,16 +566,16 @@ export default function DecantsPage() {
                 <circle cx="11" cy="11" r="7" />
                 <path d="m20 20-3.5-3.5" />
               </svg>
-              <input type="search" placeholder="Buscar perfume o marca…" aria-label="Buscar en el catálogo de decants" value={catSearchInput} onChange={(e) => setCatSearchInput(e.target.value)} />
+              <input type="search" placeholder="Buscar perfume o marca…" aria-label="Buscar en el catálogo de decants" value={catSearchInput} onChange={(e) => { setCatSearchInput(e.target.value); setCatPagina(1); }} />
             </label>
             <div className="seg" role="group" aria-label="Estado del decant">
               {ESTADOS_CATALOGO.map((e) => (
-                <button key={e.valor} type="button" className={catEstado === e.valor ? "on" : undefined} onClick={() => setCatEstado(e.valor)}>
+                <button key={e.valor} type="button" className={catEstado === e.valor ? "on" : undefined} onClick={() => { setCatEstado(e.valor); setCatPagina(1); }}>
                   {e.texto}
                 </button>
               ))}
             </div>
-            <Selector etiqueta="Marca" texto={catalogo?.marcas.find((m) => m.id === catMarcaId)?.name ?? "Todas"} activo={Boolean(catMarcaId)} valor={catMarcaId} onChange={setCatMarcaId}>
+            <Selector etiqueta="Marca" texto={catalogo?.marcas.find((m) => m.id === catMarcaId)?.name ?? "Todas"} activo={Boolean(catMarcaId)} valor={catMarcaId} onChange={(v) => { setCatMarcaId(v); setCatPagina(1); }}>
               <option value="">Todas</option>
               {(catalogo?.marcas ?? []).map((m) => (
                 <option key={m.id} value={m.id}>
@@ -585,8 +583,8 @@ export default function DecantsPage() {
                 </option>
               ))}
             </Selector>
-            {Boolean(catSearchInput || catEstado || catMarcaId) && (
-              <button type="button" className="link-button" onClick={() => { setCatSearchInput(""); setCatSearch(""); setCatEstado(""); setCatMarcaId(""); }}>
+            {Boolean(catSearchInput || catMarcaId) && (
+              <button type="button" className="link-button" onClick={() => { setCatSearchInput(""); setCatSearch(""); setCatMarcaId(""); setCatPagina(1); }}>
                 Limpiar
               </button>
             )}
@@ -594,10 +592,9 @@ export default function DecantsPage() {
 
           {catalogo && (
             <div className="ex-kpis" style={{ marginTop: 14 }}>
-              <div><span>Perfumes</span><strong>{catalogo.resumen.total}</strong><small>con variante Decants</small></div>
-              <div><span>Se venden</span><strong style={{ color: "#3fb68b" }}>{catalogo.resumen.seVenden}</strong><small>presentaciones activas y ml</small></div>
-              <div><span>Con ml, sin presentaciones</span><strong style={catalogo.resumen.sinPresentaciones > 0 ? { color: "#c9a96e" } : undefined}>{catalogo.resumen.sinPresentaciones}</strong><small>ml parados, falta definir precios</small></div>
-              <div><span>Con presentaciones, sin ml</span><strong style={catalogo.resumen.sinMl > 0 ? { color: "#c9a96e" } : undefined}>{catalogo.resumen.sinMl}</strong><small>no se pueden vender</small></div>
+              <div><span>En el catálogo</span><strong>{catalogo.resumen.total}</strong><small>perfumes con presentaciones activas</small></div>
+              <div><span>Se venden</span><strong style={{ color: "#3fb68b" }}>{catalogo.resumen.seVenden}</strong><small>con presentaciones y ml</small></div>
+              <div><span>Sin ml</span><strong style={catalogo.resumen.sinMl > 0 ? { color: "#c9a96e" } : undefined}>{catalogo.resumen.sinMl}</strong><small>no se pueden vender</small></div>
             </div>
           )}
 
@@ -649,8 +646,8 @@ export default function DecantsPage() {
                             <strong>{it.mlDisponibles}</strong>
                           </td>
                           <td className="num">
-                            <Link href={`/dashboard/products/${it.product.id}/edit`} className={it.estado === "SIN_PRESENTACIONES" ? "action-btn" : "link-button"}>
-                              {activas.length === 0 ? "Crear presentaciones" : "Gestionar"}
+                            <Link href={`/dashboard/products/${it.product.id}/edit`} className="link-button">
+                              Gestionar
                             </Link>
                           </td>
                         </tr>
@@ -661,8 +658,21 @@ export default function DecantsPage() {
               </div>
             </div>
           )}
+          {catalogo && catalogo.total > catalogo.pageSize && (
+            <div className="pagination">
+              <button type="button" className={`pagination-btn${catPagina <= 1 ? " disabled" : ""}`} disabled={catPagina <= 1} onClick={() => setCatPagina((p) => p - 1)}>
+                ← Anterior
+              </button>
+              <span className="pagination-info">
+                Página {catPagina} de {Math.ceil(catalogo.total / catalogo.pageSize)}
+              </span>
+              <button type="button" className={`pagination-btn${catPagina >= Math.ceil(catalogo.total / catalogo.pageSize) ? " disabled" : ""}`} disabled={catPagina >= Math.ceil(catalogo.total / catalogo.pageSize)} onClick={() => setCatPagina((p) => p + 1)}>
+                Siguiente →
+              </button>
+            </div>
+          )}
           <p className="cell-muted" style={{ fontSize: 12, margin: "10px 0 0" }}>
-            Hasta que un perfume tenga una presentación activa y ml, su decant no aparece en la tienda.
+            El catálogo muestra los perfumes con alguna presentación activa. Sin ml no se pueden vender; los perfumes sin presentaciones se arman desde «Gestionar» en el producto.
           </p>
         </>
       )}
