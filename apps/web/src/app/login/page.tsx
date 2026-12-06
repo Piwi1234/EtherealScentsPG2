@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, apiPost } from "../../lib/api";
 import { saveSession, type AuthUser } from "../../lib/auth";
@@ -52,66 +53,87 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
-      {/* <form> real + name/autocomplete: sin esto el llavero de iOS (y los gestores de contraseñas) no ofrecen guardar ni autocompletar. */}
-      <form
-        className="login-card"
-        method="post"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <img className="login-logo" src="/logo-e.png" alt="Ethereal Scents" />
-        <div className="login-badge">Iniciar sesión</div>
-
-        <div className="login-field">
-          <label htmlFor="login-email" className="sr-only">Email</label>
-          <input
-            id="login-email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            inputMode="email"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
-          />
-          <span className="login-field-icon">
-            <UserIcon />
-          </span>
+      <aside className="login-aside">
+        <div className="login-brand">
+          <img className="login-logo" src="/logo-e.png" alt="Ethereal Scents" />
+          <span className="login-brand-name">Ethereal Scents</span>
         </div>
+        <div className="login-aside-copy">
+          <h2 className="login-aside-title">Panel de gestión</h2>
+          <p className="login-aside-text">Inventario, ventas, compras y catálogo de la tienda, en un solo lugar.</p>
+        </div>
+        <div className="login-aside-foot">Acceso solo para el equipo</div>
+      </aside>
 
-        <div className="login-field">
-          <label htmlFor="login-pass" className="sr-only">Contraseña</label>
-          <input
-            id="login-pass"
-            name="password"
-            type={verPassword ? "text" : "password"}
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Contraseña"
-          />
-          <button
-            type="button"
-            className="login-field-icon login-field-toggle"
-            onClick={() => setVerPassword((v) => !v)}
-            aria-label={verPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-            aria-pressed={verPassword}
-          >
-            <EyeIcon off={verPassword} />
+      <main className="login-main">
+        {/* <form> real + name/autocomplete: sin esto el llavero de iOS (y los gestores de contraseñas) no ofrecen guardar ni autocompletar. */}
+        <form
+          className="login-card"
+          method="post"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <span className="login-eyebrow">Bienvenido</span>
+          <h1 className="login-title">Iniciar sesión</h1>
+
+          <div className="login-field">
+            <label htmlFor="login-email" className="login-label">Email</label>
+            <div className="login-control">
+              <input
+                id="login-email"
+                name="email"
+                type="email"
+                autoComplete="username"
+                inputMode="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="tu@correo.com"
+              />
+              <span className="login-field-icon">
+                <UserIcon />
+              </span>
+            </div>
+          </div>
+
+          <div className="login-field">
+            <label htmlFor="login-pass" className="login-label">Contraseña</label>
+            <div className="login-control">
+              <input
+                id="login-pass"
+                name="password"
+                type={verPassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Tu contraseña"
+              />
+              <button
+                type="button"
+                className="login-field-icon login-field-toggle"
+                onClick={() => setVerPassword((v) => !v)}
+                aria-label={verPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                aria-pressed={verPassword}
+              >
+                <EyeIcon off={verPassword} />
+              </button>
+            </div>
+          </div>
+
+          {error && <p className="login-error">{error}</p>}
+
+          <button className="login-submit" type="submit" disabled={loading}>
+            {loading ? "Ingresando..." : "Ingresar"}
           </button>
-        </div>
-
-        {error && <p className="login-error">{error}</p>}
-
-        <button className="login-submit" type="submit" disabled={loading}>
-          {loading ? "Ingresando..." : "Ingresar"}
-        </button>
-      </form>
+          <Link href="/" className="login-back">
+            ← Volver a la tienda
+          </Link>
+        </form>
+      </main>
     </div>
   );
 }
