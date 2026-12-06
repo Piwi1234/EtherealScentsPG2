@@ -12197,6 +12197,20 @@ body:has(.landing-filters-drawer) .landing-cart-fab { display: none; }
 }
 
 @media (max-width: 700px) {
+  .landing-product-detail-add-row {
+    gap: 10px;
+  }
+  .landing-product-detail-qty {
+    gap: 10px;
+    padding: 0 10px;
+  }
+  .landing-product-detail-add-btn {
+    gap: 6px;
+    padding: 0 8px;
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
   .landing-page .landing-product-detail-name {
     font-size: 27px;
   }
