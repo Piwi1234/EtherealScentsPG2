@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useCart } from "../../../lib/cart-context";
-import { displayPrice, flashUntilFor, getAllAttributeDetails, productImageSrc } from "../../../lib/catalog-display";
+import { descuentoPct, displayPrice, flashUntilFor, getAllAttributeDetails, isNuevo, productImageSrc } from "../../../lib/catalog-display";
 import type { Category, Product } from "../../../lib/types";
 import { LandingNavbar } from "../../../components/landing/LandingNavbar";
 import { LandingFooter } from "../../../components/landing/LandingFooter";
@@ -137,6 +137,32 @@ export function ProductoDetailClient({
     ? [`DECANT ${presentacion.cantidadMl} ML`, formatCartAtributos(product.attributeValues, product.variantOptionValues, [])].filter(Boolean).join(", ")
     : formatCartAtributos(product.attributeValues, product.variantOptionValues, selectedVariant?.options ?? []);
   const flashUntil = presentacion ? null : flashUntilFor(product, selectedVariant);
+  // Acordes (perfumes): chips con el color de cada acorde. Se sacan de la lista de detalles para no repetirlos.
+  const acordes = product.attributeValues.filter((av) => av.attribute.name === "Acordes" && av.option);
+  // Cantidad de puffs (vapes): se destaca arriba de los detalles.
+  const puffsAv = product.attributeValues.find((av) => /puff/i.test(av.attribute.name));
+  const puffs = puffsAv ? (puffsAv.option?.value ?? puffsAv.valueText ?? (puffsAv.valueNumber !== null ? String(puffsAv.valueNumber) : null)) : null;
+  const detallesLista = [...detalles.filter((d) => !(acordes.length > 0 && d.nombre === "Acordes")), { key: "codigo", nombre: "Código", valor: codigo, orden: 9999 }];
+  const nuevo = isNuevo(product.createdAt);
+  const pct = discountBs > 0 ? descuentoPct(priceBs + discountBs, discountBs) : 0;
+
+  function agregar() {
+    addItem(
+      {
+        key: `${product.id}:${selectedVariant?.id ?? "base"}${presentacion ? `:${presentacion.id}` : ""}`,
+        productId: product.id,
+        productSlug: product.slug,
+        variantId: selectedVariant?.id ?? null,
+        name: product.name,
+        brand: product.brand?.name ?? null,
+        code: codigo,
+        atributos,
+        imageUrl: image,
+        unitPriceBs: priceBs,
+      },
+      qty,
+    );
+  }
 
   return (
     <div className="landing-page landing-product-page">
@@ -176,7 +202,15 @@ export function ProductoDetailClient({
                     <circle cx="18" cy="20" r="1.4" fill="currentColor" stroke="none" />
                     <path d="M2.5 3h2.4l2.2 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 7H6" />
                   </svg>
-                  Oferta
+                  {pct >= 1 ? `−${pct}%` : "Oferta"}
+                </span>
+              )}
+              {nuevo && (
+                <span className={`landing-product-new-badge${discountBs > 0 ? "" : " landing-product-new-badge--solo"}`}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 1l2.2 6.8L21 10l-6.8 2.2L12 19l-2.2-6.8L3 10l6.8-2.2z" fill="currentColor" />
+                  </svg>
+                  Nuevo
                 </span>
               )}
             </div>
@@ -201,45 +235,19 @@ export function ProductoDetailClient({
               </Link>
             )}
             <h1 className="landing-product-detail-name">{product.name}</h1>
-            <p className="landing-product-detail-code">Código del producto: {codigo}</p>
-
-            {variantGroups.map((group) => (
-              <div className="landing-product-detail-variant-group" key={group.attributeId}>
-                <p className="landing-product-detail-variant-label">{group.attributeName}</p>
-                <div className="landing-product-detail-variant-options">
-                  {group.options.map((option) => {
-                    const isPresentacion = Boolean(option.presentacionId);
-                    const isActive = isPresentacion
-                      ? presentacion?.id === option.presentacionId
-                      : (selectedVariant?.options.some((o) => o.optionValueId === option.optionValueId) ?? false);
-                    const optionVariant = isPresentacion
-                      ? (product.variants.find((v) => v.id === option.varianteId) ?? null)
-                      : findVariantForOption(group.attributeId, option.optionValueId);
-                    const isUnavailable = optionVariant ? optionVariant.estado === "NO_DISPONIBLE" : false;
-                    return (
-                      <button
-                        type="button"
-                        key={option.key}
-                        className={`landing-product-detail-variant-btn${isActive ? " landing-product-detail-variant-btn--active" : ""}${isUnavailable ? " landing-product-detail-variant-btn--unavailable" : ""}`}
-                        onClick={() => (isPresentacion ? selectPresentacion(option) : selectOption(group.attributeId, option.optionValueId))}
-                      >
-                        {option.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+            <p className="landing-product-detail-code">{parentCategory ? `${parentCategory.name} · ${product.category.name}` : product.category.name}</p>
 
             {disponible && (
-              discountBs > 0 ? (
-                <p className="landing-product-detail-price-bs landing-product-detail-price-bs--discounted">
-                  <span className="landing-product-detail-price-old">Bs {(priceBs + discountBs).toFixed(2)}</span>
-                  <span className="landing-product-detail-price-new">Bs {priceBs.toFixed(2)}</span>
-                </p>
-              ) : (
-                <p className="landing-product-detail-price-bs">Bs {priceBs.toFixed(2)}</p>
-              )
+              <div className="landing-product-detail-price-row">
+                {discountBs > 0 ? (
+                  <p className="landing-product-detail-price-bs landing-product-detail-price-bs--discounted">
+                    <span className="landing-product-detail-price-new">Bs {priceBs.toFixed(2)}</span>
+                    <span className="landing-product-detail-price-old">Bs {(priceBs + discountBs).toFixed(2)}</span>
+                  </p>
+                ) : (
+                  <p className="landing-product-detail-price-bs">Bs {priceBs.toFixed(2)}</p>
+                )}
+              </div>
             )}
 
             <p
@@ -260,6 +268,82 @@ export function ProductoDetailClient({
               <FlashCountdown until={flashUntil} variant="boxes" className="landing-product-detail-flash-below" />
             )}
 
+            {variantGroups.map((group) => {
+              const esSabor = /sabor/i.test(group.attributeName);
+              const optionVariantOf = (option: VariantOption) =>
+                option.presentacionId ? (product.variants.find((v) => v.id === option.varianteId) ?? null) : findVariantForOption(group.attributeId, option.optionValueId);
+              const isActiveOf = (option: VariantOption) =>
+                option.presentacionId ? presentacion?.id === option.presentacionId : (selectedVariant?.options.some((o) => o.optionValueId === option.optionValueId) ?? false);
+              const priceOf = (option: VariantOption) => {
+                const ov = optionVariantOf(option);
+                if (option.presentacionId) {
+                  const pr = ov?.presentaciones?.find((p) => p.id === option.presentacionId);
+                  return pr ? Number(pr.precioVentaBs) : null;
+                }
+                return ov ? ov.finalPriceBs : null;
+              };
+              const pick = (option: VariantOption) => (option.presentacionId ? selectPresentacion(option) : selectOption(group.attributeId, option.optionValueId));
+              if (esSabor) {
+                // Los sabores van en un desplegable (pueden ser muchos); la opción sin stock se marca en el texto.
+                const activa = group.options.find((o) => isActiveOf(o));
+                return (
+                  <div className="landing-product-detail-variant-group" key={group.attributeId}>
+                    <label className="landing-product-detail-variant-label" htmlFor={`variant-${group.attributeId}`}>
+                      {group.attributeName}
+                    </label>
+                    <select
+                      id={`variant-${group.attributeId}`}
+                      className="landing-product-detail-variant-select"
+                      value={activa?.key ?? ""}
+                      onChange={(e) => {
+                        const option = group.options.find((o) => o.key === e.target.value);
+                        if (option) pick(option);
+                      }}
+                    >
+                      {group.options.map((option) => {
+                        const ov = optionVariantOf(option);
+                        return (
+                          <option key={option.key} value={option.key}>
+                            {option.label}
+                            {ov?.estado === "NO_DISPONIBLE" ? " — no disponible" : ""}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                );
+              }
+              // Frascos/tamaños en un grupo y los decants (presentaciones en ml) en otro, para que no se mezclen.
+              const bloques = [
+                { label: group.attributeName, options: group.options.filter((o) => !o.presentacionId) },
+                { label: "Decants", options: group.options.filter((o) => o.presentacionId) },
+              ].filter((b) => b.options.length > 0);
+              return bloques.map((bloque) => (
+                <div className="landing-product-detail-variant-group" key={`${group.attributeId}:${bloque.label}`}>
+                  <p className="landing-product-detail-variant-label">{bloque.label}</p>
+                  <div className="landing-product-detail-variant-options">
+                    {bloque.options.map((option) => {
+                      const isActive = isActiveOf(option);
+                      const optionVariant = optionVariantOf(option);
+                      const isUnavailable = optionVariant ? optionVariant.estado === "NO_DISPONIBLE" : false;
+                      const precio = priceOf(option);
+                      return (
+                        <button
+                          type="button"
+                          key={option.key}
+                          className={`landing-product-detail-variant-btn${isActive ? " landing-product-detail-variant-btn--active" : ""}${isUnavailable ? " landing-product-detail-variant-btn--unavailable" : ""}`}
+                          onClick={() => pick(option)}
+                        >
+                          <span className="landing-product-detail-variant-btn-label">{option.label}</span>
+                          {precio !== null && !isUnavailable && <span className="landing-product-detail-variant-btn-price">Bs {precio.toFixed(0)}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ));
+            })}
+
             {disponible && (
               <div className="landing-product-detail-add-row">
                 <div className="landing-product-detail-qty">
@@ -271,64 +355,50 @@ export function ProductoDetailClient({
                     +
                   </button>
                 </div>
-                <button
-                  type="button"
-                  className="landing-product-detail-add-btn"
-                  onClick={() =>
-                    addItem(
-                      {
-                        key: `${product.id}:${selectedVariant?.id ?? "base"}${presentacion ? `:${presentacion.id}` : ""}`,
-                        productId: product.id,
-                        productSlug: product.slug,
-                        variantId: selectedVariant?.id ?? null,
-                        name: product.name,
-                        brand: product.brand?.name ?? null,
-                        code: codigo,
-                        atributos,
-                        imageUrl: image,
-                        unitPriceBs: priceBs,
-                      },
-                      qty,
-                    )
-                  }
-                >
+                <button type="button" className="landing-product-detail-add-btn" onClick={agregar}>
                   <CartIcon />
                   Agregar al carrito
                 </button>
               </div>
             )}
 
-            <div className="landing-product-detail-divider" />
-
-            <p className="landing-product-detail-block-title">Descripción</p>
-            <p className="landing-product-detail-block-text">{product.name}</p>
-
-            <div className="landing-product-detail-divider" />
-
-            <p className="landing-product-detail-block-title">
-              Categoría: <Link href={`/categoria/${product.category.slug}`}>{product.category.name}</Link>
-            </p>
-
-            {detalles.length > 0 && (
-              <>
-                <div className="landing-product-detail-divider" />
-                <p className="landing-product-detail-block-title">Detalles</p>
-                <div className="landing-product-detail-list">
-                  {detalles.map((d) => (
-                    <div className="landing-product-detail-list-row" key={d.key}>
-                      <span>{d.nombre}</span>
-                      <span>{d.valor}</span>
-                    </div>
+            {acordes.length > 0 && (
+              <div className="landing-product-detail-acordes">
+                <p className="landing-product-detail-block-title">Acordes</p>
+                <div className="landing-product-detail-acordes-list">
+                  {acordes.map((av) => (
+                    <span className="landing-product-detail-acorde" key={av.id}>
+                      {av.option?.color && <i style={{ background: av.option.color }} />}
+                      {av.option?.value}
+                    </span>
                   ))}
                 </div>
-              </>
+              </div>
             )}
 
             {acordesCount >= 3 && (
-              <Link href={`/comparar/${product.slug}`} className="landing-btn landing-btn-outline-dark landing-product-detail-similar-btn">
+              <Link href={`/comparar/${product.slug}`} className="landing-product-detail-similar-btn">
                 Ver similares
               </Link>
             )}
+
+            {puffs && (
+              <div className="landing-product-detail-puffs">
+                <strong>{puffs}</strong>
+                <span>Cantidad de puffs</span>
+              </div>
+            )}
+
+            <div className="landing-product-detail-divider" />
+            <p className="landing-product-detail-block-title">Detalles</p>
+            <div className="landing-product-detail-list">
+              {detallesLista.map((d) => (
+                <div className="landing-product-detail-list-row" key={d.key}>
+                  <span>{d.nombre}</span>
+                  <span>{d.valor}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
