@@ -137,6 +137,9 @@ export interface FindCatalogProductsQuery {
   /** "true": solo productos con alguna variante en estado PREVENTA — excluyente con `onlyFlash` en el bloque "Descuento y Ofertas"
    * del home; con `onlyDiscounted` ya no: una preventa con descuento aparece en las dos secciones (ver EstadoVariante). */
   onlyPreventa?: string;
+  /** Lista separada por coma con "descuento", "flash" y/o "preventa": el producto entra si cumple CUALQUIERA de las condiciones nombradas
+   * (modo "O"). Lo usa el menú ¡¡OFERTAS!! de la web pública para ver todas las ofertas juntas; los `only*` de arriba siguen siendo "Y". */
+  onlyAny?: string;
   /** "true": solo productos con stock disponible (física - reservada > 0) en alguna variante,
    * incluidas las de precio propio. Nunca informa cantidades, solo disponibilidad. */
   onlyInStock?: string;
@@ -215,39 +218,44 @@ export class CatalogBrowseService {
       andConditions.push(...(await this.buildAttributeFilters(query.attr)));
     }
 
-    if (query.onlyDiscounted === "true") {
-      // Una variante en Preventa con descuento también cuenta (además de salir en su sección de Preventa).
-      andConditions.push({
-        OR: [
-          { AND: [{ discountBs: { gt: 0 } }, { variants: { some: { isDefault: true } } }] },
-          { variants: { some: { isDefault: false, discountBs: { gt: 0 } } } },
-        ],
-      });
-    }
-
-    if (query.onlyFlash === "true") {
-      // El producto entra si el temporizador está en el producto (catálogo simple) o en alguna de
-      // sus variantes con precio propio (ver ofertaFlashHasta en Product y ProductVariant). Mismo
-      // criterio de exclusión por variante que onlyDiscounted (ver comentario arriba).
-      andConditions.push({
-        OR: [
-          {
-            AND: [
-              { ofertaFlashHasta: { gt: new Date() } },
-              { variants: { some: { isDefault: true, estado: { not: "PREVENTA" } } } },
-            ],
+    // Una variante en Preventa con descuento también cuenta (además de salir en su sección de Preventa).
+    const condDescuento: Prisma.ProductWhereInput = {
+      OR: [
+        { AND: [{ discountBs: { gt: 0 } }, { variants: { some: { isDefault: true } } }] },
+        { variants: { some: { isDefault: false, discountBs: { gt: 0 } } } },
+      ],
+    };
+    // El producto entra si el temporizador está en el producto (catálogo simple) o en alguna de sus variantes con precio propio
+    // (ver ofertaFlashHasta en Product y ProductVariant). Mismo criterio de exclusión por variante que el descuento (ver arriba).
+    const condFlash: Prisma.ProductWhereInput = {
+      OR: [
+        {
+          AND: [
+            { ofertaFlashHasta: { gt: new Date() } },
+            { variants: { some: { isDefault: true, estado: { not: "PREVENTA" } } } },
+          ],
+        },
+        {
+          variants: {
+            some: { isDefault: false, ofertaFlashHasta: { gt: new Date() }, estado: { not: "PREVENTA" } },
           },
-          {
-            variants: {
-              some: { isDefault: false, ofertaFlashHasta: { gt: new Date() }, estado: { not: "PREVENTA" } },
-            },
-          },
-        ],
-      });
-    }
+        },
+      ],
+    };
+    const condPreventa: Prisma.ProductWhereInput = { variants: { some: { estado: "PREVENTA" } } };
 
-    if (query.onlyPreventa === "true") {
-      andConditions.push({ variants: { some: { estado: "PREVENTA" } } });
+    if (query.onlyDiscounted === "true") andConditions.push(condDescuento);
+    if (query.onlyFlash === "true") andConditions.push(condFlash);
+    if (query.onlyPreventa === "true") andConditions.push(condPreventa);
+
+    // Modo "O": cumplir cualquiera de las condiciones de oferta nombradas.
+    if (query.onlyAny) {
+      const nombres = new Set(query.onlyAny.split(",").map((n) => n.trim()));
+      const alguna: Prisma.ProductWhereInput[] = [];
+      if (nombres.has("descuento")) alguna.push(condDescuento);
+      if (nombres.has("flash")) alguna.push(condFlash);
+      if (nombres.has("preventa")) alguna.push(condPreventa);
+      if (alguna.length > 0) andConditions.push({ OR: alguna });
     }
 
     if (query.onlyDecants === "true") {

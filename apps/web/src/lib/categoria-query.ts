@@ -17,6 +17,8 @@ export type CategoriaFiltersFromUrl = {
   discountOnly: boolean;
   flashOnly: boolean;
   preventaOnly: boolean;
+  /** Modo "O" (URL modo=o): las ofertas marcadas se combinan con OR en vez de AND. */
+  ofertasOr: boolean;
   /** "?combos=true": en vez de productos, la lista muestra los combos de la categoría. */
   combosOnly: boolean;
   inStockOnly: boolean;
@@ -50,6 +52,7 @@ export function parseCategoriaFiltersFromSearchParams(searchParams: URLSearchPar
     discountOnly: searchParams.get("descuento") === "true",
     flashOnly: searchParams.get("flash") === "true",
     preventaOnly: searchParams.get("preventa") === "true",
+    ofertasOr: searchParams.get("modo") === "o",
     combosOnly: searchParams.get("combos") === "true",
     inStockOnly: searchParams.get("stock") === "true",
     priceApplied:
@@ -90,6 +93,7 @@ export function buildCategoriaProductsParams(filters: {
   discountOnly: boolean;
   flashOnly: boolean;
   preventaOnly: boolean;
+  ofertasOr?: boolean;
   inStockOnly: boolean;
   brandFilters: string[];
   priceApplied: PriceRange | null;
@@ -102,9 +106,18 @@ export function buildCategoriaProductsParams(filters: {
   for (const [attributeId, values] of Object.entries(filters.attributeFilters)) {
     if (values.length > 0) params.set(`attr[${attributeId}]`, values.join(","));
   }
-  if (filters.discountOnly) params.set("onlyDiscounted", "true");
-  if (filters.flashOnly) params.set("onlyFlash", "true");
-  if (filters.preventaOnly) params.set("onlyPreventa", "true");
+  const ofertasMarcadas = [
+    filters.discountOnly && "descuento",
+    filters.flashOnly && "flash",
+    filters.preventaOnly && "preventa",
+  ].filter(Boolean) as string[];
+  if (filters.ofertasOr && ofertasMarcadas.length > 1) {
+    params.set("onlyAny", ofertasMarcadas.join(","));
+  } else {
+    if (filters.discountOnly) params.set("onlyDiscounted", "true");
+    if (filters.flashOnly) params.set("onlyFlash", "true");
+    if (filters.preventaOnly) params.set("onlyPreventa", "true");
+  }
   if (filters.inStockOnly) params.set("onlyInStock", "true");
   if (filters.brandFilters.length > 0) params.set("brandId", filters.brandFilters.join(","));
   if (filters.priceApplied) {
