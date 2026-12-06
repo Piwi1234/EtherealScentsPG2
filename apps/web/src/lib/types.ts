@@ -814,9 +814,21 @@ export type ProbadorResumen = {
   almacen: { id: string; nombre: string };
   convertidos: number;
   bajas: number;
+  /** Piezas vertidas a Decants (también descuentan del saldo, pero no son bajas). */
+  aDecant: number;
   saldo: number;
   costoConvertido: number;
+  /** Costo (en $) de las piezas que todavía quedan. */
+  costoSaldo: number;
+  costoBajas: number;
   ultimoMovimiento: string | null;
+};
+
+export type ProbadoresRespuesta = {
+  items: ProbadorResumen[];
+  marcas: { id: string; name: string }[];
+  totalPiezas: number;
+  totales: { costoSaldo: number; aDecant: number; mlRescatados: number; bajas: number; costoBajas: number };
 };
 
 export type MovimientoProbador = {
@@ -861,6 +873,18 @@ export type DecantResumenRespuesta = {
   resumen: { mlDisponibles: number; valorBs: number; costoMlBs: number | null; sinPresentaciones: number };
 };
 
+/** Un perfume con su variante Decants y en qué estado está para venderse (pestaña Catálogo de Decants). */
+export type DecantCatalogoItem = ProbadorVariante & {
+  mlDisponibles: number;
+  presentaciones: DecantPresentacionFila[];
+  estado: "SE_VENDE" | "SIN_PRESENTACIONES" | "SIN_ML" | "VACIO";
+};
+export type DecantCatalogoRespuesta = {
+  items: DecantCatalogoItem[];
+  marcas: { id: string; name: string }[];
+  resumen: { total: number; seVenden: number; sinPresentaciones: number; sinMl: number };
+};
+
 /** Detalle de un perfume en un almacén (panel lateral de Decants). */
 export type DecantDetalle = {
   lotes: { id: string; fecha: string; cantidadInicial: number; cantidadDisponible: number; costoMlBs: number | null; origen: "CONVERSION" | "DESDE_PROBADOR" | "INGRESO" | "BAJA" | null; salidas: { cantidad: number; fecha: string; proformaId: string; codigo: string; tipo: string; estado: string }[] }[];
@@ -870,7 +894,7 @@ export type DecantDetalle = {
 
 export type MovimientosDecantRespuesta = Page<MovimientoDecant> & {
   /** Sobre TODO lo filtrado (no solo la página), sin contar lo deshecho. costoPerdido en USD. */
-  totales: { mlEntraron: number; mlPerdidos: number; costoPerdido: number };
+  totales: { mlEntraron: number; mlPerdidos: number; costoPerdido: number; mlRegularizados: number };
 };
 
 /** Perfume al que se le puede ingresar ml por regularización, con el costo por ml sugerido según el costo de compra actual de sus frascos (precio de compra + costos de la categoría). */

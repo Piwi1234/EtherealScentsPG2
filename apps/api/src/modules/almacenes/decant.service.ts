@@ -163,6 +163,45 @@ export class DecantService {
     };
   }
 
+  /**
+   * Catálogo de decants: todos los perfumes con su variante Decants (ml) y en qué estado está para venderse. Estados: SE_VENDE
+   * (tiene presentaciones activas y ml), SIN_PRESENTACIONES (tiene ml pero ninguna presentación activa), SIN_ML (tiene presentaciones
+   * activas pero no ml) y VACIO (ni lo uno ni lo otro). `estado` filtra por "SE_VENDE", "SIN_PRESENTACIONES" o "SIN_ML".
+   */
+  async catalogo(query: { search?: string; brandId?: string; estado?: string }) {
+    const search = query.search?.trim();
+    const brandIds = (query.brandId ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+    const variantes = await this.prisma.productVariant.findMany({
+      where: {
+        unidad: UnidadVariante.ML,
+        product: {
+          ...(brandIds.length > 0 ? { brandId: { in: brandIds } } : {}),
+          ...(search ? { OR: [{ nameSearch: { contains: normalizarBusqueda(search) } }, { brand: { nameSearch: { contains: normalizarBusqueda(search) } } }] } : {}),
+        },
+      },
+      select: {
+        ...varianteSelect,
+        stock: { select: { cantidadFisica: true, cantidadReservada: true } },
+        presentaciones: { orderBy: { cantidadMl: "asc" }, select: { id: true, cantidadMl: true, precioVentaBs: true, costoEmpaqueBs: true, activo: true } },
+      },
+      orderBy: { product: { name: "asc" } },
+    });
+    const todos = variantes.map(({ stock, presentaciones, ...v }) => {
+      const mlDisponibles = stock.reduce((n, s) => n + s.cantidadFisica - s.cantidadReservada, 0);
+      const hayPres = presentaciones.some((p) => p.activo);
+      const estado = hayPres ? (mlDisponibles > 0 ? "SE_VENDE" : "SIN_ML") : mlDisponibles > 0 ? "SIN_PRESENTACIONES" : "VACIO";
+      return { ...v, mlDisponibles, presentaciones, estado };
+    });
+    const marcas = Array.from(new Map(todos.filter((i) => i.product.brand).map((i) => [i.product.brand!.id, i.product.brand!])).values()).sort((a, b) => a.name.localeCompare(b.name));
+    const cuenta = (e: string) => todos.filter((i) => i.estado === e).length;
+    const items = todos.filter((i) => !["SE_VENDE", "SIN_PRESENTACIONES", "SIN_ML"].includes(query.estado ?? "") || i.estado === query.estado);
+    return {
+      items,
+      marcas,
+      resumen: { total: todos.length, seVenden: cuenta("SE_VENDE"), sinPresentaciones: cuenta("SIN_PRESENTACIONES"), sinMl: cuenta("SIN_ML") },
+    };
+  }
+
   /** Detalle de un perfume en un almacén: lotes de ml (con su origen y costo por ml), presentaciones y últimos movimientos. */
   async detalle(varianteId: string, almacenId: string) {
     const [lotes, presentaciones, movimientos] = await Promise.all([
@@ -255,7 +294,12 @@ export class DecantService {
       total,
       page,
       pageSize,
-      totales: { mlEntraron, mlPerdidos: suma(TipoMovimientoDecant.BAJA)?.cantidadMl ?? 0, costoPerdido: Number(suma(TipoMovimientoDecant.BAJA)?.costoTotal ?? 0) },
+      totales: {
+        mlEntraron,
+        mlPerdidos: suma(TipoMovimientoDecant.BAJA)?.cantidadMl ?? 0,
+        costoPerdido: Number(suma(TipoMovimientoDecant.BAJA)?.costoTotal ?? 0),
+        mlRegularizados: suma(TipoMovimientoDecant.INGRESO)?.cantidadMl ?? 0,
+      },
     };
   }
 

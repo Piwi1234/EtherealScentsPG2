@@ -20,6 +20,12 @@ export class DecantController {
     return this.decants.resumen({ almacenId, search, brandId, estado });
   }
 
+  @Get("catalogo")
+  @ApiOperation({ summary: "Todos los perfumes con su variante Decants y en qué estado está para venderse." })
+  catalogo(@Query("search") search?: string, @Query("brandId") brandId?: string, @Query("estado") estado?: string) {
+    return this.decants.catalogo({ search, brandId, estado });
+  }
+
   @Get("detalle")
   @ApiOperation({ summary: "Detalle de un perfume en un almacén: lotes de ml, presentaciones y últimos movimientos." })
   detalle(@Query("varianteId", ParseUUIDPipe) varianteId: string, @Query("almacenId", ParseUUIDPipe) almacenId: string) {

@@ -13836,6 +13836,95 @@ body:has(.landing-filters-drawer) .landing-cart-fab { display: none; }
   white-space: nowrap;
 }
 
+.dg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dg-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dg-dot--bien {
+  background: #3fb68b;
+}
+
+.dg-dot--mal {
+  background: #e5675b;
+}
+
+.dg-nivel {
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--color-divider);
+  min-width: 90px;
+}
+
+.dg-nivel i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--color-accent);
+}
+
+.pr-puntos {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.pr-puntos i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-divider);
+  display: block;
+}
+
+.pr-puntos i.on {
+  background: var(--color-accent);
+}
+
+.pr-puntos small {
+  font-size: 11px;
+  margin-left: 2px;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+
+.pr-resumen {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-divider);
+  border-radius: 10px;
+}
+
+.pr-resumen span {
+  display: block;
+  font-size: 11.5px;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+
+.pr-resumen strong {
+  font-size: 16px;
+}
+
+tr.dg-dia td {
+  padding-top: 18px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  background: transparent !important;
+}
+
 .dg-sin {
   display: inline-block;
   padding: 3px 10px;
@@ -15040,4 +15129,21 @@ input.field--sin-flechas::-webkit-inner-spin-button {
   color: #fff;
   text-decoration: none;
   border-bottom: 1px solid rgba(255, 255, 255, 0.55);
+}
+
+/* Tablas que en móvil se muestran como tarjetas (una por fila); cada celda lleva su etiqueta en data-label. */
+@media (max-width: 720px) {
+  .table-cards thead { display: none; }
+  .table-scroll .table.table-cards, .table.table-cards { display: block; width: 100%; max-width: 100%; overflow-x: visible; }
+  .table-cards tbody { display: block; width: 100%; }
+  .table-cards tr { display: block; padding: 10px 12px; border-bottom: 1px solid #2f3142; }
+  .table-cards tr.dg-dia { padding: 0; }
+  .table-cards td { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; border: 0; text-align: right; }
+  .table-cards td[data-label]::before { content: attr(data-label); color: #9a9cab; font-size: 12px; text-align: left; flex-shrink: 0; }
+  .table-cards td.cell-primary { display: block; text-align: left; padding-bottom: 6px; }
+  .table-cards td[colspan] { display: block; text-align: left; }
+  .table-cards td:empty { display: none; }
+  .ex-tabla .table.table-cards { min-width: 0; }
+  .table-cards td, .table-cards td.cell-primary { white-space: normal; min-width: 0; }
+  .table-scroll:has(.table-cards), .ex-tabla:has(.table-cards) { overflow-x: hidden; max-width: 100%; }
 }

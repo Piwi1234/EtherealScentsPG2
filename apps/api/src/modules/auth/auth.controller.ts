@@ -16,7 +16,8 @@ export class AuthController {
 
   @Public()
   @UseGuards(RealIpThrottlerGuard)
-  @Throttle({ default: { limit: 5, ttl: 15 * 60 * 1000 } })
+  // Límite por IP cada 15 min. Por defecto 5; se puede subir con LOGIN_THROTTLE_LIMIT (ej. en el .env local de desarrollo).
+  @Throttle({ default: { limit: () => Number(process.env.LOGIN_THROTTLE_LIMIT) || 5, ttl: 15 * 60 * 1000 } })
   @Post("login")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Login de un usuario interno (ADMIN o SELLER)." })

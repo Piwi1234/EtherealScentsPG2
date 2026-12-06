@@ -92,9 +92,11 @@ import type {
   MovimientoProbador,
   MovimientoDecant,
   DecantCandidato,
+  DecantCatalogoRespuesta,
   DecantResumen,
   ProbadorVariante,
   ProbadorResumen,
+  ProbadoresRespuesta,
   TraspasoInput,
   UpdateDetalleInput,
 } from "./types";
@@ -920,7 +922,7 @@ export function getProbadores(query: { almacenId?: string; categoryId?: string; 
   if (query.search) params.set("search", query.search);
   if (query.incluirAgotados) params.set("incluirAgotados", "true");
   const qs = params.toString();
-  return apiGet<{ items: ProbadorResumen[]; totalPiezas: number }>(`/probadores${qs ? `?${qs}` : ""}`);
+  return apiGet<ProbadoresRespuesta>(`/probadores${qs ? `?${qs}` : ""}`);
 }
 
 export function getMovimientosProbador(query: { almacenId?: string; tipo?: string; page?: number; pageSize?: number } = {}) {
@@ -962,6 +964,15 @@ export function getDecants(query: { almacenId?: string; search?: string; brandId
   if (query.estado) params.set("estado", query.estado);
   const qs = params.toString();
   return apiGet<DecantResumenRespuesta>(`/decants${qs ? `?${qs}` : ""}`);
+}
+
+export function getDecantCatalogo(query: { search?: string; brandId?: string; estado?: string } = {}) {
+  const params = new URLSearchParams();
+  if (query.search) params.set("search", query.search);
+  if (query.brandId) params.set("brandId", query.brandId);
+  if (query.estado) params.set("estado", query.estado);
+  const qs = params.toString();
+  return apiGet<DecantCatalogoRespuesta>(`/decants/catalogo${qs ? `?${qs}` : ""}`);
 }
 
 export function getDecantDetalle(varianteId: string, almacenId: string) {

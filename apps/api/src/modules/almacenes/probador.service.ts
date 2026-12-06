@@ -60,7 +60,6 @@ export class ProbadorService {
       variante: {
         product: {
           categoryId: categoryIds ? { in: categoryIds } : undefined,
-          brandId: query.brandId,
           ...(search
             ? { OR: [{ nameSearch: { contains: normalizarBusqueda(search) } }, { brand: { nameSearch: { contains: normalizarBusqueda(search) } } }] }
             : {}),
@@ -74,23 +73,26 @@ export class ProbadorService {
       _max: { fecha: true },
     });
 
-    const filas = new Map<string, { varianteId: string; almacenId: string; convertidos: number; bajas: number; costoConvertido: number; ultimo: Date | null }>();
-    // A_DECANT descuenta del saldo igual que una baja (los ml pasaron a Decants); se cuenta dentro de "bajas".
+    const filas = new Map<string, { varianteId: string; almacenId: string; convertidos: number; bajas: number; aDecant: number; costoConvertido: number; costoBajas: number; ultimo: Date | null }>();
+    // A_DECANT también descuenta del saldo (los ml pasaron a Decants), pero se cuenta aparte de las bajas.
     for (const g of grupos) {
       const key = stockKey(g.varianteId, g.almacenId);
-      const fila = filas.get(key) ?? { varianteId: g.varianteId, almacenId: g.almacenId, convertidos: 0, bajas: 0, costoConvertido: 0, ultimo: null };
+      const fila = filas.get(key) ?? { varianteId: g.varianteId, almacenId: g.almacenId, convertidos: 0, bajas: 0, aDecant: 0, costoConvertido: 0, costoBajas: 0, ultimo: null };
       const cant = g._sum.cantidad ?? 0;
       if (g.tipo === TipoMovimientoProbador.CONVERSION) {
         fila.convertidos += cant;
         fila.costoConvertido += Number(g._sum.costoTotal ?? 0);
+      } else if (g.tipo === TipoMovimientoProbador.A_DECANT) {
+        fila.aDecant += cant;
       } else {
         fila.bajas += cant;
+        fila.costoBajas += Number(g._sum.costoTotal ?? 0);
       }
       if (g._max.fecha && (!fila.ultimo || g._max.fecha > fila.ultimo)) fila.ultimo = g._max.fecha;
       filas.set(key, fila);
     }
 
-    const todas = [...filas.values()].filter((f) => query.incluirAgotados === "true" || f.convertidos - f.bajas > 0);
+    const todas = [...filas.values()].filter((f) => query.incluirAgotados === "true" || f.convertidos - f.bajas - f.aDecant > 0);
     const [variantes, almacenes] = await Promise.all([
       this.prisma.productVariant.findMany({ where: { id: { in: todas.map((f) => f.varianteId) } }, select: varianteSelect }),
       this.prisma.almacen.findMany({ where: { id: { in: todas.map((f) => f.almacenId) } }, select: { id: true, nombre: true } }),
@@ -98,7 +100,13 @@ export class ProbadorService {
     const varianteById = new Map(variantes.map((v) => [v.id, v]));
     const almacenById = new Map(almacenes.map((a) => [a.id, a]));
 
+    // Las marcas del selector salen de todo lo que hay (antes de filtrar por marca) para poder cambiar de una a otra.
+    const marcas = Array.from(new Map(variantes.filter((v) => v.product.brand).map((v) => [v.product.brand!.id, v.product.brand!])).values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+
     const items = todas
+      .filter((f) => !query.brandId || varianteById.get(f.varianteId)?.product.brand?.id === query.brandId)
       .map((f) => ({
         varianteId: f.varianteId,
         almacenId: f.almacenId,
@@ -106,13 +114,33 @@ export class ProbadorService {
         almacen: almacenById.get(f.almacenId)!,
         convertidos: f.convertidos,
         bajas: f.bajas,
-        saldo: f.convertidos - f.bajas,
+        aDecant: f.aDecant,
+        saldo: f.convertidos - f.bajas - f.aDecant,
         costoConvertido: Math.round(f.costoConvertido * 100) / 100,
+        // Costo de las piezas que todavía quedan (el costo convertido es el de todas las que se sacaron del stock).
+        costoSaldo: f.convertidos > 0 ? Math.round(((f.costoConvertido * (f.convertidos - f.bajas - f.aDecant)) / f.convertidos) * 100) / 100 : 0,
+        costoBajas: Math.round(f.costoBajas * 100) / 100,
         ultimoMovimiento: f.ultimo,
       }))
       .sort((a, b) => a.variante.product.name.localeCompare(b.variante.product.name) || a.almacen.nombre.localeCompare(b.almacen.nombre));
 
-    return { items, totalPiezas: items.reduce((n, i) => n + i.saldo, 0) };
+    // ml que ya se rescataron de estos probadores hacia Decants (sin contar lo deshecho).
+    const mlRescatados = await this.prisma.movimientoDecant.aggregate({
+      where: { tipo: TipoMovimientoDecant.DESDE_PROBADOR, revertidoAt: null, varianteOrigenId: { in: todas.map((f) => f.varianteId) }, almacenId: query.almacenId },
+      _sum: { cantidadMl: true },
+    });
+    return {
+      items,
+      marcas,
+      totalPiezas: items.reduce((n, i) => n + i.saldo, 0),
+      totales: {
+        costoSaldo: Math.round(items.reduce((n, i) => n + i.costoSaldo, 0) * 100) / 100,
+        aDecant: items.reduce((n, i) => n + i.aDecant, 0),
+        mlRescatados: mlRescatados._sum.cantidadMl ?? 0,
+        bajas: items.reduce((n, i) => n + i.bajas, 0),
+        costoBajas: Math.round(items.reduce((n, i) => n + i.costoBajas, 0) * 100) / 100,
+      },
+    };
   }
 
   async movimientos(query: { page?: string; pageSize?: string; varianteId?: string; almacenId?: string; tipo?: string }) {
