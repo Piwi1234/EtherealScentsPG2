@@ -11953,6 +11953,273 @@ body:has(.landing-filters-drawer) .landing-cart-fab { display: none; }
 }
 
 
+/* ---- Página de producto (rediseño): una sola imagen, etiquetas arriba a la izquierda, precio y disponibilidad, tamaños con precio, sabores en
+   desplegable, acordes, botón navy con filete dorado y barra fija de compra en móvil. ---- */
+.landing-product-detail-image-wrap .landing-product-offer-badge,
+.landing-product-detail-image-wrap .landing-product-new-badge {
+  --lp-badge-h: 24px;
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: auto;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: var(--lp-badge-h);
+  padding: 0 10px;
+  font-size: 10.5px;
+  line-height: 1;
+}
+
+.landing-product-detail-image-wrap .landing-product-offer-badge svg {
+  width: 12px;
+  height: 12px;
+}
+
+.landing-product-detail-image-wrap .landing-product-new-badge {
+  top: 42px;
+}
+
+.landing-product-detail-image-wrap .landing-product-new-badge--solo {
+  top: 12px;
+}
+
+.landing-product-detail-brand {
+  color: #a8873f;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+}
+
+.landing-page .landing-product-detail-name {
+  font-family: var(--font-playfair-display), Georgia, serif;
+  font-size: clamp(28px, 3vw, 38px);
+  line-height: 1.1;
+  font-weight: 600;
+}
+
+.landing-product-detail-code {
+  margin: 0 0 18px;
+}
+
+.landing-product-detail-price-bs {
+  font-size: 34px;
+  font-weight: 800;
+  margin: 0 0 10px;
+}
+
+.landing-product-detail-price-bs--discounted {
+  flex-direction: row;
+}
+
+.landing-product-detail-price-new {
+  color: var(--lp-text);
+}
+
+.landing-product-detail-price-old {
+  font-size: 17px;
+}
+
+.landing-product-detail-availability {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+
+.landing-product-detail-availability::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.landing-product-detail-variant-label {
+  display: block;
+  letter-spacing: 0.1em;
+}
+
+.landing-product-detail-variant-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 92px;
+  padding: 9px 14px;
+  border: 1px solid var(--lp-border);
+  background: #fff;
+  color: var(--lp-text);
+  text-align: left;
+}
+
+.landing-product-detail-variant-btn-label {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.landing-product-detail-variant-btn-price {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--lp-muted);
+}
+
+.landing-product-detail-variant-btn--active {
+  background: #fff;
+  border: 2px solid var(--es-navy-900, #0d1730);
+  padding: 8px 13px;
+  color: var(--lp-text);
+}
+
+.landing-product-detail-variant-select {
+  width: 100%;
+  max-width: 360px;
+  height: 46px;
+  padding: 0 40px 0 14px;
+  border: 1px solid var(--lp-border);
+  border-radius: 0;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230d1730' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px;
+  color: var(--lp-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  appearance: none;
+  cursor: pointer;
+}
+
+.landing-product-detail-variant-select:focus-visible {
+  outline: 2px solid var(--es-navy-900, #0d1730);
+  outline-offset: 2px;
+}
+
+.landing-product-detail-add-row {
+  margin-top: 4px;
+}
+
+.landing-product-detail-qty {
+  padding: 0 14px;
+  height: 52px;
+  background: #fff;
+}
+
+.landing-product-detail-add-btn {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  background: var(--es-navy-900, #0d1730);
+  border-bottom: 3px solid var(--es-gold, #c9a96e);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.landing-product-detail-add-btn:hover {
+  background: var(--es-navy-700, #1c3561);
+}
+
+.landing-product-detail-acordes {
+  margin-top: 26px;
+}
+
+.landing-product-detail-acordes-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.landing-product-detail-acorde {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid var(--lp-border);
+  background: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lp-text);
+}
+
+.landing-product-detail-acorde i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.landing-product-detail-similar-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  margin-top: 18px;
+  border: 1.5px solid var(--es-navy-900, #0d1730);
+  color: var(--es-navy-900, #0d1730);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.landing-product-detail-similar-btn:hover {
+  background: var(--es-navy-900, #0d1730);
+  color: #fff;
+}
+
+.landing-product-detail-puffs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  padding: 14px;
+  border: 1px solid var(--lp-border);
+  background: #fff;
+}
+
+.landing-product-detail-puffs strong {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--es-navy-900, #0d1730);
+}
+
+.landing-product-detail-puffs span {
+  font-size: 12.5px;
+  color: var(--lp-muted);
+}
+
+@media (max-width: 700px) {
+  .landing-product-detail-add-row {
+    gap: 10px;
+  }
+  .landing-product-detail-qty {
+    gap: 10px;
+    padding: 0 10px;
+  }
+  .landing-product-detail-add-btn {
+    gap: 6px;
+    padding: 0 8px;
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+  .landing-page .landing-product-detail-name {
+    font-size: 27px;
+  }
+  .landing-product-detail-price-bs {
+    font-size: 28px;
+  }
+}
+
+
 /* Seguimiento: pestañas como tarjetas con el conteo grande */
 .seg-cards {
   display: grid;
