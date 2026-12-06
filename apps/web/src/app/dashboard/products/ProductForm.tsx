@@ -1208,13 +1208,19 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                                     </>
                                   )}
                                   <td>
-                                    <button
-                                      type="button"
-                                      className="link-button danger"
-                                      onClick={() => handleDeleteVariant(variant.id)}
-                                    >
-                                      Eliminar
-                                    </button>
+                                    {variant.unidad === "ML" ? (
+                                      <span className="cell-muted" style={{ fontSize: 12 }} title="La variante Decants viene con el perfume; para dejar de vender decants, desactiva sus presentaciones.">
+                                        Fija
+                                      </span>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className="link-button danger"
+                                        onClick={() => handleDeleteVariant(variant.id)}
+                                      >
+                                        Eliminar
+                                      </button>
+                                    )}
                                   </td>
                                 </tr>
                                 {variantRowError[variant.id] && (
@@ -1275,7 +1281,7 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                           </div>
                         );
                       })}
-                      {categoriaPermiteDecants && (
+                      {categoriaPermiteDecants && !currentProduct?.variants.some((v) => v.unidad === "ML") && (
                         <div>
                           <label style={{ fontSize: 12, color: "var(--muted)" }}>Unidad</label>
                           <select
