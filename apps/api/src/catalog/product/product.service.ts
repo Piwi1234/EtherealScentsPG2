@@ -1,3 +1,4 @@
+import { ensureDecantVariant } from "./decant-variant";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import ExcelJS from "exceljs";
 import { AttributeType, AttributeVariantMode, EstadoProforma, Prisma, UnidadVariante } from "@app/database";
@@ -276,6 +277,8 @@ export class ProductService {
         if (!hasPricedVariants) {
           await this.ensureDefaultVariant(tx, created);
         }
+        // Perfumes (categorías con "Permite decants"): nacen con su variante Decants, sin presentaciones todavía.
+        await ensureDecantVariant(tx, created.id, created.categoryId);
 
         return tx.product.findUniqueOrThrow({ where: { id: created.id }, include: includeDetails });
       });
@@ -797,7 +800,12 @@ export class ProductService {
   async createVariant(productId: string, dto: CreateProductVariantDto) {
     const product = await this.findOne(productId);
     const esMl = dto.unidad === UnidadVariante.ML;
-    if (esMl) await this.assertCategoriaPermiteDecants(product.categoryId);
+    if (esMl) {
+      await this.assertCategoriaPermiteDecants(product.categoryId);
+      if (product.variants.some((v) => v.unidad === UnidadVariante.ML)) {
+        throw new BadRequestException("Este producto ya tiene su variante Decants.");
+      }
+    }
     const options = await this.buildVariantOptions(productId, product.categoryId, dto.optionValueIds);
     await this.assertVariantCombinationIsUnique(productId, dto.optionValueIds);
     const variantCode = await this.generateVariantCode();
@@ -865,6 +873,9 @@ export class ProductService {
     const variant = product.variants.find((v) => v.id === variantId);
     if (!variant) {
       throw new NotFoundException("Variante no encontrada.");
+    }
+    if (variant.unidad === UnidadVariante.ML) {
+      throw new BadRequestException("La variante Decants es parte del perfume y no se elimina: para dejar de vender decants, desactiva sus presentaciones.");
     }
     try {
       await this.prisma.productVariant.delete({ where: { id: variantId } });

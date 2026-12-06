@@ -5,7 +5,10 @@ import { PrismaService } from "../../common/prisma.service";
 import { rethrowPrismaError } from "../../common/prisma-errors";
 import { normalizarBusqueda } from "../../common/busqueda";
 import { lockStockRows, stockKey } from "../proformas/stock-lock.util";
-import { BajaMlDto, ConvertirDecantDto } from "./dto/decant.dto";
+import { BajaMlDto, IngresoMlDto } from "./dto/decant.dto";
+import { computeCatalogPrice } from "../../catalog/product-price";
+import { SettingsService } from "../../settings/settings.service";
+import { selectTipoCambioLote, tipoCambioDeLote } from "./lote-tipo-cambio";
 
 const varianteSelect = {
   id: true,
@@ -40,7 +43,10 @@ const redondear2 = (n: number) => Math.round(n * 100) / 100;
  */
 @Injectable()
 export class DecantService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+  ) {}
 
   /** Variantes Decants (unidad ML) de un producto — destinos posibles al convertir un frasco de ese producto. */
   async destinos(varianteOrigenId: string) {
@@ -61,13 +67,13 @@ export class DecantService {
   async costoPromedioMl(varianteId: string) {
     const lotes = await this.prisma.loteCompra.findMany({
       where: { varianteId, cantidadDisponible: { gt: 0 } },
-      select: { cantidadDisponible: true, costoUnitario: true, proformaDetalle: { select: { proforma: { select: { tipoCambioProf: true } } } } },
+      select: { cantidadDisponible: true, costoUnitario: true, ...selectTipoCambioLote },
     });
     let ml = 0;
     let valor = 0;
     for (const l of lotes) {
       ml += l.cantidadDisponible;
-      valor += l.cantidadDisponible * Number(l.costoUnitario) * Number(l.proformaDetalle.proforma.tipoCambioProf ?? 0);
+      valor += l.cantidadDisponible * Number(l.costoUnitario) * (tipoCambioDeLote(l) ?? 0);
     }
     return { mlDisponibles: ml, costoMlBs: ml > 0 ? Math.round((valor / ml) * 10000) / 10000 : null };
   }
@@ -98,7 +104,7 @@ export class DecantService {
     const [lotes, presentaciones] = await Promise.all([
       this.prisma.loteCompra.findMany({
         where: { varianteId: { in: varianteIds }, cantidadDisponible: { gt: 0 } },
-        select: { varianteId: true, almacenId: true, cantidadDisponible: true, costoUnitario: true, proformaDetalle: { select: { proforma: { select: { tipoCambioProf: true } } } } },
+        select: { varianteId: true, almacenId: true, cantidadDisponible: true, costoUnitario: true, ...selectTipoCambioLote },
       }),
       this.prisma.presentacionVenta.findMany({
         where: { varianteId: { in: varianteIds } },
@@ -108,7 +114,7 @@ export class DecantService {
     ]);
     const costoPorPar = new Map<string, { ml: number; valor: number }>();
     for (const l of lotes) {
-      const tc = Number(l.proformaDetalle.proforma.tipoCambioProf ?? 0);
+      const tc = (tipoCambioDeLote(l) ?? 0);
       const acum = costoPorPar.get(stockKey(l.varianteId, l.almacenId)) ?? { ml: 0, valor: 0 };
       acum.ml += l.cantidadDisponible;
       acum.valor += l.cantidadDisponible * Number(l.costoUnitario) * tc;
@@ -157,13 +163,52 @@ export class DecantService {
     };
   }
 
+  /**
+   * Catálogo de decants: todos los perfumes con su variante Decants (ml) y en qué estado está para venderse. Estados: SE_VENDE
+   * (tiene presentaciones activas y ml), SIN_PRESENTACIONES (tiene ml pero ninguna presentación activa), SIN_ML (tiene presentaciones
+   * activas pero no ml) y VACIO (ni lo uno ni lo otro). `estado` filtra por "SE_VENDE", "SIN_PRESENTACIONES" o "SIN_ML".
+   */
+  async catalogo(query: { search?: string; brandId?: string; estado?: string }) {
+    const search = query.search?.trim();
+    const brandIds = (query.brandId ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+    const variantes = await this.prisma.productVariant.findMany({
+      where: {
+        unidad: UnidadVariante.ML,
+        product: {
+          ...(brandIds.length > 0 ? { brandId: { in: brandIds } } : {}),
+          ...(search ? { OR: [{ nameSearch: { contains: normalizarBusqueda(search) } }, { brand: { nameSearch: { contains: normalizarBusqueda(search) } } }] } : {}),
+        },
+      },
+      select: {
+        ...varianteSelect,
+        stock: { select: { cantidadFisica: true, cantidadReservada: true } },
+        presentaciones: { orderBy: { cantidadMl: "asc" }, select: { id: true, cantidadMl: true, precioVentaBs: true, costoEmpaqueBs: true, activo: true } },
+      },
+      orderBy: { product: { name: "asc" } },
+    });
+    const todos = variantes.map(({ stock, presentaciones, ...v }) => {
+      const mlDisponibles = stock.reduce((n, s) => n + s.cantidadFisica - s.cantidadReservada, 0);
+      const hayPres = presentaciones.some((p) => p.activo);
+      const estado = hayPres ? (mlDisponibles > 0 ? "SE_VENDE" : "SIN_ML") : mlDisponibles > 0 ? "SIN_PRESENTACIONES" : "VACIO";
+      return { ...v, mlDisponibles, presentaciones, estado };
+    });
+    const marcas = Array.from(new Map(todos.filter((i) => i.product.brand).map((i) => [i.product.brand!.id, i.product.brand!])).values()).sort((a, b) => a.name.localeCompare(b.name));
+    const cuenta = (e: string) => todos.filter((i) => i.estado === e).length;
+    const items = todos.filter((i) => !["SE_VENDE", "SIN_PRESENTACIONES", "SIN_ML"].includes(query.estado ?? "") || i.estado === query.estado);
+    return {
+      items,
+      marcas,
+      resumen: { total: todos.length, seVenden: cuenta("SE_VENDE"), sinPresentaciones: cuenta("SIN_PRESENTACIONES"), sinMl: cuenta("SIN_ML") },
+    };
+  }
+
   /** Detalle de un perfume en un almacén: lotes de ml (con su origen y costo por ml), presentaciones y últimos movimientos. */
   async detalle(varianteId: string, almacenId: string) {
     const [lotes, presentaciones, movimientos] = await Promise.all([
       this.prisma.loteCompra.findMany({
         where: { varianteId, almacenId, cantidadDisponible: { gt: 0 } },
         orderBy: [{ fecha: "asc" }, { id: "asc" }],
-        select: { id: true, fecha: true, cantidadInicial: true, cantidadDisponible: true, costoUnitario: true, proformaDetalle: { select: { proforma: { select: { tipoCambioProf: true } } } } },
+        select: { id: true, fecha: true, cantidadInicial: true, cantidadDisponible: true, costoUnitario: true, ...selectTipoCambioLote },
       }),
       this.prisma.presentacionVenta.findMany({
         where: { varianteId },
@@ -201,7 +246,7 @@ export class DecantService {
         fecha: l.fecha,
         cantidadInicial: l.cantidadInicial,
         cantidadDisponible: l.cantidadDisponible,
-        costoMlBs: l.proformaDetalle.proforma.tipoCambioProf ? Math.round(Number(l.costoUnitario) * Number(l.proformaDetalle.proforma.tipoCambioProf) * 10000) / 10000 : null,
+        costoMlBs: tipoCambioDeLote(l) ? Math.round(Number(l.costoUnitario) * tipoCambioDeLote(l)! * 10000) / 10000 : null,
         origen: origenDe.get(l.id) ?? null,
         salidas: salidasDe.get(l.id) ?? [],
       })),
@@ -222,7 +267,7 @@ export class DecantService {
    */
   async movimientos(query: { page?: string; pageSize?: string; almacenId?: string; tipo?: string; usuarioId?: string; search?: string; desde?: string; hasta?: string }) {
     const { page, pageSize, skip, take } = getPagination({ page: query.page ?? "1", pageSize: query.pageSize ?? "20" });
-    const tipo = query.tipo === "CONVERSION" || query.tipo === "BAJA" || query.tipo === "DESDE_PROBADOR" ? query.tipo : undefined;
+    const tipo = query.tipo === "CONVERSION" || query.tipo === "BAJA" || query.tipo === "DESDE_PROBADOR" || query.tipo === "INGRESO" ? query.tipo : undefined;
     const search = query.search?.trim();
     const dia = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
     const desde = dia(query.desde);
@@ -243,97 +288,103 @@ export class DecantService {
       this.prisma.movimientoDecant.groupBy({ by: ["tipo"], where: { ...where, revertidoAt: null }, _sum: { cantidadMl: true, costoTotal: true } }),
     ]);
     const suma = (t: TipoMovimientoDecant) => agrupado.find((a) => a.tipo === t)?._sum;
-    const mlEntraron = (suma(TipoMovimientoDecant.CONVERSION)?.cantidadMl ?? 0) + (suma(TipoMovimientoDecant.DESDE_PROBADOR)?.cantidadMl ?? 0);
+    const mlEntraron = (suma(TipoMovimientoDecant.CONVERSION)?.cantidadMl ?? 0) + (suma(TipoMovimientoDecant.DESDE_PROBADOR)?.cantidadMl ?? 0) + (suma(TipoMovimientoDecant.INGRESO)?.cantidadMl ?? 0);
     return {
       items,
       total,
       page,
       pageSize,
-      totales: { mlEntraron, mlPerdidos: suma(TipoMovimientoDecant.BAJA)?.cantidadMl ?? 0, costoPerdido: Number(suma(TipoMovimientoDecant.BAJA)?.costoTotal ?? 0) },
+      totales: {
+        mlEntraron,
+        mlPerdidos: suma(TipoMovimientoDecant.BAJA)?.cantidadMl ?? 0,
+        costoPerdido: Number(suma(TipoMovimientoDecant.BAJA)?.costoTotal ?? 0),
+        mlRegularizados: suma(TipoMovimientoDecant.INGRESO)?.cantidadMl ?? 0,
+      },
     };
   }
 
-  /** Saca frascos del stock disponible y suma sus ml a la variante Decants, con el costo real de cada lote (costo / ml). */
-  async convertir(dto: ConvertirDecantDto, usuarioId: string) {
+  /**
+   * Perfumes que se pueden regularizar: variantes Decants (ml) de todos los productos, con los ml que ya tienen en total.
+   * Solo sirve para elegir a qué perfume ingresarle ml en `ingresar`.
+   */
+  async candidatos(search?: string) {
+    const texto = search?.trim();
+    const variantes = await this.prisma.productVariant.findMany({
+      where: {
+        unidad: UnidadVariante.ML,
+        ...(texto ? { product: { OR: [{ nameSearch: { contains: normalizarBusqueda(texto) } }, { brand: { nameSearch: { contains: normalizarBusqueda(texto) } } }] } } : {}),
+      },
+      select: { ...varianteSelect, stock: { select: { cantidadFisica: true } } },
+      orderBy: { product: { name: "asc" } },
+      take: 30,
+    });
+    // Costo sugerido por ml: el costo de compra actual de cada frasco del producto (precio de compra + logística + envío + seguridad de su
+    // categoría, en $; sin utilidad) al tipo de cambio de hoy ÷ los ml del frasco (se lee de su valor, ej. "90 ML"). Es solo una
+    // sugerencia: quien regulariza puede cambiarlo.
+    const [frascos, tipoCambio] = await Promise.all([
+      this.prisma.productVariant.findMany({
+        where: { unidad: UnidadVariante.PZA, isDefault: false, productId: { in: variantes.map((v) => v.product.id) } },
+        select: { productId: true, purchasePrice: true, product: { select: { category: { select: { logisticsCost: true, shippingCost: true, securityCost: true } } } }, options: { select: { optionValue: { select: { value: true } } } } },
+        orderBy: { createdAt: "asc" },
+      }),
+      this.settings.getExchangeRate(),
+    ]);
+    const sugerenciasDe = (productId: string) =>
+      frascos
+        .filter((f) => f.productId === productId && Number(f.purchasePrice) > 0)
+        .flatMap((f) => {
+          const valor = f.options.map((o) => o.optionValue.value).find((v) => /(\d+(?:[.,]\d+)?)\s*ml/i.test(v));
+          const ml = valor ? Number(valor.match(/(\d+(?:[.,]\d+)?)\s*ml/i)![1].replace(",", ".")) : 0;
+          if (!valor || ml <= 0 || tipoCambio <= 0) return [];
+          const costoUsd = computeCatalogPrice(f.purchasePrice, 0, f.product.category);
+          return [{ etiqueta: valor, ml, compraUsd: Number(f.purchasePrice), costoUsd: Math.round(costoUsd * 100) / 100, costoMlBs: Math.round(((costoUsd * tipoCambio) / ml) * 10000) / 10000 }];
+        });
+    return variantes.map(({ stock, ...v }) => ({ ...v, mlTotales: stock.reduce((n, s) => n + s.cantidadFisica, 0), sugerencias: sugerenciasDe(v.product.id) }));
+  }
+
+  /**
+   * Ingreso excepcional (regularización): ml de un perfume que ya existía físicamente y nunca se registró con una compra. Crea un
+   * lote de ml sin compra detrás, con el costo por ml que se indique (en Bs), y suma esos ml al stock de la variante Decants.
+   */
+  async ingresar(dto: IngresoMlDto, usuarioId: string) {
     const almacen = await this.prisma.almacen.findUnique({ where: { id: dto.almacenId } });
     if (!almacen || !almacen.activo) throw new BadRequestException("almacenId inválido o inactivo.");
-    const [origen, destino] = await Promise.all([
-      this.prisma.productVariant.findUnique({ where: { id: dto.varianteOrigenId }, select: { id: true, productId: true, unidad: true } }),
-      this.prisma.productVariant.findUnique({ where: { id: dto.varianteId }, select: { id: true, productId: true, unidad: true } }),
-    ]);
-    if (!origen) throw new BadRequestException(`varianteOrigenId inválido: ${dto.varianteOrigenId}`);
-    if (!destino) throw new BadRequestException(`varianteId inválido: ${dto.varianteId}`);
-    if (origen.unidad !== UnidadVariante.PZA) throw new BadRequestException("Solo se pueden convertir frascos (variantes en piezas).");
-    if (destino.unidad !== UnidadVariante.ML) throw new BadRequestException("La variante destino debe ser de unidad ML (Decants).");
-    if (origen.productId !== destino.productId) throw new BadRequestException("Los frascos y los decants deben ser del mismo producto.");
-
-    const cantidadFrascos = dto.lotes.reduce((n, l) => n + l.cantidad, 0);
-    const cantidadMl = cantidadFrascos * dto.mlPorFrasco;
+    const variante = await this.prisma.productVariant.findUnique({ where: { id: dto.varianteId }, select: { unidad: true } });
+    if (!variante) throw new BadRequestException(`varianteId inválido: ${dto.varianteId}`);
+    if (variante.unidad !== UnidadVariante.ML) throw new BadRequestException("Solo se pueden ingresar ml a una variante Decants (unidad ML).");
     try {
       const id = await this.prisma.$transaction(
         async (tx) => {
           await tx.$executeRaw`SET LOCAL lock_timeout = '5s'`;
-          const stockPorPar = await lockStockRows(tx, [
-            { varianteId: dto.varianteOrigenId, almacenId: dto.almacenId },
-            { varianteId: dto.varianteId, almacenId: dto.almacenId },
-          ]);
-          const stock = stockPorPar.get(stockKey(dto.varianteOrigenId, dto.almacenId))!;
-          const disponible = stock.cantidadFisica - stock.cantidadReservada;
-          if (cantidadFrascos > disponible) {
-            throw new BadRequestException(`No hay suficiente stock disponible: pedís ${cantidadFrascos}, hay ${disponible}.`);
-          }
-
-          const lotesMov: { loteOrigenId: string; loteDestinoId: string; cantidad: number; costoUnitario: Prisma.Decimal }[] = [];
-          let costoTotal = 0;
-          for (const entrada of dto.lotes) {
-            const lote = await tx.loteCompra.findUnique({ where: { id: entrada.loteCompraId } });
-            if (!lote || lote.varianteId !== dto.varianteOrigenId || lote.almacenId !== dto.almacenId) {
-              throw new BadRequestException(`loteCompraId inválido para esta variante/almacén: ${entrada.loteCompraId}`);
-            }
-            const resultado = await tx.loteCompra.updateMany({
-              where: { id: entrada.loteCompraId, cantidadDisponible: { gte: entrada.cantidad } },
-              data: { cantidadDisponible: { decrement: entrada.cantidad } },
-            });
-            if (resultado.count === 0) {
-              throw new ConflictException(`El lote ${entrada.loteCompraId} ya no tiene ${entrada.cantidad} unidad(es) disponibles.`);
-            }
-            const costoPorMl = new Prisma.Decimal(lote.costoUnitario).div(dto.mlPorFrasco).toDecimalPlaces(4);
-            const loteMl = await tx.loteCompra.create({
-              data: {
-                varianteId: dto.varianteId,
-                almacenId: dto.almacenId,
-                proformaDetalleId: lote.proformaDetalleId,
-                costoUnitario: costoPorMl,
-                cantidadInicial: entrada.cantidad * dto.mlPorFrasco,
-                cantidadDisponible: entrada.cantidad * dto.mlPorFrasco,
-              },
-            });
-            lotesMov.push({ loteOrigenId: lote.id, loteDestinoId: loteMl.id, cantidad: entrada.cantidad, costoUnitario: lote.costoUnitario });
-            costoTotal += Number(lote.costoUnitario) * entrada.cantidad;
-          }
-
+          await lockStockRows(tx, [{ varianteId: dto.varianteId, almacenId: dto.almacenId }]);
+          const costoPorMl = new Prisma.Decimal(dto.costoPorMlBs).toDecimalPlaces(4);
+          // Sin compra: el costo ya está en Bs, por eso su tipo de cambio es 1.
+          const lote = await tx.loteCompra.create({
+            data: {
+              varianteId: dto.varianteId,
+              almacenId: dto.almacenId,
+              proformaDetalleId: null,
+              tipoCambioRegularizacion: 1,
+              costoUnitario: costoPorMl,
+              cantidadInicial: dto.cantidadMl,
+              cantidadDisponible: dto.cantidadMl,
+            },
+          });
           const mov = await tx.movimientoDecant.create({
             data: {
-              tipo: TipoMovimientoDecant.CONVERSION,
+              tipo: TipoMovimientoDecant.INGRESO,
               varianteId: dto.varianteId,
-              varianteOrigenId: dto.varianteOrigenId,
               almacenId: dto.almacenId,
-              cantidadFrascos,
-              mlPorFrasco: dto.mlPorFrasco,
-              cantidadMl,
-              costoTotal: redondear2(costoTotal),
-              nota: dto.nota?.trim() || null,
+              cantidadMl: dto.cantidadMl,
+              costoTotal: redondear2(Number(costoPorMl) * dto.cantidadMl),
+              nota: dto.nota.trim(),
               creadoPorId: usuarioId,
-              lotes: { create: lotesMov },
+              lotes: { create: [{ loteDestinoId: lote.id, cantidad: dto.cantidadMl, costoUnitario: costoPorMl }] },
             },
           });
           await tx.stock.update({
-            where: { varianteId_almacenId: { varianteId: dto.varianteOrigenId, almacenId: dto.almacenId } },
-            data: { cantidadFisica: { decrement: cantidadFrascos } },
-          });
-          await tx.stock.update({
             where: { varianteId_almacenId: { varianteId: dto.varianteId, almacenId: dto.almacenId } },
-            data: { cantidadFisica: { increment: cantidadMl } },
+            data: { cantidadFisica: { increment: dto.cantidadMl } },
           });
           return mov.id;
         },
@@ -409,23 +460,24 @@ export class DecantService {
   }
 
   /**
-   * Deshace una conversión: devuelve los frascos al stock y quita los ml. Solo si esos ml siguen intactos (sin ventas ni bajas).
-   * Si vino de probadores (DESDE_PROBADOR), en vez de devolver frascos al stock devuelve el saldo al conteo de probadores.
+   * Deshace una conversión anterior o un ingreso de regularización: quita los ml, y los frascos vuelven al stock (o el saldo al
+   * conteo de probadores si vino de ahí; un ingreso no devuelve nada). Solo si esos ml siguen intactos (sin ventas ni bajas).
    */
   async deshacer(id: string) {
     const mov = await this.prisma.movimientoDecant.findUnique({ where: { id }, include: { lotes: true } });
     if (!mov) throw new NotFoundException("Movimiento no encontrado.");
     const desdeProbador = mov.tipo === TipoMovimientoDecant.DESDE_PROBADOR;
-    if (mov.tipo !== TipoMovimientoDecant.CONVERSION && !desdeProbador) throw new BadRequestException("Solo se pueden deshacer conversiones.");
-    if (mov.revertidoAt) throw new BadRequestException("Esta conversión ya se deshizo.");
-    if (!mov.varianteOrigenId) throw new BadRequestException("La conversión no tiene variante de origen.");
+    const esIngreso = mov.tipo === TipoMovimientoDecant.INGRESO;
+    if (mov.tipo !== TipoMovimientoDecant.CONVERSION && !desdeProbador && !esIngreso) throw new BadRequestException("Solo se pueden deshacer conversiones e ingresos.");
+    if (mov.revertidoAt) throw new BadRequestException("Este movimiento ya se deshizo.");
     const varianteOrigenId = mov.varianteOrigenId;
+    if (!esIngreso && !varianteOrigenId) throw new BadRequestException("La conversión no tiene variante de origen.");
     try {
       await this.prisma.$transaction(
         async (tx) => {
           await tx.$executeRaw`SET LOCAL lock_timeout = '5s'`;
           const stockPorPar = await lockStockRows(tx, [
-            { varianteId: varianteOrigenId, almacenId: mov.almacenId },
+            ...(varianteOrigenId ? [{ varianteId: varianteOrigenId, almacenId: mov.almacenId }] : []),
             { varianteId: mov.varianteId, almacenId: mov.almacenId },
           ]);
           const stockMl = stockPorPar.get(stockKey(mov.varianteId, mov.almacenId))!;
@@ -442,13 +494,13 @@ export class DecantService {
             }
             await tx.loteCompra.update({ where: { id: loteMl.id }, data: { cantidadDisponible: 0 } });
             // Desde probadores el frasco no vuelve al lote: nunca estuvo "en stock" al convertir, solo se devuelve el saldo del probador.
-            if (!desdeProbador) await tx.loteCompra.update({ where: { id: l.loteOrigenId }, data: { cantidadDisponible: { increment: l.cantidad } } });
+            if (!desdeProbador && !esIngreso && l.loteOrigenId) await tx.loteCompra.update({ where: { id: l.loteOrigenId }, data: { cantidadDisponible: { increment: l.cantidad } } });
           }
           if (desdeProbador) {
             await tx.movimientoProbador.updateMany({ where: { decantMovimientoId: id }, data: { revertidoAt: new Date() } });
-          } else {
+          } else if (!esIngreso) {
             await tx.stock.update({
-              where: { varianteId_almacenId: { varianteId: varianteOrigenId, almacenId: mov.almacenId } },
+              where: { varianteId_almacenId: { varianteId: varianteOrigenId!, almacenId: mov.almacenId } },
               data: { cantidadFisica: { increment: mov.cantidadFrascos } },
             });
           }

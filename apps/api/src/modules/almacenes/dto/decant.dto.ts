@@ -1,14 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { Type } from "class-transformer";
-import { ArrayMinSize, IsArray, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min, ValidateNested } from "class-validator";
-import { LoteOrigenInputDto } from "./create-traspaso-almacen.dto";
+import { IsInt, IsNumber, IsOptional, IsPositive, IsString, IsUUID, MaxLength, Min, MinLength } from "class-validator";
 
-export class ConvertirDecantDto {
-  @ApiProperty({ description: "Variante de frascos (unidad PZA) de la que salen los frascos." })
-  @IsUUID()
-  varianteOrigenId!: string;
-
-  @ApiProperty({ description: "Variante Decants (unidad ML) del mismo producto, que recibe los ml." })
+export class IngresoMlDto {
+  @ApiProperty({ description: "Variante Decants (unidad ML) del perfume que recibe los ml." })
   @IsUUID()
   varianteId!: string;
 
@@ -16,23 +10,21 @@ export class ConvertirDecantDto {
   @IsUUID()
   almacenId!: string;
 
-  @ApiProperty({ example: 100, description: "ml que trae cada frasco." })
+  @ApiProperty({ example: 100, description: "ml que ya existían físicamente y se registran ahora." })
   @IsInt()
   @Min(1)
-  mlPorFrasco!: number;
+  cantidadMl!: number;
 
-  @ApiProperty({ type: [LoteOrigenInputDto], description: "De qué lote(s) de frascos sale lo que se convierte (cantidad = frascos)." })
-  @IsArray()
-  @ArrayMinSize(1)
-  @ValidateNested({ each: true })
-  @Type(() => LoteOrigenInputDto)
-  lotes!: LoteOrigenInputDto[];
+  @ApiProperty({ example: 0.35, description: "Costo por ml en Bs, mayor que 0 (no hay compra de donde heredarlo)." })
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @IsPositive({ message: "El costo por ml debe ser mayor que 0." })
+  costoPorMlBs!: number;
 
-  @ApiPropertyOptional()
-  @IsOptional()
+  @ApiProperty({ description: "Motivo del ingreso (queda en el historial)." })
   @IsString()
+  @MinLength(5)
   @MaxLength(300)
-  nota?: string;
+  nota!: string;
 }
 
 export class BajaMlDto {

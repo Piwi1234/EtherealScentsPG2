@@ -1,3 +1,4 @@
+import { tipoCambioDeLote } from "./lote-tipo-cambio";
 import { Injectable } from "@nestjs/common";
 import { EstadoEnvio, EstadoProforma, EstadoSolicitudStock, OrigenAsignacion, Prisma, TipoProforma, UnidadVariante } from "@app/database";
 import { getPagination } from "@app/shared";
@@ -340,6 +341,7 @@ export class StockService {
           cantidadDisponible: true,
           almacen: { select: { id: true, nombre: true } },
           proformaDetalle: { select: { proveedor: { select: { id: true, nombre: true } }, proforma: { select: { id: true, codigo: true, tipoCambioProf: true } } } },
+          tipoCambioRegularizacion: true,
         },
       }),
       this.prisma.proformaDetalleAsignacion.findMany({
@@ -387,7 +389,7 @@ export class StockService {
     ]);
 
     const lotesBs = lotes.map((l) => {
-      const tc = l.proformaDetalle.proforma.tipoCambioProf ? Number(l.proformaDetalle.proforma.tipoCambioProf) : null;
+      const tc = tipoCambioDeLote(l);
       const costoUsd = Number(l.costoUnitario);
       return { ...l, costoUsd, costoBs: tc ? Math.round(costoUsd * tc * 100) / 100 : null };
     });

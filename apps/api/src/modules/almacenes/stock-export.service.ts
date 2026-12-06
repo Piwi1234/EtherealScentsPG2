@@ -1,3 +1,4 @@
+import { tipoCambioDeLote } from "./lote-tipo-cambio";
 import { Injectable } from "@nestjs/common";
 import ExcelJS from "exceljs";
 import { AttributeVariantMode, Prisma } from "@app/database";
@@ -226,13 +227,13 @@ export class StockExportService {
     });
 
     const entries: ExportEntry[] = lotes.map((lote) => {
-      const proforma = lote.proformaDetalle.proforma;
-      const tipoCambio = proforma.tipoCambioProf ? Number(proforma.tipoCambioProf) : null;
+      const proforma = lote.proformaDetalle?.proforma ?? null;
+      const tipoCambio = tipoCambioDeLote(lote);
       return {
         variante: lote.variante,
         almacen: lote.almacen.nombre,
         extras: {
-          lote: `${proforma.codigo} · ${formatDate(lote.fecha)}`,
+          lote: `${proforma?.codigo ?? "Regularización"} · ${formatDate(lote.fecha)}`,
           precioLote: tipoCambio ? Number(lote.costoUnitario) * tipoCambio : null,
           stock: lote.variante.unidad === "ML" ? `${lote.cantidadDisponible} ml` : lote.cantidadDisponible,
         },

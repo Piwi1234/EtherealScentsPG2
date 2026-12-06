@@ -160,6 +160,7 @@ export class TraspasoAlmacenService {
                 varianteId: dto.varianteId,
                 almacenId: dto.almacenDestinoId,
                 proformaDetalleId: loteOrigen.proformaDetalleId,
+                tipoCambioRegularizacion: loteOrigen.tipoCambioRegularizacion,
                 costoUnitario: loteOrigen.costoUnitario,
                 cantidadInicial: entrada.cantidad,
                 cantidadDisponible: entrada.cantidad,

@@ -1,3 +1,4 @@
+import { selectTipoCambioLote, tipoCambioDeLote } from "../almacenes/lote-tipo-cambio";
 import { Injectable } from "@nestjs/common";
 import { EstadoCuentaPorCobrar, EstadoEnvio, EstadoProforma, NaturalezaMovimiento, OrigenAsignacion, TipoProforma, UnidadVariante } from "@app/database";
 import { PrismaService } from "../../common/prisma.service";
@@ -228,13 +229,13 @@ export class DashboardService {
       },
       select: {
         cantidad: true,
-        loteCompra: { select: { costoUnitario: true, proformaDetalle: { select: { proforma: { select: { tipoCambioProf: true } } } } } },
+        loteCompra: { select: { costoUnitario: true, ...selectTipoCambioLote } },
         asignacion: { select: { proformaDetalle: { select: { proforma: { select: { fecha: true } } } } } },
       },
     });
     for (const c of consumos) {
       const key = monthKey(c.asignacion.proformaDetalle.proforma.fecha);
-      const tc = Number(c.loteCompra.proformaDetalle.proforma.tipoCambioProf ?? 0);
+      const tc = tipoCambioDeLote(c.loteCompra) ?? 0;
       const costo = c.cantidad * Number(c.loteCompra.costoUnitario) * tc;
       costosPorMes.set(key, (costosPorMes.get(key) ?? 0) + costo);
     }
@@ -286,12 +287,12 @@ export class DashboardService {
         varianteId: true,
         cantidadDisponible: true,
         costoUnitario: true,
-        proformaDetalle: { select: { proforma: { select: { tipoCambioProf: true } } } },
+        ...selectTipoCambioLote,
       },
     });
     const costoPorVariante = new Map<string, { unidades: number; valorTotal: number }>();
     for (const l of lotes) {
-      const tc = Number(l.proformaDetalle.proforma.tipoCambioProf ?? 0);
+      const tc = tipoCambioDeLote(l) ?? 0;
       const valor = l.cantidadDisponible * Number(l.costoUnitario) * tc;
       const existing = costoPorVariante.get(l.varianteId);
       if (existing) {

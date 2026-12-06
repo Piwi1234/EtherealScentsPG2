@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { ApiError, darBajaProbador, getAlmacenes, getDecantDestinos, getMovimientosProbador, getProbadores, probadorADecant } from "../../../../lib/api";
-import type { Almacen, MovimientoProbador, Page, ProbadorResumen, ProbadorVariante } from "../../../../lib/types";
+import type { Almacen, MovimientoProbador, Page, ProbadorResumen, ProbadoresRespuesta, ProbadorVariante } from "../../../../lib/types";
 import { formatAtributosVisibles } from "../../../../components/proformas/AtributosVisibles";
 import { Modal } from "../../../../components/Modal";
+import { Selector } from "../../../../components/stock/ExistenciasLista";
 
 const PAGE_SIZE = 20;
 
@@ -33,6 +34,44 @@ function usd(n: number | string): string {
   return `$ ${Number(n).toFixed(2)}`;
 }
 
+/** Sugiere los ml de fábrica de un frasco a partir de sus atributos (ej. "Tamaño: 100 ML" → 100); vacío si no hay ninguno. */
+function mlDelFrasco(variante: ProbadorVariante): string {
+  for (const o of variante.options) {
+    const m = o.optionValue.value.match(/(\d+(?:[.,]\d+)?)\s*ml/i);
+    if (m) return String(Math.round(Number(m[1].replace(",", "."))));
+  }
+  return "";
+}
+
+type Pestana = "stock" | "historial";
+type FiltroSaldo = "CON_SALDO" | "AGOTADOS" | "TODOS";
+
+const FILTROS_SALDO: { valor: FiltroSaldo; texto: string }[] = [
+  { valor: "CON_SALDO", texto: "Con saldo" },
+  { valor: "AGOTADOS", texto: "Agotados" },
+  { valor: "TODOS", texto: "Todos" },
+];
+
+const TIPOS: { valor: string; texto: string }[] = [
+  { valor: "", texto: "Todos" },
+  { valor: "CONVERSION", texto: "Convertidos" },
+  { valor: "A_DECANT", texto: "A decant" },
+  { valor: "BAJA", texto: "Bajas" },
+];
+
+/** Una fila de puntos por pieza: llenos los que quedan, vacíos los que ya salieron. */
+function Puntos({ quedan, total }: { quedan: number; total: number }) {
+  const n = Math.min(total, 12);
+  return (
+    <span className="pr-puntos" aria-hidden="true">
+      {Array.from({ length: n }, (_, i) => (
+        <i key={i} className={i < quedan ? "on" : undefined} />
+      ))}
+      {total > n && <small>+{total - n}</small>}
+    </span>
+  );
+}
+
 /**
  * Control interno de probadores: lo que hay ahora (convertidos del stock menos dados de baja) y el historial de
  * conversiones y bajas. Las conversiones se hacen desde Existencias (botón "Probador").
@@ -42,8 +81,9 @@ export default function ProbadoresPage() {
   const [almacenId, setAlmacenId] = useState("");
   const [search, setSearch] = useState("");
   const [buscar, setBuscar] = useState("");
-  const [incluirAgotados, setIncluirAgotados] = useState(false);
-  const [resumen, setResumen] = useState<{ items: ProbadorResumen[]; totalPiezas: number } | null>(null);
+  const [pestana, setPestana] = useState<Pestana>("stock");
+  const [filtroSaldo, setFiltroSaldo] = useState<FiltroSaldo>("CON_SALDO");
+  const [resumen, setResumen] = useState<ProbadoresRespuesta | null>(null);
   const [movs, setMovs] = useState<Page<MovimientoProbador> | null>(null);
   const [tipo, setTipo] = useState("");
   const [pagina, setPagina] = useState(1);
@@ -54,6 +94,8 @@ export default function ProbadoresPage() {
   const [bajaNota, setBajaNota] = useState("");
   const [bajaError, setBajaError] = useState("");
   const [bajando, setBajando] = useState(false);
+
+  const [marcaId, setMarcaId] = useState("");
 
   // Pasar probadores a decant (ml).
   const [decant, setDecant] = useState<ProbadorResumen | null>(null);
@@ -78,13 +120,13 @@ export default function ProbadoresPage() {
   }, [search]);
 
   const cargar = useCallback(() => {
-    getProbadores({ almacenId: almacenId || undefined, search: buscar || undefined, incluirAgotados })
+    getProbadores({ almacenId: almacenId || undefined, brandId: marcaId || undefined, search: buscar || undefined, incluirAgotados: filtroSaldo !== "CON_SALDO" })
       .then(setResumen)
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
     getMovimientosProbador({ almacenId: almacenId || undefined, tipo: tipo || undefined, page: pagina, pageSize: PAGE_SIZE })
       .then(setMovs)
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, [almacenId, buscar, incluirAgotados, tipo, pagina]);
+  }, [almacenId, marcaId, buscar, filtroSaldo, tipo, pagina]);
 
   useEffect(() => {
     cargar();
@@ -122,7 +164,7 @@ export default function ProbadoresPage() {
     setDecantDestinos(null);
     setDecantDestinoId("");
     setDecantCantidad("1");
-    setDecantMlFrasco("");
+    setDecantMlFrasco(mlDelFrasco(fila.variante));
     setDecantMl("");
     setDecantNota("");
     setDecantError("");
@@ -165,6 +207,7 @@ export default function ProbadoresPage() {
     }
   }
 
+  const filas = (resumen?.items ?? []).filter((r) => filtroSaldo !== "AGOTADOS" || r.saldo <= 0);
   const totalPaginas = movs ? Math.max(1, Math.ceil(movs.total / movs.pageSize)) : 1;
 
   if (error) {
@@ -177,155 +220,245 @@ export default function ProbadoresPage() {
 
   return (
     <div className="card">
-      <h1 style={{ margin: "0 0 4px", fontSize: 20 }}>Probadores</h1>
-      <p className="cell-muted" style={{ margin: "0 0 16px", fontSize: 13 }}>
-        Piezas sacadas del stock para probar: no se venden ni generan ganancia. Para convertir stock en probador, ve a Existencias, abre el producto y usa
-        “Probador”.
-      </p>
-
-      <div className="filters-bar" style={{ marginBottom: 16 }}>
-        <div className="filter-field">
-          <label className="filter-label">Almacén</label>
-          <select className="field" value={almacenId} onChange={(e) => { setAlmacenId(e.target.value); setPagina(1); }}>
-            <option value="">Todos</option>
-            {almacenes.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.nombre}
-              </option>
-            ))}
-          </select>
+      <div className="ex-head">
+        <div>
+          <h1 style={{ margin: "0 0 4px", fontSize: 20 }}>Probadores</h1>
+          <p className="cell-muted" style={{ margin: 0, fontSize: 13 }}>
+            Piezas sacadas del stock para probar: no se venden ni generan ganancia. Para convertir stock en probador, ve a Existencias, abre el producto y usa
+            “Probador”.
+          </p>
         </div>
-        <div className="filter-field">
-          <label className="filter-label">Producto o marca</label>
-          <input className="field" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar..." />
-        </div>
-        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, alignSelf: "flex-end", paddingBottom: 8 }}>
-          <input type="checkbox" checked={incluirAgotados} onChange={(e) => setIncluirAgotados(e.target.checked)} />
-          Incluir los que ya no quedan
-        </label>
       </div>
 
-      <h2 style={{ fontSize: 16, margin: "0 0 8px" }}>
-        Probadores actuales {resumen && <span className="cell-muted" style={{ fontWeight: 400 }}>· {resumen.totalPiezas} pieza(s)</span>}
-      </h2>
-      {!resumen ? (
-        <p className="cell-muted">Cargando...</p>
-      ) : resumen.items.length === 0 ? (
-        <p className="cell-muted">No hay probadores registrados.</p>
-      ) : (
-        <div className="table-scroll">
-          <table className="table table-minimal table-compact">
-            <thead>
-              <tr>
-                <th>Marca</th>
-                <th style={{ minWidth: 220 }}>Producto / Variante</th>
-                <th>Almacén</th>
-                <th className="num">Convertidos</th>
-                <th className="num">Bajas</th>
-                <th className="num">Actuales</th>
-                <th className="num">Costo convertido</th>
-                <th>Último movimiento</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {resumen.items.map((r) => (
-                <tr key={`${r.varianteId}-${r.almacenId}`}>
-                  <td className="cell-muted">{r.variante.product.brand?.name ?? "—"}</td>
-                  <td className="cell-primary">
-                    <Producto variante={r.variante} />
-                  </td>
-                  <td>{r.almacen.nombre}</td>
-                  <td className="num">{r.convertidos}</td>
-                  <td className="num">{r.bajas}</td>
-                  <td className="num cell-primary">{r.saldo}</td>
-                  <td className="num">{usd(r.costoConvertido)}</td>
-                  <td className="cell-muted">{r.ultimoMovimiento ? formatDateTime(r.ultimoMovimiento) : "—"}</td>
-                  <td>
-                    {r.saldo > 0 && (
-                      <div style={{ display: "flex", gap: 6 }}>
-                        <button type="button" className="action-btn" onClick={() => abrirDecant(r)}>
-                          Pasar a decant
-                        </button>
-                        <button type="button" className="action-btn" onClick={() => abrirBaja(r)}>
-                          Dar de baja
-                        </button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
+      <div className="dg-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={pestana === "stock"} className={`dg-tab${pestana === "stock" ? " dg-tab--on" : ""}`} onClick={() => setPestana("stock")}>
+          <span>Probadores</span>
+          <strong>{resumen ? filas.length : "—"}</strong>
+          <small>{resumen ? `perfume${filas.length === 1 ? "" : "s"} · ${resumen.totalPiezas} pieza${resumen.totalPiezas === 1 ? "" : "s"}` : ""}</small>
+        </button>
+        <button type="button" role="tab" aria-selected={pestana === "historial"} className={`dg-tab${pestana === "historial" ? " dg-tab--on" : ""}`} onClick={() => setPestana("historial")}>
+          <span>Historial</span>
+          <strong>{movs ? movs.total : "—"}</strong>
+          <small>movimiento{movs?.total === 1 ? "" : "s"}</small>
+        </button>
+      </div>
+
+      {pestana === "stock" && (
+        <>
+          <div className="ex-toolbar">
+            <label className="ex-search">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <input type="search" placeholder="Buscar perfume o marca…" aria-label="Buscar probadores" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </label>
+            <div className="seg" role="group" aria-label="Saldo">
+              {FILTROS_SALDO.map((f) => (
+                <button key={f.valor} type="button" className={filtroSaldo === f.valor ? "on" : undefined} onClick={() => setFiltroSaldo(f.valor)}>
+                  {f.texto}
+                </button>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+            <Selector etiqueta="Almacén" texto={almacenes.find((a) => a.id === almacenId)?.nombre ?? "Todos"} activo={Boolean(almacenId)} valor={almacenId} onChange={(v) => { setAlmacenId(v); setPagina(1); }}>
+              <option value="">Todos</option>
+              {almacenes.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.nombre}
+                </option>
+              ))}
+            </Selector>
+            <Selector etiqueta="Marca" texto={resumen?.marcas.find((m) => m.id === marcaId)?.name ?? "Todas"} activo={Boolean(marcaId)} valor={marcaId} onChange={setMarcaId}>
+              <option value="">Todas</option>
+              {(resumen?.marcas ?? []).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </Selector>
+            {Boolean(almacenId || marcaId || search || filtroSaldo !== "CON_SALDO") && (
+              <button type="button" className="link-button" onClick={() => { setAlmacenId(""); setMarcaId(""); setSearch(""); setBuscar(""); setFiltroSaldo("CON_SALDO"); setPagina(1); }}>
+                Limpiar
+              </button>
+            )}
+          </div>
+
+          {resumen && (
+            <div className="ex-kpis" style={{ marginTop: 14 }}>
+              <div><span>Piezas en probador</span><strong>{resumen.totalPiezas}</strong></div>
+              <div><span>Costo de lo que queda</span><strong>{usd(resumen.totales.costoSaldo)}</strong></div>
+              <div><span>Pasados a decant</span><strong>{resumen.totales.aDecant} pieza{resumen.totales.aDecant === 1 ? "" : "s"}</strong><small>{resumen.totales.mlRescatados} ml rescatados</small></div>
+              <div>
+                <span>Dados de baja</span>
+                <strong>{resumen.totales.bajas} pieza{resumen.totales.bajas === 1 ? "" : "s"}</strong>
+                {resumen.totales.costoBajas > 0 && <small style={{ color: "#e5675b" }}>{usd(resumen.totales.costoBajas)} de costo</small>}
+              </div>
+            </div>
+          )}
+
+          {!resumen ? (
+            <p className="cell-muted">Cargando...</p>
+          ) : filas.length === 0 ? (
+            <div className="ex-vacio">
+              <p>{almacenId || marcaId || buscar || filtroSaldo !== "CON_SALDO" ? "Ningún probador coincide con estos filtros." : "No hay probadores registrados."}</p>
+            </div>
+          ) : (
+            <div className="ex-tabla">
+              <div className="table-scroll">
+                <table className="table table-minimal table-compact table-cards">
+                  <thead>
+                    <tr>
+                      <th style={{ minWidth: 220 }}>Producto</th>
+                      <th>Almacén</th>
+                      <th className="num">Convertidos</th>
+                      <th className="num">Bajas</th>
+                      <th className="num">A decant</th>
+                      <th>Quedan</th>
+                      <th className="num">Costo conv.</th>
+                      <th>Último mov.</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filas.map((r) => (
+                      <tr key={`${r.varianteId}-${r.almacenId}`}>
+                        <td className="cell-primary">
+                          {r.variante.product.brand && <div className="cell-muted" style={{ fontSize: 11.5, fontWeight: 400 }}>{r.variante.product.brand.name}</div>}
+                          <Producto variante={r.variante} />
+                        </td>
+                        <td className="cell-muted" data-label="Almacén">{r.almacen.nombre}</td>
+                        <td className="num" data-label="Convertidos">{r.convertidos}</td>
+                        <td className="num" data-label="Bajas">{r.bajas}</td>
+                        <td className="num" data-label="A decant">{r.aDecant}</td>
+                        <td data-label="Quedan">
+                          {r.saldo > 0 ? (
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                              <strong>{r.saldo}</strong>
+                              <Puntos quedan={r.saldo} total={r.convertidos} />
+                            </span>
+                          ) : (
+                            <span className="cell-muted">0 · agotado</span>
+                          )}
+                        </td>
+                        <td className="num" data-label="Costo conv.">{usd(r.costoConvertido)}</td>
+                        <td className="cell-muted" data-label="Último mov.">{r.ultimoMovimiento ? formatDateTime(r.ultimoMovimiento) : "—"}</td>
+                        <td>
+                          {r.saldo > 0 && (
+                            <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+                              <button type="button" className="action-btn" onClick={() => abrirDecant(r)}>
+                                Pasar a decant
+                              </button>
+                              <button type="button" className="action-btn" onClick={() => abrirBaja(r)}>
+                                Dar de baja
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+          <p className="cell-muted" style={{ fontSize: 12, margin: "10px 0 0" }}>
+            Costo convertido: lo que costaron las piezas al sacarlas del stock, en dólares. «A decant» son las piezas vertidas para vender por ml; los ml rescatados heredan ese costo.
+          </p>
+        </>
       )}
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "24px 0 8px" }}>
-        <h2 style={{ fontSize: 16, margin: 0 }}>Historial</h2>
-        <select className="field" style={{ width: "auto" }} value={tipo} onChange={(e) => { setTipo(e.target.value); setPagina(1); }}>
-          <option value="">Conversiones y bajas</option>
-          <option value="CONVERSION">Solo conversiones</option>
-          <option value="A_DECANT">Solo pasados a decant</option>
-          <option value="BAJA">Solo bajas</option>
-        </select>
-      </div>
-      {!movs ? (
-        <p className="cell-muted">Cargando...</p>
-      ) : movs.items.length === 0 ? (
-        <p className="cell-muted">Todavía no hay movimientos.</p>
-      ) : (
+      {pestana === "historial" && (
         <>
-          <div className="table-scroll">
-            <table className="table table-minimal table-compact">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Movimiento</th>
-                  <th>Marca</th>
-                  <th style={{ minWidth: 220 }}>Producto / Variante</th>
-                  <th>Almacén</th>
-                  <th className="num">Cantidad</th>
-                  <th className="num">Costo</th>
-                  <th>Nota</th>
-                  <th>Usuario</th>
-                </tr>
-              </thead>
-              <tbody>
-                {movs.items.map((m) => (
-                  <tr key={m.id}>
-                    <td className="cell-muted">{formatDateTime(m.fecha)}</td>
-                    <td>
-                      <span className={m.tipo === "BAJA" ? "badge badge-muted" : "badge badge-info"}>
-                        {m.tipo === "CONVERSION" ? "Convertido" : m.tipo === "A_DECANT" ? "A decant" : "Baja"}
-                      </span>
-                      {m.revertidoAt && <span className="badge badge-muted" style={{ marginLeft: 6 }}>Deshecho</span>}
-                    </td>
-                    <td className="cell-muted">{m.variante.product.brand?.name ?? "—"}</td>
-                    <td className="cell-primary">
-                      <Producto variante={m.variante} />
-                    </td>
-                    <td>{m.almacen.nombre}</td>
-                    <td className="num">{m.cantidad}</td>
-                    <td className="num">{m.tipo === "BAJA" ? "—" : usd(m.costoTotal)}</td>
-                    <td className="cell-muted">{m.nota ?? "—"}</td>
-                    <td className="cell-muted">{m.creadoPor.nombre}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {totalPaginas > 1 && (
-            <div className="pagination">
-              <button type="button" className={`pagination-btn${pagina <= 1 ? " disabled" : ""}`} disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)}>
-                ← Anterior
-              </button>
-              <span className="pagination-info">
-                Página {pagina} de {totalPaginas}
-              </span>
-              <button type="button" className={`pagination-btn${pagina >= totalPaginas ? " disabled" : ""}`} disabled={pagina >= totalPaginas} onClick={() => setPagina((p) => p + 1)}>
-                Siguiente →
-              </button>
+          <div className="ex-toolbar">
+            <div className="seg" role="group" aria-label="Tipo de movimiento">
+              {TIPOS.map((t) => (
+                <button key={t.valor} type="button" className={tipo === t.valor ? "on" : undefined} onClick={() => { setTipo(t.valor); setPagina(1); }}>
+                  {t.texto}
+                </button>
+              ))}
             </div>
+            <Selector etiqueta="Almacén" texto={almacenes.find((a) => a.id === almacenId)?.nombre ?? "Todos"} activo={Boolean(almacenId)} valor={almacenId} onChange={(v) => { setAlmacenId(v); setPagina(1); }}>
+              <option value="">Todos</option>
+              {almacenes.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.nombre}
+                </option>
+              ))}
+            </Selector>
+          </div>
+
+          {!movs ? (
+            <p className="cell-muted">Cargando...</p>
+          ) : movs.items.length === 0 ? (
+            <div className="ex-vacio">
+              <p>Todavía no hay movimientos.</p>
+            </div>
+          ) : (
+            <>
+              <div className="ex-tabla">
+                <div className="table-scroll">
+                  <table className="table table-minimal table-compact table-cards">
+                    <thead>
+                      <tr>
+                        <th>Fecha</th>
+                        <th>Movimiento</th>
+                        <th style={{ minWidth: 220 }}>Producto</th>
+                        <th>Almacén</th>
+                        <th className="num">Cantidad</th>
+                        <th className="num">Costo</th>
+                        <th>Nota</th>
+                        <th>Usuario</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {movs.items.map((m, idx) => {
+                        const nuevoDia = idx === 0 || new Date(movs.items[idx - 1].fecha).toDateString() !== new Date(m.fecha).toDateString();
+                        return (
+                          <Fragment key={m.id}>
+                            {nuevoDia && (
+                              <tr className="dg-dia">
+                                <td colSpan={8}>{new Date(m.fecha).toLocaleDateString("es-VE", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</td>
+                              </tr>
+                            )}
+                            <tr style={m.revertidoAt ? { opacity: 0.55 } : undefined}>
+                              <td className="cell-muted" data-label="Fecha">{formatDateTime(m.fecha)}</td>
+                              <td data-label="Movimiento">
+                                <span className={m.tipo === "BAJA" ? "badge badge-warn" : m.tipo === "A_DECANT" ? "badge badge-accent" : "badge badge-info"}>
+                                  {m.tipo === "CONVERSION" ? "Convertido" : m.tipo === "A_DECANT" ? "A decant" : "Baja"}
+                                </span>
+                                {m.revertidoAt && <span className="badge badge-muted" style={{ marginLeft: 6 }}>Deshecho</span>}
+                              </td>
+                              <td className="cell-primary">
+                                {m.variante.product.brand && <div className="cell-muted" style={{ fontSize: 11.5, fontWeight: 400 }}>{m.variante.product.brand.name}</div>}
+                                <Producto variante={m.variante} />
+                              </td>
+                              <td className="cell-muted" data-label="Almacén">{m.almacen.nombre}</td>
+                              <td className="num" data-label="Cantidad">{m.cantidad}</td>
+                              <td className="num" data-label="Costo">{m.tipo === "BAJA" ? "—" : usd(m.costoTotal)}</td>
+                              <td className="cell-muted" data-label="Nota">{m.nota ?? "—"}</td>
+                              <td className="cell-muted" data-label="Usuario">{m.creadoPor.nombre}</td>
+                            </tr>
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              {totalPaginas > 1 && (
+                <div className="pagination">
+                  <button type="button" className={`pagination-btn${pagina <= 1 ? " disabled" : ""}`} disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)}>
+                    ← Anterior
+                  </button>
+                  <span className="pagination-info">
+                    Página {pagina} de {totalPaginas}
+                  </span>
+                  <button type="button" className={`pagination-btn${pagina >= totalPaginas ? " disabled" : ""}`} disabled={pagina >= totalPaginas} onClick={() => setPagina((p) => p + 1)}>
+                    Siguiente →
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </>
       )}
@@ -363,13 +496,29 @@ export default function ProbadoresPage() {
               <input className="field" type="number" min={1} value={decantMlFrasco} onChange={(e) => setDecantMlFrasco(e.target.value)} placeholder="Ej. 100" />
             </div>
             <div>
-              <label>ml que rescatas en total</label>
+              <label>ml que rescatas en total{decantMlFrasco && decantCantidad ? ` (hasta ${(parseInt(decantCantidad, 10) || 0) * (parseInt(decantMlFrasco, 10) || 0)})` : ""}</label>
               <input className="field" type="number" min={1} value={decantMl} onChange={(e) => setDecantMl(e.target.value)} placeholder="Ej. 35" />
             </div>
             <div>
               <label>Nota (opcional)</label>
               <input className="field" value={decantNota} maxLength={300} onChange={(e) => setDecantNota(e.target.value)} />
             </div>
+            {(() => {
+              // Resumen de lo que va a pasar: ml que entran, costo heredado por ml ($) y lo que se pierde por merma.
+              const cant = parseInt(decantCantidad, 10) || 0;
+              const mlFab = parseInt(decantMlFrasco, 10) || 0;
+              const ml = parseInt(decantMl, 10) || 0;
+              if (!decant || ml < 1) return null;
+              const costoPieza = decant.convertidos > 0 ? decant.costoConvertido / decant.convertidos : 0;
+              const merma = cant * mlFab - ml;
+              return (
+                <div className="pr-resumen">
+                  <div><span>Entran a Decants</span><strong>+{ml} ml</strong></div>
+                  <div><span>Costo heredado</span><strong>{mlFab > 0 && costoPieza > 0 ? `${usd(costoPieza / mlFab)} / ml` : "—"}</strong></div>
+                  <div><span>Merma</span><strong style={merma > 0 ? { color: "#c9a96e" } : undefined}>{merma > 0 ? `${merma} ml` : "0 ml"}</strong></div>
+                </div>
+              );
+            })()}
             {decantError && <p className="error-text">{decantError}</p>}
             <div className="form-actions">
               <button type="button" className="link-button" onClick={() => setDecant(null)}>

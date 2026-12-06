@@ -1,3 +1,4 @@
+import { ensureDecantVariant } from "./decant-variant";
 import { BadRequestException, Injectable } from "@nestjs/common";
 import ExcelJS from "exceljs";
 import { AttributeType, AttributeVariantMode } from "@app/database";
@@ -382,6 +383,7 @@ export class ProductImportService {
             },
           });
         }
+        await ensureDecantVariant(tx, product.id, op.categoryId);
 
         created++;
       }
