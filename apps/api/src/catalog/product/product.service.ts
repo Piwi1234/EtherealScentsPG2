@@ -285,7 +285,8 @@ export class ProductService {
     }
   }
 
-  async findAll(query: { page?: string; pageSize?: string; categoryId?: string; brandId?: string; search?: string }) {
+  /** `orden=nombre`: alfabético por producto (y marca como desempate); sin él, los más recientes primero. */
+  async findAll(query: { page?: string; pageSize?: string; categoryId?: string; brandId?: string; search?: string; orden?: string }) {
     await expireFlashOffers(this.prisma);
 
     const { page, pageSize, skip, take } = getPagination({
@@ -312,7 +313,13 @@ export class ProductService {
     };
 
     const [items, total, exchangeRate] = await Promise.all([
-      this.prisma.product.findMany({ where, skip, take, orderBy: { createdAt: "desc" }, include: includeDetails }),
+      this.prisma.product.findMany({
+        where,
+        skip,
+        take,
+        orderBy: query.orden === "nombre" ? [{ nameSearch: "asc" }, { brand: { nameSearch: "asc" } }, { id: "asc" }] : { createdAt: "desc" },
+        include: includeDetails,
+      }),
       this.prisma.product.count({ where }),
       this.settings.getExchangeRate(),
     ]);

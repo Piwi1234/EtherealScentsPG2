@@ -49,8 +49,9 @@ export class ProductController {
     @Query("categoryId") categoryId?: string,
     @Query("brandId") brandId?: string,
     @Query("search") search?: string,
+    @Query("orden") orden?: string,
   ) {
-    return this.products.findAll({ page, pageSize, categoryId, brandId, search });
+    return this.products.findAll({ page, pageSize, categoryId, brandId, search, orden });
   }
 
   // Antes de ":id" — ninguna de estas es un uuid, pero se declaran primero para que queden a la

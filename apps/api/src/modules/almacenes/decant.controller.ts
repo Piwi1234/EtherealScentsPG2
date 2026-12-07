@@ -26,10 +26,12 @@ export class DecantController {
     @Query("search") search?: string,
     @Query("brandId") brandId?: string,
     @Query("estado") estado?: string,
+    @Query("orden") orden?: string,
+    @Query("dir") dir?: string,
     @Query("page") page?: string,
     @Query("pageSize") pageSize?: string,
   ) {
-    return this.decants.catalogo({ search, brandId, estado, page, pageSize });
+    return this.decants.catalogo({ search, brandId, estado, orden, dir, page, pageSize });
   }
 
   @Get("empaques")

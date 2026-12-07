@@ -170,10 +170,10 @@ export class DecantService {
 
   /**
    * Catálogo de decants: solo los perfumes que tienen presentaciones activas, en uno de dos estados: SE_VENDE (además tienen ml) o
-   * SIN_ML (no tienen ml, así que no se pueden vender). `estado` filtra por uno de los dos (por defecto SE_VENDE). Paginado de a 20.
+   * SIN_ML (no tienen ml, así que no se pueden vender). `estado` filtra por uno de los dos (por defecto SE_VENDE). Paginado (20 por defecto). `orden`: "producto" (A-Z, por defecto) o "ml" (ml disponibles); `dir`: "asc" o "desc".
    * `resumen` cuenta ambos estados con los filtros de búsqueda y marca aplicados.
    */
-  async catalogo(query: { search?: string; brandId?: string; estado?: string; page?: string; pageSize?: string }) {
+  async catalogo(query: { search?: string; brandId?: string; estado?: string; orden?: string; dir?: string; page?: string; pageSize?: string }) {
     const { page, pageSize, skip, take } = getPagination({ page: query.page ?? "1", pageSize: query.pageSize ?? "20" });
     const search = query.search?.trim();
     const brandIds = (query.brandId ?? "").split(",").map((v) => v.trim()).filter(Boolean);
@@ -201,7 +201,11 @@ export class DecantService {
     const marcas = Array.from(new Map(todos.filter((i) => i.product.brand).map((i) => [i.product.brand!.id, i.product.brand!])).values()).sort((a, b) => a.name.localeCompare(b.name));
     const cuenta = (e: string) => todos.filter((i) => i.estado === e).length;
     const estado = query.estado === "SIN_ML" ? "SIN_ML" : "SE_VENDE";
-    const filtrados = todos.filter((i) => i.estado === estado);
+    const sentido = query.dir === "desc" ? -1 : 1;
+    const porNombre = (a: (typeof todos)[number], b: (typeof todos)[number]) => a.product.name.localeCompare(b.product.name, "es", { sensitivity: "base" });
+    const filtrados = todos
+      .filter((i) => i.estado === estado)
+      .sort((a, b) => (query.orden === "ml" ? (a.mlDisponibles - b.mlDisponibles) * sentido || porNombre(a, b) : porNombre(a, b) * sentido));
     return {
       items: filtrados.slice(skip, skip + take),
       total: filtrados.length,
