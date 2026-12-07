@@ -28,15 +28,6 @@ export class CreateProductVariantDto {
   @IsNumber()
   utility?: number;
 
-  @ApiPropertyOptional({
-    example: 50,
-    description: "\"Add May\" (manual, en DÓLARES) propio de esta variante: se convierte a Bs al tipo de cambio del sistema y se suma a Precio May Bs.",
-  })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  minPriceBs?: number;
-
   @ApiPropertyOptional({ example: 20, default: 0, description: "Descuento en bolívares propio de esta variante." })
   @IsOptional()
   @IsNumber()

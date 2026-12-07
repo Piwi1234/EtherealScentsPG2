@@ -36,6 +36,24 @@ export class CreateCategoryDto {
   @Min(0)
   securityCost?: number;
 
+  @ApiPropertyOptional({ description: "Solo válido en subcategorías: costo logístico para el precio mayorista (vacío = se usa el costo normal)." })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  logisticsCostMay?: number;
+
+  @ApiPropertyOptional({ description: "Solo válido en subcategorías: costo de envío para el precio mayorista (vacío = se usa el costo normal)." })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  shippingCostMay?: number;
+
+  @ApiPropertyOptional({ description: "Solo válido en subcategorías: costo de seguridad para el precio mayorista (vacío = se usa el costo normal)." })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  securityCostMay?: number;
+
   @ApiPropertyOptional({ description: "Solo válido en categorías raíz (sin padre): nota interna libre." })
   @IsOptional()
   @IsString()

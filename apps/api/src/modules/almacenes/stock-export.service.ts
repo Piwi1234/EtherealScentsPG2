@@ -4,7 +4,7 @@ import ExcelJS from "exceljs";
 import { AttributeVariantMode, Prisma } from "@app/database";
 import { PrismaService } from "../../common/prisma.service";
 import { SettingsService } from "../../settings/settings.service";
-import { computeBsPrices, computeCatalogPrice } from "../../catalog/product-price";
+import { computeCatalogPrice, computeFinalBs } from "../../catalog/product-price";
 import { transitoCompras } from "./transito-compras.util";
 
 const HEADER_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8E6F7" } };
@@ -29,7 +29,6 @@ const stockInclude = {
       unidad: true,
       purchasePrice: true,
       utility: true,
-      minPriceBs: true,
       discountBs: true,
       product: varianteProductInclude,
       options: { include: { optionValue: { include: { attribute: true } } } },
@@ -184,7 +183,7 @@ export class StockExportService {
       .map((f) => {
         const v = f.variante;
         const priceUsd = computeCatalogPrice(v.purchasePrice, v.utility, v.product.category);
-        const { finalPriceBs } = computeBsPrices(priceUsd, v, exchangeRate);
+        const finalPriceBs = computeFinalBs(priceUsd, v.discountBs, exchangeRate);
         const cantidad = (n: number) => (v.unidad === "ML" ? `${n} ml` : n);
         const esDecant = v.unidad === "ML";
         return {

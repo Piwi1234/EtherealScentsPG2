@@ -81,7 +81,6 @@ type VariantFormState = {
   optionsByAttribute: Record<string, string>;
   purchasePrice: string;
   utility: string;
-  minPriceBs: string;
   discountBs: string;
   unidad: UnidadVariante;
 };
@@ -90,7 +89,6 @@ const EMPTY_VARIANT_FORM: VariantFormState = {
   optionsByAttribute: {},
   purchasePrice: "",
   utility: "0",
-  minPriceBs: "",
   discountBs: "0",
   unidad: "PZA",
 };
@@ -171,7 +169,6 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
   const [categoryId, setCategoryId] = useState(editing?.categoryId ?? "");
   const [purchasePrice, setPurchasePrice] = useState(editing?.purchasePrice ?? "");
   const [utility, setUtility] = useState(editing?.utility ?? "0");
-  const [minPriceBs, setMinPriceBs] = useState(editing?.minPriceBs ?? "");
   const [discountBs, setDiscountBs] = useState(editing?.discountBs ?? "0");
   // Oferta Flash: "endOfDay" y "exact" son solo del formulario (no se guardan como tales) — al
   // editar, si la hora de pared en GMT-4 guardada es 23:59 se asume "endOfDay", si no "exact".
@@ -407,7 +404,6 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
         name,
         purchasePrice: usesPricedVariants ? undefined : Number(purchasePrice),
         utility: usesPricedVariants ? undefined : Number(utility || 0),
-        minPriceBs: usesPricedVariants || !minPriceBs ? undefined : Number(minPriceBs),
         discountBs: usesPricedVariants ? undefined : Number(discountBs || 0),
         brandId: brandId || undefined,
         categoryId,
@@ -517,7 +513,6 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
           : {
               purchasePrice: Number(variantForm.purchasePrice),
               utility: Number(variantForm.utility || 0),
-              minPriceBs: variantForm.minPriceBs ? Number(variantForm.minPriceBs) : undefined,
               discountBs: Number(variantForm.discountBs || 0),
               unidad: variantForm.unidad,
               optionValueIds,
@@ -543,10 +538,10 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
     }
   }
 
-  /** Precio de compra/Utilidad/Add May/Descuento editables sin recrear la variante — cada campo su propio PATCH. */
+  /** Precio de compra/Utilidad/Descuento editables sin recrear la variante — cada campo su propio PATCH. */
   async function handleUpdateVariantField(
     variantId: string,
-    field: "purchasePrice" | "utility" | "minPriceBs" | "discountBs",
+    field: "purchasePrice" | "utility" | "discountBs",
     raw: string,
   ) {
     if (!currentProduct) return;
@@ -735,10 +730,15 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
   const securityCostPreview = Number(selectedCategory?.securityCost ?? 0);
   const pricePreview =
     Number(purchasePrice || 0) + logisticsCostPreview + shippingCostPreview + securityCostPreview + Number(utility || 0);
-  // Precio May Bs = Precio $ * tipo de cambio; Precio Final Bs = (Precio May Bs + Add May $ * tipo de
-  // cambio) - Descuento. Mismas fórmulas que el backend (Add May se carga en $, Descuento en Bs).
-  const wholesaleBsPreview = pricePreview * exchangeRate;
-  const finalBsPreview = roundUpToFive(wholesaleBsPreview + Number(minPriceBs || 0) * exchangeRate - Number(discountBs || 0));
+  // Precio May Bs = (compra + costos May de la categoría + utilidad) * tipo de cambio (un costo May vacío usa el normal);
+  // Precio Final Bs = (Precio $ * tipo de cambio) - Descuento, redondeado hacia arriba a múltiplo de 5.
+  // Mismas fórmulas que el backend (Descuento en Bs).
+  const logisticsMayPreview = Number(selectedCategory?.logisticsCostMay ?? selectedCategory?.logisticsCost ?? 0);
+  const shippingMayPreview = Number(selectedCategory?.shippingCostMay ?? selectedCategory?.shippingCost ?? 0);
+  const securityMayPreview = Number(selectedCategory?.securityCostMay ?? selectedCategory?.securityCost ?? 0);
+  const costosMayPreview = logisticsMayPreview + shippingMayPreview + securityMayPreview;
+  const wholesaleBsPreview = (Number(purchasePrice || 0) + costosMayPreview + Number(utility || 0)) * exchangeRate;
+  const finalBsPreview = roundUpToFive(pricePreview * exchangeRate - Number(discountBs || 0));
 
   const variantPricePreview =
     Number(variantForm.purchasePrice || 0) +
@@ -746,10 +746,8 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
     shippingCostPreview +
     securityCostPreview +
     Number(variantForm.utility || 0);
-  const variantWholesaleBsPreview = variantPricePreview * exchangeRate;
-  const variantFinalBsPreview = roundUpToFive(
-    variantWholesaleBsPreview + Number(variantForm.minPriceBs || 0) * exchangeRate - Number(variantForm.discountBs || 0),
-  );
+  const variantWholesaleBsPreview = (Number(variantForm.purchasePrice || 0) + costosMayPreview + Number(variantForm.utility || 0)) * exchangeRate;
+  const variantFinalBsPreview = roundUpToFive(variantPricePreview * exchangeRate - Number(variantForm.discountBs || 0));
 
   return (
     <div className="card">
@@ -1076,7 +1074,6 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                               <th>Utilidad</th>
                               <th>Precio $</th>
                               <th>May Bs</th>
-                              <th>Add May $</th>
                               <th>Desc. Bs</th>
                               <th>Final Bs</th>
                               <th>Oferta Flash</th>
@@ -1147,7 +1144,7 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                                     )}
                                   </td>
                                   {variant.unidad === "ML" ? (
-                                    <td data-label="Precios" colSpan={8} className="cell-muted" style={{ fontSize: 12 }}>
+                                    <td data-label="Precios" colSpan={7} className="cell-muted" style={{ fontSize: 12 }}>
                                       Sin precios propios: el costo sale de los frascos convertidos y el precio, de cada presentación.
                                     </td>
                                   ) : (
@@ -1174,17 +1171,6 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                                   </td>
                                   <td data-label="Precio $">${variant.price.toFixed(2)}</td>
                                   <td data-label="May Bs">Bs {variant.wholesalePriceBs.toFixed(2)}</td>
-                                  <td data-label="Add May $">
-                                    <input
-                                      className="field variant-field-sm"
-                                      type="number"
-                                      min={0}
-                                      step="0.01"
-                                      placeholder="—"
-                                      defaultValue={variant.minPriceBs ?? ""}
-                                      onBlur={(e) => handleUpdateVariantField(variant.id, "minPriceBs", e.target.value)}
-                                    />
-                                  </td>
                                   <td data-label="Desc. Bs">
                                     <input
                                       className="field variant-field-sm"
@@ -1225,7 +1211,7 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                                 </tr>
                                 {variantRowError[variant.id] && (
                                   <tr>
-                                    <td colSpan={13} className="error-text" style={{ fontSize: 12 }}>
+                                    <td colSpan={12} className="error-text" style={{ fontSize: 12 }}>
                                       {variantRowError[variant.id]}
                                     </td>
                                   </tr>
@@ -1323,17 +1309,6 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                         />
                       </div>
                       <div>
-                        <label style={{ fontSize: 12, color: "var(--muted)" }}>Add May $</label>
-                        <input
-                          className="field"
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={variantForm.minPriceBs}
-                          onChange={(e) => setVariantForm((prev) => ({ ...prev, minPriceBs: e.target.value }))}
-                        />
-                      </div>
-                      <div>
                         <label style={{ fontSize: 12, color: "var(--muted)" }}>Descuento Bs</label>
                         <input
                           className="field"
@@ -1390,6 +1365,10 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                     Costos heredados — Logística: ${logisticsCostPreview.toFixed(2)} · Envío: ${shippingCostPreview.toFixed(2)} ·
                     Seguridad: ${securityCostPreview.toFixed(2)}
                   </p>
+                  <p className="cost-breakdown-line">
+                    Costos May (mayorista) — Logística: ${logisticsMayPreview.toFixed(2)} · Envío: ${shippingMayPreview.toFixed(2)} ·
+                    Seguridad: ${securityMayPreview.toFixed(2)}
+                  </p>
 
                   {pricedVariantAttrs.length === 0 ? (
                     <>
@@ -1418,18 +1397,6 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                         </div>
                       </div>
                       <div className="grid-2">
-                        <div>
-                          <label>Add May $</label>
-                          <input
-                            className="field"
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={minPriceBs}
-                            onChange={(e) => setMinPriceBs(e.target.value)}
-                            placeholder="Opcional"
-                          />
-                        </div>
                         <div>
                           <label>Descuento Bs</label>
                           <input

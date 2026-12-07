@@ -6,7 +6,7 @@ import { filtroProductoPorPalabras, palabrasBusqueda } from "../../common/busque
 import { CategoryService } from "../category/category.service";
 import { AttributeService } from "../attribute/attribute.service";
 import { SettingsService } from "../../settings/settings.service";
-import { computeBsPrices, computeCatalogPrice, withPrice } from "../product-price";
+import { computeBsPrices, computeCatalogPrice, computeFinalBs, withPrice } from "../product-price";
 import { expireFlashOffers } from "../expire-flash-offers";
 import { CampanaService } from "../../modules/campanas/campana.service";
 
@@ -576,14 +576,12 @@ export class CatalogBrowseService {
         select: {
           purchasePrice: true,
           utility: true,
-          minPriceBs: true,
           discountBs: true,
           category: { select: { logisticsCost: true, shippingCost: true, securityCost: true } },
           variants: {
             select: {
               purchasePrice: true,
               utility: true,
-              minPriceBs: true,
               discountBs: true,
               estado: true,
               stock: { select: { cantidadFisica: true, cantidadReservada: true } },
@@ -618,7 +616,7 @@ export class CatalogBrowseService {
       const cheapest = Math.min(
         ...candidates.map((c) => {
           const priceUsd = computeCatalogPrice(c.purchasePrice, c.utility, product.category);
-          return computeBsPrices(priceUsd, c, exchangeRate).finalPriceBs;
+          return computeFinalBs(priceUsd, c.discountBs, exchangeRate);
         }),
       );
       if (cheapest > maxPriceBs) maxPriceBs = cheapest;

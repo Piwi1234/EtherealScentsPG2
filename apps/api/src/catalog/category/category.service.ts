@@ -34,8 +34,22 @@ export class CategoryService {
     private readonly carouselImages: CarouselImageService,
   ) {}
 
-  private hasCostFields(dto: { logisticsCost?: number; shippingCost?: number; securityCost?: number }) {
-    return dto.logisticsCost !== undefined || dto.shippingCost !== undefined || dto.securityCost !== undefined;
+  private hasCostFields(dto: {
+    logisticsCost?: number;
+    shippingCost?: number;
+    securityCost?: number;
+    logisticsCostMay?: number;
+    shippingCostMay?: number;
+    securityCostMay?: number;
+  }) {
+    return (
+      dto.logisticsCost !== undefined ||
+      dto.shippingCost !== undefined ||
+      dto.securityCost !== undefined ||
+      dto.logisticsCostMay !== undefined ||
+      dto.shippingCostMay !== undefined ||
+      dto.securityCostMay !== undefined
+    );
   }
 
   async create(dto: CreateCategoryDto) {
@@ -61,6 +75,9 @@ export class CategoryService {
           logisticsCost: dto.logisticsCost,
           shippingCost: dto.shippingCost,
           securityCost: dto.securityCost,
+          logisticsCostMay: dto.logisticsCostMay,
+          shippingCostMay: dto.shippingCostMay,
+          securityCostMay: dto.securityCostMay,
           comentario: dto.parentId ? undefined : dto.comentario,
           orden: dto.parentId ? undefined : dto.orden,
           permiteDecants: dto.permiteDecants,
@@ -228,6 +245,9 @@ export class CategoryService {
           logisticsCost: clearingParent ? null : dto.logisticsCost,
           shippingCost: clearingParent ? null : dto.shippingCost,
           securityCost: clearingParent ? null : dto.securityCost,
+          logisticsCostMay: clearingParent ? null : dto.logisticsCostMay,
+          shippingCostMay: clearingParent ? null : dto.shippingCostMay,
+          securityCostMay: clearingParent ? null : dto.securityCostMay,
           comentario: becomingSubcategory ? null : dto.comentario,
           orden: becomingSubcategory ? 0 : dto.orden,
           permiteDecants: dto.permiteDecants,

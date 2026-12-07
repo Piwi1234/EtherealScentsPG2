@@ -6,7 +6,7 @@ import { rethrowPrismaError } from "../../common/prisma-errors";
 import { deleteFromR2 } from "../../common/r2-storage";
 import { SettingsService } from "../../settings/settings.service";
 import { CategoryService } from "../category/category.service";
-import { computeBsPrices, computeCatalogPrice } from "../product-price";
+import { computeCatalogPrice, computeFinalBs } from "../product-price";
 import { generateUniqueEntityCode } from "../entity-code";
 import { ComboItemDto, CreateComboDto, UpdateComboDto } from "./dto/combo.dto";
 
@@ -33,8 +33,7 @@ const redondear2 = (n: number) => Math.round(n * 100) / 100;
 function precioFinalBs(v: ComboRaw["items"][number]["variante"], exchangeRate: number): { finalBs: number; conDescuento: boolean } {
   const fuente = v.isDefault ? v.product : v;
   const priceUsd = computeCatalogPrice(fuente.purchasePrice, fuente.utility, v.product.category);
-  const { finalPriceBs } = computeBsPrices(priceUsd, fuente, exchangeRate);
-  return { finalBs: finalPriceBs, conDescuento: Number(fuente.discountBs) > 0 };
+  return { finalBs: computeFinalBs(priceUsd, fuente.discountBs, exchangeRate), conDescuento: Number(fuente.discountBs) > 0 };
 }
 
 /**

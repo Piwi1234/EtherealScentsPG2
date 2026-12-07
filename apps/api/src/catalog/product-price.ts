@@ -4,10 +4,14 @@ type CategoryCosts = {
   logisticsCost: Prisma.Decimal | null;
   shippingCost: Prisma.Decimal | null;
   securityCost: Prisma.Decimal | null;
+  /** Segunda fila de costos, solo para el precio mayorista; vacío = se usa el costo normal. */
+  logisticsCostMay: Prisma.Decimal | null;
+  shippingCostMay: Prisma.Decimal | null;
+  securityCostMay: Prisma.Decimal | null;
 };
 
 type PriceFields = { purchasePrice: Prisma.Decimal; utility: Prisma.Decimal };
-type BsPriceFields = { minPriceBs: Prisma.Decimal | null; discountBs: Prisma.Decimal };
+type BsPriceFields = { discountBs: Prisma.Decimal };
 
 type ProductWithCosts<T extends PriceFields> = T & {
   category: CategoryCosts;
@@ -26,7 +30,7 @@ function toNumber(value: Prisma.Decimal | number | null | undefined): number {
 export function computeCatalogPrice(
   purchasePrice: Prisma.Decimal | number,
   utility: Prisma.Decimal | number,
-  category: CategoryCosts,
+  category: Pick<CategoryCosts, "logisticsCost" | "shippingCost" | "securityCost">,
 ): number {
   return (
     toNumber(purchasePrice) +
@@ -37,26 +41,46 @@ export function computeCatalogPrice(
   );
 }
 
+/**
+ * Precio $ mayorista = Precio de compra + Logística May + Envío May + Seguridad May + Utilidad.
+ * Misma estructura que el precio $ normal pero con la segunda fila de costos de la categoría; un costo
+ * May vacío usa el costo normal de esa categoría.
+ */
+export function computeWholesaleUsd(
+  purchasePrice: Prisma.Decimal | number,
+  utility: Prisma.Decimal | number,
+  category: CategoryCosts,
+): number {
+  return (
+    toNumber(purchasePrice) +
+    toNumber(category.logisticsCostMay ?? category.logisticsCost) +
+    toNumber(category.shippingCostMay ?? category.shippingCost) +
+    toNumber(category.securityCostMay ?? category.securityCost) +
+    toNumber(utility)
+  );
+}
+
 /** Precio Final Bs siempre se redondea hacia arriba al múltiplo de 5 más cercano (ej. 147 → 150, 143 → 145). */
 function roundUpToFive(value: number): number {
   return Math.ceil(value / 5) * 5;
 }
 
 /**
- * Precios en bolívares, a partir del precio $ ya calculado:
- * - Precio May Bs = precio $ * tipo de cambio del sistema, sin redondear (precio real).
- * - Precio Final Bs = (Precio May Bs + Add May $ * tipo de cambio) - Descuento, redondeado hacia
- *   arriba a un múltiplo de 5 (esa sí es intencional: es el precio de venta que se le muestra al
- *   cliente).
- * "Add May" (bs.minPriceBs — el nombre del campo no cambió, solo su significado) se carga a mano EN
- * DÓLARES y se convierte acá al tipo de cambio del sistema antes de sumarlo al Precio May Bs, igual
- * que el precio base — así no queda desactualizado si el tipo de cambio se mueve. Descuento sí sigue
- * siendo un monto fijo en Bs, sin convertir.
+ * Precios en bolívares:
+ * - Precio May Bs = precio $ mayorista * tipo de cambio del sistema, sin redondear ni descuento (precio real).
+ * - Precio Final Bs = (precio $ * tipo de cambio) - Descuento, redondeado hacia arriba a un múltiplo de 5
+ *   (intencional: es el precio de venta que se le muestra al cliente). El descuento solo aplica al final.
+ * Descuento es un monto fijo en Bs, sin convertir.
  */
-export function computeBsPrices(priceUsd: number, bs: BsPriceFields, exchangeRate: number) {
-  const wholesalePriceBs = priceUsd * exchangeRate;
-  const finalPriceBs = roundUpToFive(wholesalePriceBs + toNumber(bs.minPriceBs) * exchangeRate - toNumber(bs.discountBs));
+export function computeBsPrices(priceUsd: number, wholesaleUsd: number, bs: BsPriceFields, exchangeRate: number) {
+  const wholesalePriceBs = wholesaleUsd * exchangeRate;
+  const finalPriceBs = computeFinalBs(priceUsd, bs.discountBs, exchangeRate);
   return { wholesalePriceBs, finalPriceBs };
+}
+
+/** Solo el Precio Final Bs (para quien no necesita el mayorista): redondear↑5 (precio $ × TC − Descuento). */
+export function computeFinalBs(priceUsd: number, discountBs: Prisma.Decimal | number | null | undefined, exchangeRate: number) {
+  return roundUpToFive(priceUsd * exchangeRate - toNumber(discountBs));
 }
 
 /** Adjunta el precio $ y los precios Bs calculados a cada variante con precio propio del producto. */
@@ -70,7 +94,8 @@ export function withVariantPrices<
     ...product,
     variants: product.variants.map((variant) => {
       const price = computeCatalogPrice(variant.purchasePrice, variant.utility, product.category);
-      return { ...variant, price, ...computeBsPrices(price, variant, exchangeRate) };
+      const wholesaleUsd = computeWholesaleUsd(variant.purchasePrice, variant.utility, product.category);
+      return { ...variant, price, ...computeBsPrices(price, wholesaleUsd, variant, exchangeRate) };
     }),
   };
 }
@@ -82,5 +107,6 @@ export function withPrice<T extends PriceFields & BsPriceFields & { variants: (P
 ) {
   const withVariants = withVariantPrices(product, exchangeRate);
   const price = computeCatalogPrice(product.purchasePrice, product.utility, product.category);
-  return { ...withVariants, price, ...computeBsPrices(price, product, exchangeRate) };
+  const wholesaleUsd = computeWholesaleUsd(product.purchasePrice, product.utility, product.category);
+  return { ...withVariants, price, ...computeBsPrices(price, wholesaleUsd, product, exchangeRate) };
 }

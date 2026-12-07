@@ -249,7 +249,6 @@ export class ProductVariantImportService {
             variantCode,
             purchasePrice: op.purchasePrice,
             utility: op.utility,
-            minPriceBs: null,
             discountBs: 0,
             isDefault: false,
             options: { create: [{ optionValueId: optionValue.id }] },
