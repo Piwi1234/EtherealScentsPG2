@@ -9,6 +9,9 @@ import { UpdateProveedorDto } from "./dto/update-proveedor.dto";
 
 const include = { paisProcedencia: true } as const;
 
+/** Siempre alfabético (sin distinguir mayúsculas ni tildes, como la búsqueda); empates por nombre y id para que la paginación sea estable. */
+const ORDEN_ALFABETICO = [{ nombreSearch: "asc" as const }, { nombre: "asc" as const }, { id: "asc" as const }];
+
 @Injectable()
 export class ProveedoresService {
   constructor(private readonly prisma: PrismaService) {}
@@ -30,7 +33,7 @@ export class ProveedoresService {
     };
 
     const [items, total] = await Promise.all([
-      this.prisma.proveedor.findMany({ where, skip, take, orderBy: { nombre: "asc" }, include }),
+      this.prisma.proveedor.findMany({ where, skip, take, orderBy: ORDEN_ALFABETICO, include }),
       this.prisma.proveedor.count({ where }),
     ]);
 

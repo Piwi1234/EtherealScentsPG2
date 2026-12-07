@@ -6,7 +6,7 @@ import { OrigenCliente, TipoCliente } from "@app/database";
 import { PrismaService } from "../../common/prisma.service";
 import { rethrowPrismaError } from "../../common/prisma-errors";
 import { sha256 } from "../../common/hash.util";
-import { validarClienteNoDuplicado } from "../../common/cliente-duplicate-check";
+import { normalizarNombreCliente, validarClienteNoDuplicado } from "../../common/cliente-duplicate-check";
 import { parseDurationMs, parseDurationSeconds } from "../auth/duration.util";
 import type { ClienteAccessTokenPayload } from "./strategies/cliente-jwt.strategy";
 import { RegisterClienteDto } from "./dto/register-cliente.dto";
@@ -63,7 +63,7 @@ export class ClienteAuthService {
       cliente = await this.prisma.cliente.create({
         data: {
           tipo: TipoCliente.NATURAL,
-          nombre: dto.nombre.trim(),
+          nombre: normalizarNombreCliente(dto.nombre),
           email,
           telefono: dto.telefono,
           passwordHash,
@@ -106,7 +106,7 @@ export class ClienteAuthService {
     return this.prisma.cliente.create({
       data: {
         tipo: TipoCliente.NATURAL,
-        nombre: profile.nombre,
+        nombre: normalizarNombreCliente(profile.nombre),
         email: profile.email,
         googleId: profile.googleId,
         origen: OrigenCliente.WEB,

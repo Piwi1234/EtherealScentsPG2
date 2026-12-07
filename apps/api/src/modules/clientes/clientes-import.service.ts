@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import ExcelJS from "exceljs";
 import { OrigenCliente, TipoCliente } from "@app/database";
 import { PrismaService } from "../../common/prisma.service";
+import { normalizarNombreCliente } from "../../common/cliente-duplicate-check";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HEADER_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8E6F7" } };
@@ -212,7 +213,7 @@ export class ClientesImportService {
           await tx.cliente.create({
             data: {
               tipo: op.tipo,
-              nombre: op.nombre,
+              nombre: normalizarNombreCliente(op.nombre),
               email: op.email,
               telefono: op.telefono,
               ciudadId: op.ciudadId,

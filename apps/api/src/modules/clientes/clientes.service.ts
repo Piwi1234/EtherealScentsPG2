@@ -4,11 +4,14 @@ import { getPagination } from "@app/shared";
 import { PrismaService } from "../../common/prisma.service";
 import { normalizarBusqueda } from "../../common/busqueda";
 import { rethrowPrismaError } from "../../common/prisma-errors";
-import { validarClienteNoDuplicado } from "../../common/cliente-duplicate-check";
+import { normalizarNombreCliente, validarClienteNoDuplicado } from "../../common/cliente-duplicate-check";
 import { CreateClienteDto } from "./dto/create-cliente.dto";
 import { UpdateClienteDto } from "./dto/update-cliente.dto";
 import { QueryClienteDto } from "./dto/query-cliente.dto";
 import { QueryPagosClienteDto } from "./dto/query-pagos-cliente.dto";
+
+/** Siempre alfabético (sin distinguir mayúsculas ni tildes, como la búsqueda); empates por nombre y id para que la paginación sea estable. */
+const ORDEN_ALFABETICO = [{ nombreSearch: "asc" as const }, { nombre: "asc" as const }, { id: "asc" as const }];
 
 @Injectable()
 export class ClientesService {
@@ -33,7 +36,7 @@ export class ClientesService {
     };
 
     const [items, total] = await Promise.all([
-      this.prisma.cliente.findMany({ where, skip, take, orderBy: { createdAt: "desc" }, include: { ciudadRef: true } }),
+      this.prisma.cliente.findMany({ where, skip, take, orderBy: ORDEN_ALFABETICO, include: { ciudadRef: true } }),
       this.prisma.cliente.count({ where }),
     ]);
 
@@ -85,7 +88,7 @@ export class ClientesService {
       return await this.prisma.cliente.create({
         data: {
           tipo: dto.tipo ?? TipoCliente.NATURAL,
-          nombre: dto.nombre.trim(),
+          nombre: normalizarNombreCliente(dto.nombre),
           email: dto.email?.trim().toLowerCase(),
           telefono: dto.telefono,
           ciudad: dto.ciudad,
