@@ -16,7 +16,7 @@ import { ProductAttributeValueInputDto } from "./dto/product-attribute-value.dto
 import { CreateProductVariantDto, UpdateProductVariantDto } from "./dto/product-variant.dto";
 import { CreateVariantOptionValueDto, UpdateVariantOptionValueDto } from "./dto/product-variant-option-value.dto";
 import { generateUniqueEntityCode } from "../entity-code";
-import { computeBsPrices, computeCatalogPrice, withPrice } from "../product-price";
+import { computeCatalogPrice, computeFinalBs, withPrice } from "../product-price";
 import { expireFlashOffers } from "../expire-flash-offers";
 import { transitoCompras } from "../../modules/almacenes/transito-compras.util";
 
@@ -217,7 +217,6 @@ export class ProductService {
       id: string;
       purchasePrice: Prisma.Decimal | number;
       utility: Prisma.Decimal | number;
-      minPriceBs: Prisma.Decimal | number | null;
       discountBs: Prisma.Decimal | number;
     },
   ) {
@@ -230,7 +229,6 @@ export class ProductService {
         variantCode,
         purchasePrice: product.purchasePrice,
         utility: product.utility,
-        minPriceBs: product.minPriceBs,
         discountBs: product.discountBs,
         isDefault: true,
       },
@@ -265,7 +263,6 @@ export class ProductService {
             productCode,
             purchasePrice: dto.purchasePrice ?? 0,
             utility: dto.utility ?? 0,
-            minPriceBs: dto.minPriceBs,
             discountBs: dto.discountBs ?? 0,
             brandId: dto.brandId,
             categoryId: dto.categoryId,
@@ -356,6 +353,9 @@ export class ProductService {
             logisticsCost: true,
             shippingCost: true,
             securityCost: true,
+            logisticsCostMay: true,
+            shippingCostMay: true,
+            securityCostMay: true,
             parent: { select: { name: true, orden: true } },
           },
         },
@@ -365,7 +365,6 @@ export class ProductService {
           select: {
             purchasePrice: true,
             utility: true,
-            minPriceBs: true,
             discountBs: true,
             options: { include: { optionValue: { include: { attribute: true } } } },
           },
@@ -465,7 +464,7 @@ export class ProductService {
           if (!bucket.pricedColumnOrder.has(attr.name)) bucket.pricedColumnOrder.set(attr.name, attr.orden);
         }
         const priceUsd = computeCatalogPrice(variant.purchasePrice, variant.utility, cat);
-        const { finalPriceBs } = computeBsPrices(priceUsd, variant, exchangeRate);
+        const finalPriceBs = computeFinalBs(priceUsd, variant.discountBs, exchangeRate);
         bucket.rows.push({
           codigo: product.productCode,
           marca: product.brand?.name ?? "",
@@ -641,7 +640,6 @@ export class ProductService {
             name: dto.name,
             purchasePrice: dto.purchasePrice,
             utility: dto.utility,
-            minPriceBs: dto.minPriceBs,
             discountBs: dto.discountBs,
             brandId: dto.brandId,
             categoryId: dto.categoryId,
@@ -818,7 +816,6 @@ export class ProductService {
           // Una variante en ml no lleva precios propios: su costo sale de los frascos convertidos y su precio de cada presentación.
           purchasePrice: esMl ? 0 : dto.purchasePrice!,
           utility: esMl ? 0 : (dto.utility ?? 0),
-          minPriceBs: esMl ? undefined : dto.minPriceBs,
           discountBs: esMl ? 0 : (dto.discountBs ?? 0),
           unidad: dto.unidad ?? UnidadVariante.PZA,
           estado: dto.estado,
@@ -855,7 +852,6 @@ export class ProductService {
           data: {
             purchasePrice: dto.purchasePrice,
             utility: dto.utility,
-            minPriceBs: dto.minPriceBs,
             discountBs: dto.discountBs,
             estado: dto.estado,
             ofertaFlashHasta: dto.ofertaFlashHasta,

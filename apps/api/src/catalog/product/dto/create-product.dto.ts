@@ -25,18 +25,6 @@ export class CreateProductDto {
   @IsNumber()
   utility?: number;
 
-  @ApiPropertyOptional({
-    example: 50,
-    description:
-      "\"Add May\" (manual, en DÓLARES): se convierte a Bs al tipo de cambio del sistema y se suma a " +
-      "Precio May Bs para armar Precio Final Bs. Igual que purchasePrice, si la categoría tiene " +
-      "atributos con precio propio se carga por variante en su lugar.",
-  })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  minPriceBs?: number;
-
   @ApiPropertyOptional({ example: 20, default: 0, description: "Descuento en bolívares, cargado manualmente." })
   @IsOptional()
   @IsNumber()

@@ -20,6 +20,10 @@ export type Category = {
   logisticsCost: string | null;
   shippingCost: string | null;
   securityCost: string | null;
+  /** Segunda fila de costos, solo para el precio mayorista; null = se usa el costo normal. */
+  logisticsCostMay: string | null;
+  shippingCostMay: string | null;
+  securityCostMay: string | null;
   // Solo aplica a categorías raíz (sin padre) — nota interna libre.
   comentario: string | null;
   // Solo aplica a categorías raíz — orden manual de su bloque en el Home (menor primero). Las
@@ -232,18 +236,16 @@ export type ProductVariant = {
   stockReservado?: number;
   purchasePrice: string;
   utility: string;
-  /** "Add May" (manual, opcional, campo minPriceBs, EN DÓLARES — se convierte a Bs al tipo de cambio
-   * del sistema, ver finalPriceBs) y Descuento Bs (manual, en Bs) propios de esta variante. */
-  minPriceBs: string | null;
+  /** Descuento Bs (manual, en Bs) propio de esta variante; solo aplica al Precio Final Bs. */
   discountBs: string;
   /** true = variante "default" auto-provista (catálogo simple); su discountBs queda congelado al
    * crearse, así que no sirve para saber si el producto está en oferta (ver `hasDiscount`). */
   isDefault: boolean;
   /** Calculado en vivo, misma fórmula que el producto pero con la purchasePrice/utility de la variante. */
   price: number;
-  /** Calculado en vivo: price * tipo de cambio del sistema. */
+  /** Calculado en vivo: (compra + costos May de la categoría + utilidad) * tipo de cambio del sistema. */
   wholesalePriceBs: number;
-  /** Calculado en vivo: (wholesalePriceBs + minPriceBs * tipo de cambio) - discountBs. */
+  /** Calculado en vivo: redondear↑5 (price * tipo de cambio - discountBs). */
   finalPriceBs: number;
   /** Se fija al crear la variante; inmutable después. */
   unidad: UnidadVariante;
@@ -379,16 +381,13 @@ export type Product = {
   productCode: string;
   purchasePrice: string;
   utility: string;
-  /** "Add May" (manual, opcional, campo minPriceBs, EN DÓLARES — se convierte a Bs al tipo de cambio
-   * del sistema, ver finalPriceBs) y Descuento Bs (manual, en Bs). Redundantes si hay variantes con
-   * precio propio. */
-  minPriceBs: string | null;
+  /** Descuento Bs (manual, en Bs); solo aplica al Precio Final Bs. Redundante si hay variantes con precio propio. */
   discountBs: string;
   /** Calculado en vivo por el backend: purchasePrice + logisticsCost + shippingCost + securityCost (de category) + utility. */
   price: number;
-  /** Calculado en vivo: price * tipo de cambio del sistema (Precio May Bs). */
+  /** Calculado en vivo: (compra + costos May de la categoría + utilidad) * tipo de cambio del sistema (Precio May Bs). */
   wholesalePriceBs: number;
-  /** Calculado en vivo: (wholesalePriceBs + minPriceBs * tipo de cambio) - discountBs (Precio Final Bs). */
+  /** Calculado en vivo: redondear↑5 (price * tipo de cambio - discountBs) (Precio Final Bs). */
   finalPriceBs: number;
   imageUrl: string | null;
   brandId: string | null;
@@ -944,7 +943,6 @@ export type ProformaDetalleVariante = {
   variantCode: string;
   purchasePrice: string;
   utility: string;
-  minPriceBs: string | null;
   discountBs: string;
   isDefault: boolean;
   unidad: UnidadVariante;

@@ -5,7 +5,7 @@ import { PrismaService } from "../../common/prisma.service";
 import { rethrowPrismaError } from "../../common/prisma-errors";
 import { SettingsService } from "../../settings/settings.service";
 import { ComboService } from "../../catalog/combo/combo.service";
-import { computeBsPrices, computeCatalogPrice } from "../../catalog/product-price";
+import { computeCatalogPrice, computeFinalBs } from "../../catalog/product-price";
 import { generateUniqueEntityCode } from "../../catalog/entity-code";
 import { ProformaHistorialService } from "./proforma-historial.service";
 import { recalcularDescuentoGeneral } from "./proforma-totales.util";
@@ -226,7 +226,7 @@ export class ProformasService {
   private async computePrecioFinalBs(variante: Awaited<ReturnType<typeof this.getVarianteParaPrecio>>): Promise<number> {
     const exchangeRate = await this.settings.getExchangeRate();
     const priceUsd = computeCatalogPrice(variante.purchasePrice, variante.utility, variante.product.category);
-    return computeBsPrices(priceUsd, variante, exchangeRate).finalPriceBs;
+    return computeFinalBs(priceUsd, variante.discountBs, exchangeRate);
   }
 
   /** Código corto para mostrar/buscar en vez del id UUID — ver doc-comment de Proforma.codigo en

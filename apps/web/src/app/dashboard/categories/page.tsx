@@ -81,6 +81,9 @@ export default function CategoriesPage() {
   const [logisticsCost, setLogisticsCost] = useState("");
   const [shippingCost, setShippingCost] = useState("");
   const [securityCost, setSecurityCost] = useState("");
+  const [logisticsCostMay, setLogisticsCostMay] = useState("");
+  const [shippingCostMay, setShippingCostMay] = useState("");
+  const [securityCostMay, setSecurityCostMay] = useState("");
   const [comentario, setComentario] = useState("");
   const [orden, setOrden] = useState("");
   const [permiteDecants, setPermiteDecants] = useState(false);
@@ -105,6 +108,9 @@ export default function CategoriesPage() {
     setLogisticsCost("");
     setShippingCost("");
     setSecurityCost("");
+    setLogisticsCostMay("");
+    setShippingCostMay("");
+    setSecurityCostMay("");
     setComentario("");
     setOrden("");
     setPermiteDecants(false);
@@ -122,6 +128,9 @@ export default function CategoriesPage() {
     setLogisticsCost(node.logisticsCost ?? "");
     setShippingCost(node.shippingCost ?? "");
     setSecurityCost(node.securityCost ?? "");
+    setLogisticsCostMay(node.logisticsCostMay ?? "");
+    setShippingCostMay(node.shippingCostMay ?? "");
+    setSecurityCostMay(node.securityCostMay ?? "");
     setComentario(node.comentario ?? "");
     setOrden(node.parentId ? "" : String(node.orden));
     setPermiteDecants(node.permiteDecants);
@@ -158,6 +167,10 @@ export default function CategoriesPage() {
             logisticsCost: parseCost(logisticsCost),
             shippingCost: parseCost(shippingCost),
             securityCost: parseCost(securityCost),
+            // Los May vacíos se mandan como null para poder volver a «usar el costo normal».
+            logisticsCostMay: parseCost(logisticsCostMay) ?? null,
+            shippingCostMay: parseCost(shippingCostMay) ?? null,
+            securityCostMay: parseCost(securityCostMay) ?? null,
           }
         : {};
       const comentarioField = parentId ? {} : { comentario: comentario.trim() || null };
@@ -190,6 +203,9 @@ export default function CategoriesPage() {
       setLogisticsCost("");
       setShippingCost("");
       setSecurityCost("");
+    setLogisticsCostMay("");
+    setShippingCostMay("");
+    setSecurityCostMay("");
     } else {
       setComentario("");
       setOrden("");
@@ -349,6 +365,43 @@ export default function CategoriesPage() {
                       step="0.01"
                       value={securityCost}
                       onChange={(e) => setSecurityCost(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <label style={{ display: "block", margin: "14px 0 4px" }}>Costos para el precio mayorista (May Bs)</label>
+                <p className="cell-muted" style={{ fontSize: 12, margin: "0 0 8px" }}>Si dejas uno vacío se usa el costo normal de arriba.</p>
+                <div style={{ display: "flex", gap: 10 }}>
+                  <div style={{ flex: 1 }}>
+                    <label style={{ fontSize: 12, color: "var(--muted)" }}>Logística May</label>
+                    <input
+                      className="field"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={logisticsCostMay}
+                      onChange={(e) => setLogisticsCostMay(e.target.value)}
+                    />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <label style={{ fontSize: 12, color: "var(--muted)" }}>Envío May</label>
+                    <input
+                      className="field"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={shippingCostMay}
+                      onChange={(e) => setShippingCostMay(e.target.value)}
+                    />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <label style={{ fontSize: 12, color: "var(--muted)" }}>Seguridad May</label>
+                    <input
+                      className="field"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={securityCostMay}
+                      onChange={(e) => setSecurityCostMay(e.target.value)}
                     />
                   </div>
                 </div>

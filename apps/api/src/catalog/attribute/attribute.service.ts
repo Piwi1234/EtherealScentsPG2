@@ -163,7 +163,6 @@ export class AttributeService {
             variantCode,
             purchasePrice: valor.product.purchasePrice,
             utility: valor.product.utility,
-            minPriceBs: valor.product.minPriceBs,
             discountBs: valor.product.discountBs,
             isDefault: false,
             options: { create: [{ optionValueId: valor.id }] },

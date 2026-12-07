@@ -255,6 +255,11 @@ model Category {
   shippingCost  Decimal? @map("shipping_cost") @db.Decimal(12, 2)
   securityCost  Decimal? @map("security_cost") @db.Decimal(12, 2)
 
+  // Segunda fila de costos, solo para el precio mayorista (May Bs). Si un costo May está vacío se usa el costo normal de arriba.
+  logisticsCostMay Decimal? @map("logistics_cost_may") @db.Decimal(12, 2)
+  shippingCostMay  Decimal? @map("shipping_cost_may") @db.Decimal(12, 2)
+  securityCostMay  Decimal? @map("security_cost_may") @db.Decimal(12, 2)
+
   // Nota interna libre — solo aplica a categorías raíz (sin padre), simétrico al criterio inverso de
   // los costos de arriba.
   comentario String?
@@ -459,6 +464,7 @@ model Product {
   // convertir. Precio Final Bs = (Precio May Bs + Add May $ * tipo de cambio) - Descuento. Si la
   // categoría tiene variantes con precio propio, estos dos campos manuales se cargan por variante en
   // lugar de acá (mismo criterio que purchasePrice/utility).
+  // EN DESUSO: "Add May" ya no existe (migración 20261207100000 lo sumó a la utilidad); la columna se borra en un deploy aparte.
   minPriceBs       Decimal?  @map("min_price_bs") @db.Decimal(12, 2)
   discountBs       Decimal   @default(0) @map("discount_bs") @db.Decimal(12, 2)
   brandId          String?   @map("brand_id") @db.Uuid
@@ -521,6 +527,7 @@ model ProductVariant {
   purchasePrice Decimal  @map("purchase_price") @db.Decimal(12, 2)
   utility       Decimal  @default(0) @map("utility") @db.Decimal(12, 2)
   // Mismo criterio que en Product: "Add May" (este campo) y Descuento propios de esta variante.
+  // EN DESUSO (ver Product.minPriceBs).
   minPriceBs    Decimal? @map("min_price_bs") @db.Decimal(12, 2)
   discountBs    Decimal  @default(0) @map("discount_bs") @db.Decimal(12, 2)
 

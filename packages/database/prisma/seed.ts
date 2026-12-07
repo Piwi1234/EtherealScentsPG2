@@ -272,7 +272,6 @@ async function seedDefaultVariants() {
         variantCode,
         purchasePrice: producto.purchasePrice,
         utility: producto.utility,
-        minPriceBs: producto.minPriceBs,
         discountBs: producto.discountBs,
         isDefault: true,
       },

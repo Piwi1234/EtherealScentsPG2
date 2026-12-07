@@ -1,6 +1,6 @@
 import { EstadoVariante, Prisma, TipoDescuentoCampana, UnidadVariante } from "@app/database";
 import { PrismaService } from "../../common/prisma.service";
-import { computeBsPrices, computeCatalogPrice } from "../../catalog/product-price";
+import { computeCatalogPrice, computeFinalBs } from "../../catalog/product-price";
 
 export type AlcanceCampana = { categoryId?: string; brandIds?: string[]; codigos?: string[] };
 export type OpcionesCampana = { excluirConDescuento?: boolean; soloDisponibles?: boolean; margenMinimoPct?: number };
@@ -78,7 +78,6 @@ export async function calcularCampana(
           etiqueta: v.options.map((o) => o.optionValue.value).join(", ") || null,
           purchasePrice: v.purchasePrice,
           utility: v.utility,
-          minPriceBs: v.minPriceBs,
           discountBs: v.discountBs,
           estado: v.estado,
         }))
@@ -88,7 +87,6 @@ export async function calcularCampana(
             etiqueta: null as string | null,
             purchasePrice: p.purchasePrice,
             utility: p.utility,
-            minPriceBs: p.minPriceBs,
             discountBs: p.discountBs,
             estado: p.variants.find((v) => v.isDefault)?.estado ?? EstadoVariante.DISPONIBLE,
           },
@@ -96,10 +94,10 @@ export async function calcularCampana(
 
     for (const u of unidades) {
       const precioUsd = computeCatalogPrice(u.purchasePrice, u.utility, p.category);
-      const lista = precioUsd * tc + Number(u.minPriceBs ?? 0) * tc;
+      const lista = precioUsd * tc;
       const precioLista = aCinco(lista);
       const descuentoActual = Number(u.discountBs);
-      const precioActual = computeBsPrices(precioUsd, { minPriceBs: u.minPriceBs, discountBs: u.discountBs }, tc).finalPriceBs;
+      const precioActual = computeFinalBs(precioUsd, u.discountBs, tc);
       const costoBs = (Number(u.purchasePrice) + Number(p.category.logisticsCost ?? 0) + Number(p.category.shippingCost ?? 0) + Number(p.category.securityCost ?? 0)) * tc;
 
       const base = {
@@ -142,7 +140,7 @@ export async function calcularCampana(
 
       // Redondeo hacia arriba a 2 decimales: así (lista − descuento) queda ≤ objetivo y el catálogo lo sube justo a ese múltiplo de 5.
       const descuentoNuevo = Math.ceil((lista - objetivo) * 100) / 100;
-      const precioNuevo = computeBsPrices(precioUsd, { minPriceBs: u.minPriceBs, discountBs: new Prisma.Decimal(descuentoNuevo) }, tc).finalPriceBs;
+      const precioNuevo = computeFinalBs(precioUsd, descuentoNuevo, tc);
       const margenPct = costoBs > 0 ? redondear2(((precioNuevo - costoBs) / precioNuevo) * 100) : null;
       const margenBajo = margenPct !== null && margenPct < MARGEN_BAJO_PCT;
       filas.push({
