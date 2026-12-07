@@ -159,7 +159,7 @@ export function AgregarProductoBrowser({
     }
     setLoading(true);
     setError("");
-    const params = new URLSearchParams({ page: String(currentPage), pageSize: String(PAGE_SIZE) });
+    const params = new URLSearchParams({ page: String(currentPage), pageSize: String(PAGE_SIZE), orden: "nombre" });
     if (effectiveCategoryId) params.set("categoryId", effectiveCategoryId);
     if (brandId) params.set("brandId", brandId);
     if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());

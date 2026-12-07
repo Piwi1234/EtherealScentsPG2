@@ -26,7 +26,26 @@ import { Modal } from "../../../../components/Modal";
 import { Selector } from "../../../../components/stock/ExistenciasLista";
 
 const PAGE_SIZE = 15;
-const CATALOGO_PAGE_SIZE = 20;
+const CATALOGO_PAGE_SIZE = 15;
+const STOCK_PAGE_SIZE = 15;
+
+type Orden = { col: "producto" | "ml"; dir: "asc" | "desc" };
+
+/** Encabezado de columna ordenable: un clic ordena de menor a mayor (A-Z) y otro de mayor a menor (Z-A). */
+function ThOrden({ etiqueta, col, orden, onOrden, num, minWidth }: { etiqueta: string; col: Orden["col"]; orden: Orden; onOrden: (o: Orden) => void; num?: boolean; minWidth?: number }) {
+  const activa = orden.col === col;
+  return (
+    <th className={num ? "num" : undefined} style={minWidth ? { minWidth } : undefined} aria-sort={activa ? (orden.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button type="button" className={`th-orden${activa ? " on" : ""}`} onClick={() => onOrden({ col, dir: activa && orden.dir === "asc" ? "desc" : "asc" })}>
+        {etiqueta}
+        <span className="th-orden-flechas" aria-hidden="true">
+          <span className={activa && orden.dir === "asc" ? "on" : undefined}>▲</span>
+          <span className={activa && orden.dir === "desc" ? "on" : undefined}>▼</span>
+        </span>
+      </button>
+    </th>
+  );
+}
 
 type Pestana = "stock" | "catalogo" | "empaques" | "historial";
 type Periodo = "" | "hoy" | "7" | "30" | "mes";
@@ -166,6 +185,9 @@ export default function DecantsPage() {
   const [catSearch, setCatSearch] = useState("");
   const [catEstado, setCatEstado] = useState("SE_VENDE");
   const [catPagina, setCatPagina] = useState(1);
+  const [catOrden, setCatOrden] = useState<Orden>({ col: "producto", dir: "asc" });
+  const [stockOrden, setStockOrden] = useState<Orden>({ col: "producto", dir: "asc" });
+  const [stockPagina, setStockPagina] = useState(1);
   const [catMarcaId, setCatMarcaId] = useState("");
   const [catalogo, setCatalogo] = useState<DecantCatalogoRespuesta | null>(null);
 
@@ -271,10 +293,10 @@ export default function DecantsPage() {
   }, [almacenId, tipo, usuarioId, histSearch, periodo, pagina]);
 
   const cargarCatalogo = useCallback(() => {
-    getDecantCatalogo({ search: catSearch || undefined, brandId: catMarcaId || undefined, estado: catEstado, page: catPagina, pageSize: CATALOGO_PAGE_SIZE })
+    getDecantCatalogo({ search: catSearch || undefined, brandId: catMarcaId || undefined, estado: catEstado, orden: catOrden.col, dir: catOrden.dir, page: catPagina, pageSize: CATALOGO_PAGE_SIZE })
       .then(setCatalogo)
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, [catSearch, catMarcaId, catEstado, catPagina]);
+  }, [catSearch, catMarcaId, catEstado, catOrden, catPagina]);
 
   useEffect(cargarStock, [cargarStock]);
   useEffect(cargarCatalogo, [cargarCatalogo]);
@@ -411,6 +433,17 @@ export default function DecantsPage() {
   const hayFiltrosHist = Boolean(almacenId || histSearchInput || tipo || periodo || usuarioId);
   const totalPaginas = movs ? Math.max(1, Math.ceil(movs.total / movs.pageSize)) : 1;
   const items = resumen?.items ?? [];
+  const sentidoStock = stockOrden.dir === "desc" ? -1 : 1;
+  const itemsOrdenados = [...items].sort((a, b) =>
+    stockOrden.col === "ml"
+      ? (a.mlDisponibles - b.mlDisponibles) * sentidoStock || a.variante.product.name.localeCompare(b.variante.product.name, "es", { sensitivity: "base" })
+      : a.variante.product.name.localeCompare(b.variante.product.name, "es", { sensitivity: "base" }) * sentidoStock || a.almacen.nombre.localeCompare(b.almacen.nombre),
+  );
+  const paginasStock = Math.max(1, Math.ceil(itemsOrdenados.length / STOCK_PAGE_SIZE));
+  const paginaStock = Math.min(stockPagina, paginasStock);
+  const itemsPagina = itemsOrdenados.slice((paginaStock - 1) * STOCK_PAGE_SIZE, paginaStock * STOCK_PAGE_SIZE);
+  // Al cambiar los filtros se vuelve a la primera página.
+  useEffect(() => setStockPagina(1), [search, estado, marcaId, almacenId]);
   const maxMlFisicos = Math.max(1, ...items.map((i) => i.mlFisicos));
 
   if (error) {
@@ -531,16 +564,16 @@ export default function DecantsPage() {
                 <table className="table table-minimal table-compact table-cards">
                   <thead>
                     <tr>
-                      <th style={{ minWidth: 220 }}>Producto</th>
+                      <ThOrden etiqueta="Producto" col="producto" orden={stockOrden} onOrden={setStockOrden} minWidth={220} />
                       <th>Almacén</th>
-                      <th className="num">ml disp.</th>
+                      <ThOrden etiqueta="ml disp." col="ml" orden={stockOrden} onOrden={setStockOrden} num />
                       <th className="num">Costo / ml</th>
                       <th className="num">Precio / ml</th>
                       <th>Presentaciones</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {items.map((r) => {
+                    {itemsPagina.map((r) => {
                       const activas = r.presentaciones.filter((p) => p.activo);
                       const sinPres = activas.length === 0;
                       return (
@@ -602,6 +635,19 @@ export default function DecantsPage() {
               </div>
             </div>
           )}
+          {itemsOrdenados.length > STOCK_PAGE_SIZE && (
+            <div className="pagination">
+              <button type="button" className={`pagination-btn${paginaStock <= 1 ? " disabled" : ""}`} disabled={paginaStock <= 1} onClick={() => setStockPagina(paginaStock - 1)}>
+                ← Anterior
+              </button>
+              <span className="pagination-info">
+                Página {paginaStock} de {paginasStock}
+              </span>
+              <button type="button" className={`pagination-btn${paginaStock >= paginasStock ? " disabled" : ""}`} disabled={paginaStock >= paginasStock} onClick={() => setStockPagina(paginaStock + 1)}>
+                Siguiente →
+              </button>
+            </div>
+          )}
           <p className="cell-muted" style={{ fontSize: 12, margin: "10px 0 0" }}>
             Costo/ml: promedio de los lotes de ml (si el lote que sale primero cuesta distinto, se muestra como «próx.»), en Bs, con el tipo de cambio de cada compra. Precio/ml: precio de cada presentación activa ÷ sus ml. El punto de cada presentación es verde si deja margen sobre el costo del próximo lote y rojo si da pérdida.
           </p>
@@ -660,10 +706,10 @@ export default function DecantsPage() {
                 <table className="table table-minimal table-compact table-cards">
                   <thead>
                     <tr>
-                      <th style={{ minWidth: 220 }}>Perfume</th>
+                      <ThOrden etiqueta="Perfume" col="producto" orden={catOrden} onOrden={(o) => { setCatOrden(o); setCatPagina(1); }} minWidth={220} />
                       <th>Estado</th>
                       <th>Presentaciones</th>
-                      <th className="num">ml disp.</th>
+                      <ThOrden etiqueta="ml disp." col="ml" orden={catOrden} onOrden={(o) => { setCatOrden(o); setCatPagina(1); }} num />
                       <th></th>
                     </tr>
                   </thead>
@@ -1164,15 +1210,23 @@ export default function DecantsPage() {
               ) : (
                 <>
                   <input className="field" type="search" value={ingBusqueda} onChange={(e) => setIngBusqueda(e.target.value)} placeholder="Buscar perfume o marca…" />
-                  <div style={{ maxHeight: 190, overflowY: "auto", marginTop: 6, border: "1px solid var(--border, #2a3550)", borderRadius: 6 }}>
+                  <div className="ing-lista" role="listbox" aria-label="Perfumes">
                     {ingCandidatos.length === 0 ? (
-                      <p className="cell-muted" style={{ margin: 8, fontSize: 13 }}>Sin resultados.</p>
+                      <p className="cell-muted" style={{ margin: 12, fontSize: 13 }}>{ingBusqueda.trim() ? "Sin resultados." : "Escribe para buscar un perfume."}</p>
                     ) : (
-                      ingCandidatos.map((v) => (
-                        <button key={v.id} type="button" className="link-button" style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 10px" }} onClick={() => elegirPerfume(v)}>
-                          <Producto variante={v} /> <small className="cell-muted">· {v.mlTotales} ml</small>
-                        </button>
-                      ))
+                      ingCandidatos.map((v) => {
+                        const etiqueta = atributosLabel(v);
+                        return (
+                          <button key={v.id} type="button" role="option" aria-selected={false} className="ing-item" onClick={() => elegirPerfume(v)}>
+                            <span className="ing-item-texto">
+                              <span className="ing-item-marca">{v.product.brand?.name ?? "Sin marca"}</span>
+                              <span className="ing-item-nombre">{v.product.name}</span>
+                              {etiqueta && <span className="ing-item-attr">{etiqueta}</span>}
+                            </span>
+                            <span className={`ing-item-ml${v.mlTotales > 0 ? " con-ml" : ""}`}>{v.mlTotales} ml</span>
+                          </button>
+                        );
+                      })
                     )}
                   </div>
                 </>
