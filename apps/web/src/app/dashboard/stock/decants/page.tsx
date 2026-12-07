@@ -524,7 +524,12 @@ export default function DecantsPage() {
                               <i style={{ width: `${Math.max(3, Math.min(100, (r.mlFisicos / maxMlFisicos) * 100))}%` }} />
                             </div>
                           </td>
-                          <td className="num" data-label="Costo / ml">{bs(r.costoMlBs)}</td>
+                          <td className="num" data-label="Costo / ml">
+                            {bs(r.costoMlBs)}
+                            {r.costoProximoMlBs !== null && r.costoMlBs !== null && Math.abs(r.costoProximoMlBs - r.costoMlBs) >= 0.0001 && (
+                              <small className="cell-muted" style={{ display: "block", fontSize: 11 }}>próx. {bs(r.costoProximoMlBs)}</small>
+                            )}
+                          </td>
                           <td className="num" data-label="Precio / ml">{precioPorMl(r.presentaciones)}</td>
                           <td data-label="Presentaciones">
                             {sinPres ? (
@@ -533,7 +538,8 @@ export default function DecantsPage() {
                               <span className="dg-chips">
                                 {activas.map((p) => {
                                   // Punto: verde si la presentación deja margen sobre el costo (ml × costo por ml + empaque), rojo si da pérdida.
-                                  const margen = r.costoMlBs === null ? null : Number(p.precioVentaBs) - (r.costoMlBs * p.cantidadMl + Number(p.costoEmpaqueBs));
+                                  const costoRef = r.costoProximoMlBs ?? r.costoMlBs;
+                                  const margen = costoRef === null ? null : Number(p.precioVentaBs) - (costoRef * p.cantidadMl + Number(p.costoEmpaqueBs));
                                   return (
                                     <span className="dg-chip" key={p.id} title={margen === null ? undefined : `Margen: Bs ${nf2(margen)}`}>
                                       {margen !== null && <i className={`dg-dot ${margen < 0 ? "dg-dot--mal" : "dg-dot--bien"}`} />}
@@ -553,7 +559,7 @@ export default function DecantsPage() {
             </div>
           )}
           <p className="cell-muted" style={{ fontSize: 12, margin: "10px 0 0" }}>
-            Costo/ml: promedio de los lotes de ml, en Bs, con el tipo de cambio de cada compra. Precio/ml: precio de cada presentación activa ÷ sus ml. El punto de cada presentación es verde si deja margen sobre el costo y rojo si da pérdida.
+            Costo/ml: promedio de los lotes de ml (si el lote que sale primero cuesta distinto, se muestra como «próx.»), en Bs, con el tipo de cambio de cada compra. Precio/ml: precio de cada presentación activa ÷ sus ml. El punto de cada presentación es verde si deja margen sobre el costo del próximo lote y rojo si da pérdida.
           </p>
         </>
       )}
@@ -854,9 +860,17 @@ export default function DecantsPage() {
               </div>
 
               <div className="exp-kpis" style={{ marginTop: -10 }}>
-                <div><span>Disponibles</span><strong>{abierto.mlDisponibles} ml</strong></div>
-                <div><span>Reservados</span><strong>{abierto.mlReservados} ml</strong></div>
-                <div><span>Costo por ml</span><strong>{bs(abierto.costoMlBs)}</strong></div>
+                <div>
+                  <span>Disponibles</span>
+                  <strong>{abierto.mlDisponibles} ml</strong>
+                  {abierto.mlReservados > 0 && <small style={{ display: "block" }}>{abierto.mlReservados} ml reservados</small>}
+                </div>
+                <div><span>Costo promedio por ml</span><strong>{bs(abierto.costoMlBs)}</strong></div>
+                <div>
+                  <span>Costo del próximo lote</span>
+                  <strong>{bs(abierto.costoProximoMlBs ?? abierto.costoMlBs)}</strong>
+                  <small style={{ display: "block" }}>es el que sale primero</small>
+                </div>
                 <div><span>Valor a costo</span><strong>{bs(abierto.valorBs)}</strong></div>
               </div>
 
@@ -886,7 +900,8 @@ export default function DecantsPage() {
                         </thead>
                         <tbody>
                           {detalle.presentaciones.map((p) => {
-                            const costo = abierto.costoMlBs === null ? null : abierto.costoMlBs * p.cantidadMl + Number(p.costoEmpaqueBs);
+                            const costoRef = abierto.costoProximoMlBs ?? abierto.costoMlBs;
+                            const costo = costoRef === null ? null : costoRef * p.cantidadMl + Number(p.costoEmpaqueBs);
                             const margen = costo === null ? null : Number(p.precioVentaBs) - costo;
                             return (
                               <tr key={p.id} style={p.activo ? undefined : { opacity: 0.5 }}>
@@ -910,7 +925,7 @@ export default function DecantsPage() {
                       const libres = TAMANOS_DECANT_ML.filter((ml) => !detalle.presentaciones.some((p) => p.cantidadMl === ml));
                       return libres.length > 0 ? <p className="exp-sec-nota" style={{ marginTop: 8 }}>Tamaños sin crear: {libres.map((ml) => `${ml} ml`).join(", ")}.</p> : null;
                     })()}
-                    <p className="exp-sec-nota" style={{ marginTop: 4 }}>Costo = ml × costo por ml + empaque. Margen = precio − costo.</p>
+                    <p className="exp-sec-nota" style={{ marginTop: 4 }}>Costo = ml × costo del próximo lote + empaque. Margen = precio − costo.</p>
                   </section>
 
                   <section className="exp-sec">
