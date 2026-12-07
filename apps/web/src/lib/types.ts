@@ -363,14 +363,27 @@ export type PresentacionVenta = {
   varianteId: string;
   cantidadMl: number;
   precioVentaBs: string;
-  /** Costo del empaque de una presentación, en Bs. */
+  /** Costo del empaque de una presentación, en Bs: es el de su empaque (se configura en la página de Decants). */
   costoEmpaqueBs: string;
+  empaque?: { id: string; nombre: string };
   activo: boolean;
   createdAt: string;
   updatedAt: string;
 };
 
-export type PresentacionVentaInput = { cantidadMl?: number; precioVentaBs?: number; costoEmpaqueBs?: number; activo?: boolean };
+export type PresentacionVentaInput = { cantidadMl?: number; precioVentaBs?: number; empaqueId?: string; activo?: boolean };
+
+/** Empaque de las presentaciones de un tamaño (ml): su costo vale para todas las presentaciones que lo usan. */
+export type EmpaqueDecant = {
+  id: string;
+  nombre: string;
+  cantidadMl: number;
+  costoBs: string;
+  esEstandar: boolean;
+  activo: boolean;
+  /** Cuántas presentaciones lo usan. */
+  presentaciones: number;
+};
 
 export type Product = {
   id: string;
@@ -847,7 +860,7 @@ export type MovimientoProbador = {
 };
 
 /** Presentación de venta de un decant (precio y empaque son del panel de gestión: nunca se exponen en la web pública). */
-export type DecantPresentacionFila = { id: string; varianteId?: string; cantidadMl: number; precioVentaBs: string; costoEmpaqueBs: string; activo: boolean };
+export type DecantPresentacionFila = { id: string; varianteId?: string; cantidadMl: number; precioVentaBs: string; costoEmpaqueBs: string; empaque?: { id: string; nombre: string }; activo: boolean };
 
 /** ml que hay ahora en una variante Decants y almacén, con su costo por ml (Bs) y sus presentaciones. */
 export type DecantResumen = {

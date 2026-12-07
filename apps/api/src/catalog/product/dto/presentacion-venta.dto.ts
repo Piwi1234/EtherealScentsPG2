@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from "@nestjs/swagger";
-import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, Min } from "class-validator";
+import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsUUID, Min } from "class-validator";
 import { TAMANOS_DECANT_ML } from "@app/shared";
 
 export class CreatePresentacionVentaDto {
@@ -13,11 +13,10 @@ export class CreatePresentacionVentaDto {
   @Min(0)
   precioVentaBs!: number;
 
-  @ApiPropertyOptional({ example: 3, description: "Costo en Bs del empaque de UNA presentación (distinto por tamaño). Por defecto 0." })
+  @ApiPropertyOptional({ description: "Empaque de la presentación (del mismo tamaño en ml). Por defecto, el Estándar de ese tamaño; su costo se configura en la página de Decants." })
   @IsOptional()
-  @IsNumber()
-  @Min(0)
-  costoEmpaqueBs?: number;
+  @IsUUID()
+  empaqueId?: string;
 }
 
 // cantidadMl es inmutable después de creada (define la presentación) — solo precioVentaBs/activo se editan.

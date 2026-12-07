@@ -1,11 +1,11 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Rol } from "@app/database";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/strategies/jwt.strategy";
 import { DecantService } from "./decant.service";
-import { BajaMlDto, IngresoMlDto } from "./dto/decant.dto";
+import { BajaMlDto, CreateEmpaqueDto, IngresoMlDto, UpdateEmpaqueDto } from "./dto/decant.dto";
 
 @ApiTags("decants")
 @ApiBearerAuth()
@@ -30,6 +30,26 @@ export class DecantController {
     @Query("pageSize") pageSize?: string,
   ) {
     return this.decants.catalogo({ search, brandId, estado, page, pageSize });
+  }
+
+  @Get("empaques")
+  @ApiOperation({ summary: "Empaques por tamaño (ml) con su costo y cuántas presentaciones los usan." })
+  empaques() {
+    return this.decants.empaques();
+  }
+
+  @Post("empaques")
+  @Roles(Rol.ADMIN)
+  @ApiOperation({ summary: "Crea un empaque para un tamaño (solo ADMIN)." })
+  crearEmpaque(@Body() dto: CreateEmpaqueDto) {
+    return this.decants.crearEmpaque(dto);
+  }
+
+  @Patch("empaques/:id")
+  @Roles(Rol.ADMIN)
+  @ApiOperation({ summary: "Cambia el costo (o nombre/activo) de un empaque: aplica a todas sus presentaciones (solo ADMIN)." })
+  actualizarEmpaque(@Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdateEmpaqueDto) {
+    return this.decants.actualizarEmpaque(id, dto);
   }
 
   @Get("detalle")

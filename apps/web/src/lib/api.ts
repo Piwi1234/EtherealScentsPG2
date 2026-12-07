@@ -55,6 +55,7 @@ import type {
   Page,
   PagoCliente,
   PaisProcedencia,
+  EmpaqueDecant,
   PresentacionVenta,
   PresentacionVentaInput,
   Product,
@@ -1119,8 +1120,22 @@ export function getPresentaciones(varianteId: string) {
   return apiGet<PresentacionVenta[]>(`/products/variants/${varianteId}/presentaciones`);
 }
 
-export function createPresentacion(varianteId: string, data: { cantidadMl: number; precioVentaBs: number; costoEmpaqueBs?: number }) {
+export function createPresentacion(varianteId: string, data: { cantidadMl: number; precioVentaBs: number; empaqueId?: string }) {
   return apiPost<PresentacionVenta>(`/products/variants/${varianteId}/presentaciones`, data);
+}
+
+/** Empaques por tamaño (ml) con su costo y cuántas presentaciones los usan. */
+export function getEmpaquesDecant() {
+  return apiGet<EmpaqueDecant[]>("/decants/empaques");
+}
+
+export function createEmpaqueDecant(data: { nombre: string; cantidadMl: number; costoBs: number }) {
+  return apiPost<EmpaqueDecant>("/decants/empaques", data);
+}
+
+/** Cambia el costo (o nombre/activo) de un empaque: aplica a todas sus presentaciones (solo ADMIN). */
+export function updateEmpaqueDecant(id: string, data: { nombre?: string; costoBs?: number; activo?: boolean }) {
+  return apiPatch<EmpaqueDecant>(`/decants/empaques/${id}`, data);
 }
 
 export function updatePresentacion(id: string, data: PresentacionVentaInput) {

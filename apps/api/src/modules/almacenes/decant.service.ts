@@ -5,10 +5,11 @@ import { PrismaService } from "../../common/prisma.service";
 import { rethrowPrismaError } from "../../common/prisma-errors";
 import { normalizarBusqueda } from "../../common/busqueda";
 import { lockStockRows, stockKey } from "../proformas/stock-lock.util";
-import { BajaMlDto, IngresoMlDto } from "./dto/decant.dto";
+import { BajaMlDto, CreateEmpaqueDto, IngresoMlDto, UpdateEmpaqueDto } from "./dto/decant.dto";
 import { computeCatalogPrice } from "../../catalog/product-price";
 import { SettingsService } from "../../settings/settings.service";
 import { selectTipoCambioLote, tipoCambioDeLote } from "./lote-tipo-cambio";
+import { conCostoEmpaque, empaqueSelect } from "../../catalog/product/empaque-decant";
 
 const varianteSelect = {
   id: true,
@@ -110,7 +111,7 @@ export class DecantService {
       this.prisma.presentacionVenta.findMany({
         where: { varianteId: { in: varianteIds } },
         orderBy: { cantidadMl: "asc" },
-        select: { id: true, varianteId: true, cantidadMl: true, precioVentaBs: true, costoEmpaqueBs: true, activo: true },
+        select: { id: true, varianteId: true, cantidadMl: true, precioVentaBs: true, empaque: empaqueSelect, activo: true },
       }),
     ]);
     // `proximo`: costo por ml del lote más antiguo con ml (el primero que sale, FIFO).
@@ -126,7 +127,7 @@ export class DecantService {
 
     const conTodo = filas.map((f) => {
       const c = costoPorPar.get(stockKey(f.varianteId, f.almacenId));
-      const suyas = presentaciones.filter((p) => p.varianteId === f.varianteId);
+      const suyas = presentaciones.filter((p) => p.varianteId === f.varianteId).map(conCostoEmpaque);
       return {
         varianteId: f.varianteId,
         almacenId: f.almacenId,
@@ -188,14 +189,14 @@ export class DecantService {
       select: {
         ...varianteSelect,
         stock: { select: { cantidadFisica: true, cantidadReservada: true } },
-        presentaciones: { orderBy: { cantidadMl: "asc" }, select: { id: true, cantidadMl: true, precioVentaBs: true, costoEmpaqueBs: true, activo: true } },
+        presentaciones: { orderBy: { cantidadMl: "asc" }, select: { id: true, cantidadMl: true, precioVentaBs: true, empaque: empaqueSelect, activo: true } },
       },
       orderBy: { product: { name: "asc" } },
     });
     const todos = variantes.map(({ stock, presentaciones, ...v }) => {
       const mlDisponibles = stock.reduce((n, s) => n + s.cantidadFisica - s.cantidadReservada, 0);
       const estado = mlDisponibles > 0 ? "SE_VENDE" : "SIN_ML";
-      return { ...v, mlDisponibles, presentaciones, estado };
+      return { ...v, mlDisponibles, presentaciones: presentaciones.map(conCostoEmpaque), estado };
     });
     const marcas = Array.from(new Map(todos.filter((i) => i.product.brand).map((i) => [i.product.brand!.id, i.product.brand!])).values()).sort((a, b) => a.name.localeCompare(b.name));
     const cuenta = (e: string) => todos.filter((i) => i.estado === e).length;
@@ -222,7 +223,7 @@ export class DecantService {
       this.prisma.presentacionVenta.findMany({
         where: { varianteId },
         orderBy: { cantidadMl: "asc" },
-        select: { id: true, cantidadMl: true, precioVentaBs: true, costoEmpaqueBs: true, activo: true },
+        select: { id: true, cantidadMl: true, precioVentaBs: true, empaque: empaqueSelect, activo: true },
       }),
       this.prisma.movimientoDecant.findMany({
         where: { varianteId, almacenId },
@@ -259,9 +260,48 @@ export class DecantService {
         origen: origenDe.get(l.id) ?? null,
         salidas: salidasDe.get(l.id) ?? [],
       })),
-      presentaciones,
+      presentaciones: presentaciones.map(conCostoEmpaque),
       movimientos,
     };
+  }
+
+  /** Empaques por tamaño (ml), con cuántas presentaciones usa cada uno. Se muestran los 7 tamaños aunque no tengan empaque todavía. */
+  async empaques() {
+    const filas = await this.prisma.empaqueDecant.findMany({
+      orderBy: [{ cantidadMl: "asc" }, { esEstandar: "desc" }, { nombre: "asc" }],
+      include: { _count: { select: { presentaciones: true } } },
+    });
+    return filas.map(({ _count, ...e }) => ({ ...e, presentaciones: _count.presentaciones }));
+  }
+
+  async crearEmpaque(dto: CreateEmpaqueDto) {
+    try {
+      const creado = await this.prisma.empaqueDecant.create({ data: { nombre: dto.nombre.trim(), cantidadMl: dto.cantidadMl, costoBs: dto.costoBs } });
+      return { ...creado, presentaciones: 0 };
+    } catch (error) {
+      rethrowPrismaError(error, "Empaque");
+    }
+  }
+
+  /** El costo se corrige una sola vez y vale para todas las presentaciones de ese empaque (las ventas ya hechas conservan el suyo). */
+  async actualizarEmpaque(id: string, dto: UpdateEmpaqueDto) {
+    const empaque = await this.prisma.empaqueDecant.findUnique({ where: { id } });
+    if (!empaque) throw new NotFoundException("Empaque no encontrado.");
+    if (empaque.esEstandar && dto.activo === false) throw new BadRequestException("El empaque Estándar no se puede desactivar.");
+    if (dto.activo === false && (await this.prisma.presentacionVenta.count({ where: { empaqueId: id, activo: true } })) > 0) {
+      throw new ConflictException("Ese empaque lo usan presentaciones activas: cámbialas a otro empaque antes de desactivarlo.");
+    }
+    try {
+      const actualizado = await this.prisma.empaqueDecant.update({
+        where: { id },
+        data: { costoBs: dto.costoBs, activo: dto.activo, nombre: empaque.esEstandar ? undefined : dto.nombre?.trim() },
+        include: { _count: { select: { presentaciones: true } } },
+      });
+      const { _count, ...resto } = actualizado;
+      return { ...resto, presentaciones: _count.presentaciones };
+    } catch (error) {
+      rethrowPrismaError(error, "Empaque");
+    }
   }
 
   /** Usuarios que han hecho algún movimiento de decants (para el filtro del historial). */

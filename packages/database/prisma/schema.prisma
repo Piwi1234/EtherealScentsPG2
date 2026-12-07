@@ -677,9 +677,11 @@ model PresentacionVenta {
   variante      ProductVariant @relation(fields: [varianteId], references: [id], onDelete: Restrict)
   cantidadMl    Int            @map("cantidad_ml")
   precioVentaBs Decimal        @map("precio_venta_bs") @db.Decimal(12, 2)
-  // Costo del empaque de UNA presentación (frasquito, caja, etiqueta), en Bs: distinto por tamaño. Se suma al costo
-  // de la venta junto con los ml consumidos (ver margenBruto en dashboard.service.ts).
-  costoEmpaqueBs Decimal       @default(0) @map("costo_empaque_bs") @db.Decimal(12, 2)
+  // Empaque de UNA presentación (frasquito, caja, etiqueta): su costo vive en el empaque (se configura una sola vez en la página de
+  // Decants) y se suma al costo de la venta junto con los ml consumidos (ver margenBruto en dashboard.service.ts). La columna vieja
+  // `costo_empaque_bs` ya no se lee ni se escribe (EN DESUSO: se elimina en un deploy posterior).
+  empaqueId     String         @map("empaque_id") @db.Uuid
+  empaque       EmpaqueDecant  @relation(fields: [empaqueId], references: [id], onDelete: Restrict)
   activo        Boolean        @default(true)
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime       @updatedAt @map("updated_at")
@@ -687,7 +689,27 @@ model PresentacionVenta {
   proformaDetalles ProformaDetalle[]
 
   @@unique([varianteId, cantidadMl])
+  @@index([empaqueId])
   @@map("presentaciones_venta")
+}
+
+/// Empaque de las presentaciones de decants de un tamaño (ml), con su costo en Bs por presentación. Cada tamaño tiene un empaque
+/// "Estándar" (`esEstandar`, el que toman por defecto las presentaciones nuevas) y puede tener más (ej. frasco + caja de regalo).
+/// Cambiar `costoBs` afecta el margen de todas las presentaciones que lo usan; las ventas ya hechas conservan el costo copiado.
+model EmpaqueDecant {
+  id         String   @id @default(uuid()) @db.Uuid
+  nombre     String
+  cantidadMl Int      @map("cantidad_ml")
+  costoBs    Decimal  @default(0) @map("costo_bs") @db.Decimal(12, 2)
+  esEstandar Boolean  @default(false) @map("es_estandar")
+  activo     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  presentaciones PresentacionVenta[]
+
+  @@unique([cantidadMl, nombre])
+  @@map("empaques_decant")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

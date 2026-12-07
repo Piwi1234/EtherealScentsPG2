@@ -5,6 +5,7 @@ import Link from "next/link";
 import { TAMANOS_DECANT_ML } from "@app/shared";
 import {
   ApiError,
+  createEmpaqueDecant,
   darBajaMl,
   deshacerConversionDecant,
   getAlmacenes,
@@ -12,12 +13,14 @@ import {
   getDecantCatalogo,
   getDecantDetalle,
   getDecantUsuarios,
+  getEmpaquesDecant,
   getDecants,
   getMovimientosDecant,
   ingresarMlDecant,
+  updateEmpaqueDecant,
 } from "../../../../lib/api";
 import { getAuthUser } from "../../../../lib/auth";
-import type { Almacen, DecantDetalle, DecantPresentacionFila, DecantResumen, DecantResumenRespuesta, DecantCandidato, DecantCatalogoRespuesta, MovimientoDecant, MovimientosDecantRespuesta, ProbadorVariante } from "../../../../lib/types";
+import type { Almacen, DecantDetalle, EmpaqueDecant, DecantPresentacionFila, DecantResumen, DecantResumenRespuesta, DecantCandidato, DecantCatalogoRespuesta, MovimientoDecant, MovimientosDecantRespuesta, ProbadorVariante } from "../../../../lib/types";
 import { formatAtributosVisibles } from "../../../../components/proformas/AtributosVisibles";
 import { Modal } from "../../../../components/Modal";
 import { Selector } from "../../../../components/stock/ExistenciasLista";
@@ -25,7 +28,7 @@ import { Selector } from "../../../../components/stock/ExistenciasLista";
 const PAGE_SIZE = 15;
 const CATALOGO_PAGE_SIZE = 20;
 
-type Pestana = "stock" | "catalogo" | "historial";
+type Pestana = "stock" | "catalogo" | "empaques" | "historial";
 type Periodo = "" | "hoy" | "7" | "30" | "mes";
 
 const PERIODOS: { valor: Periodo; texto: string }[] = [
@@ -165,6 +168,42 @@ export default function DecantsPage() {
   const [catPagina, setCatPagina] = useState(1);
   const [catMarcaId, setCatMarcaId] = useState("");
   const [catalogo, setCatalogo] = useState<DecantCatalogoRespuesta | null>(null);
+
+  // Empaques por tamaño (ml): el costo se escribe una sola vez y vale para todas las presentaciones de ese empaque.
+  const [empaques, setEmpaques] = useState<EmpaqueDecant[]>([]);
+  const [empaquesError, setEmpaquesError] = useState("");
+  const [nuevoEmpaque, setNuevoEmpaque] = useState<{ nombre: string; cantidadMl: string; costoBs: string } | null>(null);
+  const cargarEmpaques = useCallback(() => {
+    getEmpaquesDecant()
+      .then(setEmpaques)
+      .catch((e) => setEmpaquesError(e instanceof ApiError ? e.message : String(e)));
+  }, []);
+  useEffect(() => cargarEmpaques(), [cargarEmpaques]);
+
+  async function guardarEmpaque(id: string, cambios: { costoBs?: number; activo?: boolean }) {
+    setEmpaquesError("");
+    try {
+      await updateEmpaqueDecant(id, cambios);
+    } catch (e) {
+      setEmpaquesError(e instanceof ApiError ? e.message : String(e));
+    }
+    cargarEmpaques();
+    // Los márgenes del catálogo y del panel dependen del costo del empaque.
+    if (cambios.costoBs !== undefined) cargarTodo();
+  }
+
+  async function agregarEmpaque(e: React.FormEvent) {
+    e.preventDefault();
+    if (!nuevoEmpaque) return;
+    setEmpaquesError("");
+    try {
+      await createEmpaqueDecant({ nombre: nuevoEmpaque.nombre.trim(), cantidadMl: Number(nuevoEmpaque.cantidadMl), costoBs: Number(nuevoEmpaque.costoBs || 0) });
+      setNuevoEmpaque(null);
+      cargarEmpaques();
+    } catch (err) {
+      setEmpaquesError(err instanceof ApiError ? err.message : String(err));
+    }
+  }
 
   // Panel de detalle
   const [abiertoSel, setAbierto] = useState<DecantResumen | null>(null);
@@ -419,6 +458,11 @@ export default function DecantsPage() {
           <span>Catálogo</span>
           <strong>{catalogo ? catalogo.resumen.total : "—"}</strong>
           <small>perfumes con decants</small>
+        </button>
+        <button type="button" role="tab" aria-selected={pestana === "empaques"} className={`dg-tab${pestana === "empaques" ? " dg-tab--on" : ""}`} onClick={() => setPestana("empaques")}>
+          <span>Empaques</span>
+          <strong>{empaques.length || "—"}</strong>
+          <small>costo por tamaño</small>
         </button>
         <button type="button" role="tab" aria-selected={pestana === "historial"} className={`dg-tab${pestana === "historial" ? " dg-tab--on" : ""}`} onClick={() => setPestana("historial")}>
           <span>Historial</span>
@@ -680,6 +724,107 @@ export default function DecantsPage() {
           <p className="cell-muted" style={{ fontSize: 12, margin: "10px 0 0" }}>
             El catálogo muestra los perfumes con alguna presentación activa. Sin ml no se pueden vender; los perfumes sin presentaciones se arman desde «Gestionar» en el producto.
           </p>
+        </>
+      )}
+
+      {pestana === "empaques" && (
+        <>
+          <p className="cell-muted" style={{ margin: "0 0 12px", fontSize: 13 }}>
+            El costo del empaque (frasquito, caja, etiqueta) de UNA presentación se configura aquí una sola vez y vale para todas las presentaciones que lo usan.
+            Cambiarlo afecta el margen de lo que se venda desde ahora; las ventas ya hechas conservan su costo. Cada presentación elige su empaque en el producto (por defecto, el Estándar de su tamaño).
+          </p>
+          {empaquesError && <p className="error-text">{empaquesError}</p>}
+          <div className="table-scroll">
+            <table className="table table-minimal">
+              <thead>
+                <tr>
+                  <th>Tamaño</th>
+                  <th>Empaque</th>
+                  <th className="num">Costo Bs</th>
+                  <th className="num">Presentaciones</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {empaques.map((em) => (
+                  <tr key={`${em.id}-${em.costoBs}`} style={em.activo ? undefined : { opacity: 0.5 }}>
+                    <td className="cell-primary">{em.cantidadMl} ML</td>
+                    <td>
+                      {em.nombre}
+                      {em.esEstandar && <span className="badge badge-muted" style={{ marginLeft: 8 }}>Por defecto</span>}
+                      {!em.activo && <span className="badge badge-muted" style={{ marginLeft: 8 }}>Inactivo</span>}
+                    </td>
+                    <td className="num">
+                      {esAdmin ? (
+                        <input
+                          className="field variant-field-sm"
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          defaultValue={em.costoBs}
+                          aria-label={`Costo del empaque ${em.nombre} de ${em.cantidadMl} ML`}
+                          onBlur={(e) => {
+                            const v = e.target.value.trim();
+                            if (v !== "" && Number(v) !== Number(em.costoBs)) guardarEmpaque(em.id, { costoBs: Number(v) });
+                          }}
+                        />
+                      ) : (
+                        Number(em.costoBs).toFixed(2)
+                      )}
+                    </td>
+                    <td className="num">{em.presentaciones}</td>
+                    <td>
+                      {esAdmin && !em.esEstandar && (
+                        <button type="button" className="link-button" onClick={() => guardarEmpaque(em.id, { activo: !em.activo })}>
+                          {em.activo ? "Desactivar" : "Activar"}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {esAdmin &&
+            (nuevoEmpaque ? (
+              <form className="form-grid" onSubmit={agregarEmpaque} style={{ marginTop: 16 }}>
+                <div className="grid-3" style={{ alignItems: "end" }}>
+                  <div>
+                    <label>Tamaño</label>
+                    <select className="field" value={nuevoEmpaque.cantidadMl} onChange={(e) => setNuevoEmpaque({ ...nuevoEmpaque, cantidadMl: e.target.value })} required>
+                      <option value="">Elegir…</option>
+                      {TAMANOS_DECANT_ML.map((ml) => (
+                        <option key={ml} value={ml}>
+                          {ml} ML
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label>Nombre</label>
+                    <input className="field" value={nuevoEmpaque.nombre} maxLength={60} required placeholder="Ej. Frasco + caja de regalo" onChange={(e) => setNuevoEmpaque({ ...nuevoEmpaque, nombre: e.target.value })} />
+                  </div>
+                  <div>
+                    <label>Costo Bs</label>
+                    <input className="field" type="number" min={0} step="0.01" value={nuevoEmpaque.costoBs} required onChange={(e) => setNuevoEmpaque({ ...nuevoEmpaque, costoBs: e.target.value })} />
+                  </div>
+                </div>
+                <div className="form-actions">
+                  <button type="button" className="link-button" onClick={() => setNuevoEmpaque(null)}>
+                    Cancelar
+                  </button>
+                  <button type="submit" className="button">
+                    Agregar empaque
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div style={{ marginTop: 16 }}>
+                <button type="button" className="action-btn" onClick={() => setNuevoEmpaque({ nombre: "", cantidadMl: "", costoBs: "" })}>
+                  Agregar otro empaque
+                </button>
+              </div>
+            ))}
         </>
       )}
 
