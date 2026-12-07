@@ -98,6 +98,13 @@ function whereEstadoPedido(estado: EstadoPedido): Prisma.ProformaDetalleAsignaci
  *    cuando una compra resuelve la Procura (procura.util.ts) o se anula la venta que la generaba.
  *  - Stock pedido: compras para reponer inventario ya aprobadas y todavía sin recibir.
  */
+/** Orden alfabético por marca y luego por producto (sin distinguir mayúsculas ni tildes); las variantes de un mismo producto, por código. */
+const ordenMarcaProducto: Prisma.ProductVariantOrderByWithRelationInput[] = [
+  { product: { brand: { nameSearch: "asc" } } },
+  { product: { nameSearch: "asc" } },
+  { variantCode: "asc" },
+];
+
 @Injectable()
 export class SeguimientoService {
   constructor(
@@ -155,9 +162,9 @@ export class SeguimientoService {
       pageSize: String(query.limit ?? 20),
     });
 
-    // Por producto, y dentro de cada producto de la más antigua a la más nueva.
+    // Por marca y producto (alfabético), y dentro de cada producto de la más antigua a la más nueva.
     const orderBy: Prisma.ProformaDetalleAsignacionOrderByWithRelationInput[] = [
-      { proformaDetalle: { variante: { product: { name: "asc" } } } },
+      ...ordenMarcaProducto.map((o) => ({ proformaDetalle: { variante: o } })),
       { proformaDetalle: { proforma: { fecha: "asc" } } },
     ];
 
@@ -201,7 +208,7 @@ export class SeguimientoService {
     // acá y se pagina después.
     const rows = await this.prisma.proformaDetalle.findMany({
       where,
-      orderBy: [{ variante: { product: { name: "asc" } } }, { proforma: { fecha: "asc" } }],
+      orderBy: [...ordenMarcaProducto.map((o) => ({ variante: o })), { proforma: { fecha: "asc" } }],
       select: {
         id: true,
         cantidad: true,
@@ -457,7 +464,7 @@ export class SeguimientoService {
         },
       },
     } satisfies Prisma.SolicitudStockLineaInclude;
-    const orderBy: Prisma.SolicitudStockLineaOrderByWithRelationInput[] = [{ variante: { product: { name: "asc" } } }, { createdAt: "asc" }];
+    const orderBy: Prisma.SolicitudStockLineaOrderByWithRelationInput[] = [...ordenMarcaProducto.map((o) => ({ variante: o })), { createdAt: "asc" }];
     type LineaSol = Prisma.SolicitudStockLineaGetPayload<{ include: typeof include }>;
     const decorar = (l: LineaSol) => {
       const recogidas = l.compraDetalle ? recogidasDeEnlace(l.compraDetalle, l.id) : 0;
