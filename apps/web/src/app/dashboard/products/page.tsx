@@ -943,7 +943,6 @@ export default function ProductsPage() {
                               <td className="num"><span className="cell-muted">—</span></td>
                               <td className="num col-group-start may-bs-col"><span className="cell-muted">—</span></td>
                               <td className="num"><span className="cell-muted">—</span></td>
-                              <td className="num"><span className="cell-muted">—</span></td>
                               <td className="num cell-primary final-bs-col">
                                 {presentacion ? (
                                   <><span className="unit">Bs</span> {Number(presentacion.precioVentaBs).toFixed(2)}</>
