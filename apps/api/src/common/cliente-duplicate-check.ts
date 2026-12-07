@@ -16,3 +16,8 @@ export async function validarClienteNoDuplicado(prisma: PrismaService, fields: {
 
   throw new ConflictException("Ya existe un cliente registrado con ese email.");
 }
+
+/** Los nombres de clientes nuevos se guardan siempre en MAYÚSCULAS, sin espacios de más (registro web, Google, alta manual e importación). */
+export function normalizarNombreCliente(nombre: string): string {
+  return nombre.trim().replace(/\s+/g, " ").toLocaleUpperCase("es");
+}
