@@ -905,6 +905,7 @@ model LoteCompra {
   movimientosProbador  MovimientoProbadorLote[]
   decantsComoOrigen    MovimientoDecantLote[]   @relation("DecantLoteOrigen")
   decantsComoDestino   MovimientoDecantLote[]   @relation("DecantLoteDestino")
+  recepcionesEnvio     EnvioRecepcionItem[]
 
   @@index([varianteId, almacenId, fecha])
   @@index([proformaDetalleId])
@@ -1400,9 +1401,13 @@ model EnvioRecepcionItem {
   costoEnvio         Decimal?       @map("costo_envio") @db.Decimal(12, 2)
   costoSeguridad     Decimal?       @map("costo_seguridad") @db.Decimal(12, 2)
   costoLogistica     Decimal?       @map("costo_logistica") @db.Decimal(12, 2)
+  // Lote que creó esta recepción: permite corregir sus costos después de recibir. Nulo si no se pudo ligar (recepciones antiguas).
+  loteCompraId       String?        @map("lote_compra_id") @db.Uuid
+  loteCompra         LoteCompra?    @relation(fields: [loteCompraId], references: [id], onDelete: SetNull)
 
   @@index([recepcionId])
   @@index([envioItemId])
+  @@index([loteCompraId])
   @@map("envio_recepcion_items")
 }
 

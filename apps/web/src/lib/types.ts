@@ -1510,7 +1510,7 @@ export type EnvioVariante = {
   id: string;
   variantCode: string;
   unidad: UnidadVariante;
-  product: { id: string; name: string; productCode: string; brand: { id: string; name: string } | null };
+  product: { id: string; name: string; productCode: string; brand: { id: string; name: string } | null; category?: { id: string; name: string } | null };
   options: { optionValue: { value: string; attribute: { name: string } } }[];
 };
 

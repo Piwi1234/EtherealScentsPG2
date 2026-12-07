@@ -7,7 +7,7 @@ import { CurrentUser } from "../../auth/decorators/current-user.decorator";
 import type { AuthenticatedUser } from "../../auth/strategies/jwt.strategy";
 import { EnviosService } from "./envios.service";
 import { EnvioPdfService } from "./envio-pdf.service";
-import { CreateEnvioDto, CreateRecepcionDto, EnvioItemDto, QueryEnvioDto, UpdateEnvioDto, UpdateEnvioItemDto, UpdateNotaPieDto, UpdateTiposCambioDto } from "./dto/envio.dto";
+import { CreateEnvioDto, CreateRecepcionDto, EnvioItemDto, QueryEnvioDto, CorregirCostosDto, UpdateEnvioDto, UpdateEnvioItemDto, UpdateNotaPieDto, UpdateTiposCambioDto } from "./dto/envio.dto";
 
 @ApiTags("envios")
 @ApiBearerAuth()
@@ -108,6 +108,13 @@ export class EnviosController {
   @ApiOperation({ summary: "Corrige el tipo de cambio de las compras del envío (solo ADMIN); recalcula en Bs los costos de lo recibido." })
   actualizarTiposCambio(@Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdateTiposCambioDto, @CurrentUser() user: AuthenticatedUser) {
     return this.envios.actualizarTiposCambio(id, dto, user.id);
+  }
+
+  @Patch(":id/costos")
+  @Roles(Rol.ADMIN)
+  @ApiOperation({ summary: "Corrige los costos reales (envío/seguridad/logística) de lo ya recibido (solo ADMIN); actualiza el costo de los lotes." })
+  corregirCostos(@Param("id", ParseUUIDPipe) id: string, @Body() dto: CorregirCostosDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.envios.corregirCostos(id, dto, user.id);
   }
 
   @Post(":id/cerrar")

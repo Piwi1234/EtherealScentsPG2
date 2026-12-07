@@ -1531,6 +1531,14 @@ export function actualizarTiposCambioEnvio(id: string, data: { compras: { compra
   return apiPatch<Envio>(`/envios/${id}/tipos-cambio`, data);
 }
 
+/** Corrige los costos reales de lo ya recibido (solo ADMIN): actualiza el costo de los lotes. `omitidas` lista lo que no se pudo corregir. */
+export function corregirCostosEnvio(
+  id: string,
+  data: { items: { recepcionItemId: string; costoEnvio?: number; costoSeguridad?: number; costoLogistica?: number }[]; motivo?: string },
+) {
+  return apiPatch<Envio & { aplicadas: number; omitidas: string[] }>(`/envios/${id}/costos`, data);
+}
+
 export function recibirEnvio(id: string, data: CreateRecepcionInput) {
   return apiPost<Envio>(`/envios/${id}/recepciones`, data);
 }

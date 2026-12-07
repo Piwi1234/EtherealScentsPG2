@@ -193,3 +193,46 @@ export class CreateRecepcionDto {
   @Type(() => RecepcionItemDto)
   items!: RecepcionItemDto[];
 }
+
+export class CorregirCostoItemDto {
+  @ApiProperty({ description: "Ítem de una recepción del envío cuyos costos se corrigen." })
+  @IsUUID()
+  recepcionItemId!: string;
+
+  @ApiPropertyOptional({ description: "Costo real de envío por unidad. Si se omite, queda el actual." })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  costoEnvio?: number;
+
+  @ApiPropertyOptional({ description: "Costo real de seguridad por unidad. Si se omite, queda el actual." })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  costoSeguridad?: number;
+
+  @ApiPropertyOptional({ description: "Costo real de logística por unidad. Si se omite, queda el actual." })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  costoLogistica?: number;
+}
+
+/** Corrige los costos reales de lo ya recibido en un envío (solo ADMIN). */
+export class CorregirCostosDto {
+  @ApiProperty({ type: [CorregirCostoItemDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CorregirCostoItemDto)
+  items!: CorregirCostoItemDto[];
+
+  @ApiPropertyOptional({ description: "Por qué se corrige (queda en el historial de cada compra)." })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  motivo?: string;
+}
