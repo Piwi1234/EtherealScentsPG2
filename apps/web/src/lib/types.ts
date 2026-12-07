@@ -861,6 +861,8 @@ export type DecantResumen = {
   mlDisponibles: number;
   /** Costo promedio por ml en Bs (lotes con el tipo de cambio de cada compra); null si no hay costo. */
   costoMlBs: number | null;
+  /** Costo por ml del lote que sale primero (el más antiguo con ml). */
+  costoProximoMlBs: number | null;
   /** Valor de lo que hay a costo, en Bs. */
   valorBs: number;
   presentaciones: DecantPresentacionFila[];

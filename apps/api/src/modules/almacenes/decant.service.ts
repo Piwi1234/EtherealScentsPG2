@@ -104,7 +104,8 @@ export class DecantService {
     const [lotes, presentaciones] = await Promise.all([
       this.prisma.loteCompra.findMany({
         where: { varianteId: { in: varianteIds }, cantidadDisponible: { gt: 0 } },
-        select: { varianteId: true, almacenId: true, cantidadDisponible: true, costoUnitario: true, ...selectTipoCambioLote },
+        select: { id: true, fecha: true, varianteId: true, almacenId: true, cantidadDisponible: true, costoUnitario: true, ...selectTipoCambioLote },
+        orderBy: [{ fecha: "asc" }, { id: "asc" }],
       }),
       this.prisma.presentacionVenta.findMany({
         where: { varianteId: { in: varianteIds } },
@@ -112,10 +113,12 @@ export class DecantService {
         select: { id: true, varianteId: true, cantidadMl: true, precioVentaBs: true, costoEmpaqueBs: true, activo: true },
       }),
     ]);
-    const costoPorPar = new Map<string, { ml: number; valor: number }>();
+    // `proximo`: costo por ml del lote más antiguo con ml (el primero que sale, FIFO).
+    const costoPorPar = new Map<string, { ml: number; valor: number; proximo: number | null }>();
     for (const l of lotes) {
       const tc = (tipoCambioDeLote(l) ?? 0);
-      const acum = costoPorPar.get(stockKey(l.varianteId, l.almacenId)) ?? { ml: 0, valor: 0 };
+      const acum = costoPorPar.get(stockKey(l.varianteId, l.almacenId)) ?? { ml: 0, valor: 0, proximo: null };
+      if (acum.ml === 0 && tc > 0) acum.proximo = Math.round(Number(l.costoUnitario) * tc * 10000) / 10000;
       acum.ml += l.cantidadDisponible;
       acum.valor += l.cantidadDisponible * Number(l.costoUnitario) * tc;
       costoPorPar.set(stockKey(l.varianteId, l.almacenId), acum);
@@ -133,6 +136,7 @@ export class DecantService {
         mlReservados: f.cantidadReservada,
         mlDisponibles: f.cantidadFisica - f.cantidadReservada,
         costoMlBs: c && c.ml > 0 && c.valor > 0 ? Math.round((c.valor / c.ml) * 10000) / 10000 : null,
+        costoProximoMlBs: c?.proximo ?? null,
         valorBs: c ? Math.round(c.valor * 100) / 100 : 0,
         presentaciones: suyas,
       };
