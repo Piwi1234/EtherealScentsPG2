@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from "@nestjs/comm
 import { UnidadVariante } from "@app/database";
 import { PrismaService } from "../../common/prisma.service";
 import { rethrowPrismaError } from "../../common/prisma-errors";
+import { conCostoEmpaque, empaqueEstandar, empaqueSelect } from "./empaque-decant";
 import { CreatePresentacionVentaDto, UpdatePresentacionVentaDto } from "./dto/presentacion-venta.dto";
 
 /**
@@ -25,17 +26,30 @@ export class PresentacionVentaService {
     return variante;
   }
 
+  /** El empaque tiene que ser del mismo tamaño (ml) que la presentación y estar activo. */
+  private async assertEmpaqueDeTamano(empaqueId: string, cantidadMl: number) {
+    const empaque = await this.prisma.empaqueDecant.findUnique({ where: { id: empaqueId } });
+    if (!empaque || empaque.cantidadMl !== cantidadMl) throw new BadRequestException(`El empaque no existe o no es de ${cantidadMl} ml.`);
+    if (!empaque.activo) throw new BadRequestException("Ese empaque está desactivado.");
+  }
+
   async findAll(varianteId: string) {
     await this.assertVarianteFraccionable(varianteId);
-    return this.prisma.presentacionVenta.findMany({ where: { varianteId }, orderBy: { cantidadMl: "asc" } });
+    const filas = await this.prisma.presentacionVenta.findMany({ where: { varianteId }, orderBy: { cantidadMl: "asc" }, include: { empaque: empaqueSelect } });
+    return filas.map(conCostoEmpaque);
   }
 
   async create(varianteId: string, dto: CreatePresentacionVentaDto) {
     await this.assertVarianteFraccionable(varianteId);
     try {
-      return await this.prisma.presentacionVenta.create({
-        data: { varianteId, cantidadMl: dto.cantidadMl, precioVentaBs: dto.precioVentaBs, costoEmpaqueBs: dto.costoEmpaqueBs ?? 0 },
+      // Sin empaque elegido, el estándar de ese tamaño.
+      const empaqueId = dto.empaqueId ?? (await empaqueEstandar(this.prisma, dto.cantidadMl)).id;
+      if (dto.empaqueId) await this.assertEmpaqueDeTamano(dto.empaqueId, dto.cantidadMl);
+      const creada = await this.prisma.presentacionVenta.create({
+        data: { varianteId, cantidadMl: dto.cantidadMl, precioVentaBs: dto.precioVentaBs, empaqueId },
+        include: { empaque: empaqueSelect },
       });
+      return conCostoEmpaque(creada);
     } catch (error) {
       rethrowPrismaError(error, "Presentación de venta");
     }
@@ -47,10 +61,13 @@ export class PresentacionVentaService {
       throw new NotFoundException("Presentación no encontrada.");
     }
     try {
-      return await this.prisma.presentacionVenta.update({
+      if (dto.empaqueId) await this.assertEmpaqueDeTamano(dto.empaqueId, existing.cantidadMl);
+      const actualizada = await this.prisma.presentacionVenta.update({
         where: { id },
-        data: { precioVentaBs: dto.precioVentaBs, costoEmpaqueBs: dto.costoEmpaqueBs, activo: dto.activo },
+        data: { precioVentaBs: dto.precioVentaBs, empaqueId: dto.empaqueId, activo: dto.activo },
+        include: { empaque: empaqueSelect },
       });
+      return conCostoEmpaque(actualizada);
     } catch (error) {
       rethrowPrismaError(error, "Presentación de venta");
     }

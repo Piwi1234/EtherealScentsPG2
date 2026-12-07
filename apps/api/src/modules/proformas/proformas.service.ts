@@ -363,7 +363,7 @@ export class ProformasService {
       if (!dto.numPresentaciones) {
         throw new BadRequestException("numPresentaciones es obligatorio junto con presentacionVentaId.");
       }
-      const presentacion = await this.prisma.presentacionVenta.findUnique({ where: { id: dto.presentacionVentaId } });
+      const presentacion = await this.prisma.presentacionVenta.findUnique({ where: { id: dto.presentacionVentaId }, include: { empaque: { select: { costoBs: true } } } });
       if (!presentacion || presentacion.varianteId !== dto.varianteId) {
         throw new BadRequestException("presentacionVentaId inválido para esta variante.");
       }
@@ -371,7 +371,7 @@ export class ProformasService {
         throw new BadRequestException("Esta presentación está desactivada.");
       }
       presentacionVentaId = presentacion.id;
-      costoEmpaqueBs = Number(presentacion.costoEmpaqueBs);
+      costoEmpaqueBs = Number(presentacion.empaque.costoBs);
       cantidad = dto.numPresentaciones * presentacion.cantidadMl;
       precioUnitario = Number(presentacion.precioVentaBs) / presentacion.cantidadMl;
     } else {

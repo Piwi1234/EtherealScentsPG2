@@ -9,6 +9,7 @@ import {
   agregarItemEnvio,
   anularEnvio,
   cerrarEnvio,
+  corregirCostosEnvio,
   downloadEnvioPdf,
   getEnvio,
   getEnviosDisponibles,
@@ -121,6 +122,64 @@ function costoUnitario(item: EnvioItem, l: LineaRecepcion): number {
   return num(d.precioCompra) + (l.envio !== undefined ? num(l.envio) : num(d.costoEnvio)) + (l.seguridad !== undefined ? num(l.seguridad) : num(d.costoSeguridad)) + (l.logistica !== undefined ? num(l.logistica) : num(d.costoLogistica));
 }
 
+type CostosCategoria = { envio: string; seguridad: string; logistica: string };
+const CAMPOS_COSTO = [
+  { campo: "envio", label: "Envío $" },
+  { campo: "seguridad", label: "Seguridad $" },
+  { campo: "logistica", label: "Logística $" },
+] as const;
+
+/**
+ * Costos reales por categoría: se escribe el costo por unidad una sola vez y «Aplicar» lo copia a todas las líneas
+ * de esa categoría (los campos vacíos no tocan nada). Después se puede afinar línea por línea en la tabla.
+ */
+function CostosPorCategoria({ items, onAplicar }: { items: { id: string; categoria: { id: string; name: string } | null | undefined }[]; onAplicar: (itemIds: string[], costos: CostosCategoria) => void }) {
+  const [valores, setValores] = useState<Record<string, CostosCategoria>>({});
+  const grupos = new Map<string, { nombre: string; ids: string[] }>();
+  for (const i of items) {
+    const cat = i.categoria;
+    const clave = cat?.id ?? "sin-categoria";
+    const g = grupos.get(clave) ?? { nombre: cat?.name ?? "Sin categoría", ids: [] };
+    g.ids.push(i.id);
+    grupos.set(clave, g);
+  }
+  const lista = Array.from(grupos.entries()).sort((a, b) => a[1].nombre.localeCompare(b[1].nombre, "es"));
+  return (
+    <div style={{ border: "1px solid var(--color-divider)", borderRadius: 10, padding: 12, display: "grid", gap: 8 }}>
+      <strong style={{ fontSize: 13 }}>Costos por categoría (USD por unidad)</strong>
+      {lista.map(([clave, g]) => {
+        const v = valores[clave] ?? { envio: "", seguridad: "", logistica: "" };
+        const vacio = !v.envio.trim() && !v.seguridad.trim() && !v.logistica.trim();
+        return (
+          <div key={clave} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <div style={{ minWidth: 170, flex: "1 1 170px" }}>
+              <span style={{ fontSize: 13 }}>{g.nombre}</span>
+              <span className="cell-muted" style={{ fontSize: 12 }}> · {g.ids.length} {g.ids.length === 1 ? "línea" : "líneas"}</span>
+            </div>
+            {CAMPOS_COSTO.map(({ campo, label }) => (
+              <input
+                key={campo}
+                className="field"
+                type="number"
+                min={0}
+                step="0.01"
+                placeholder={label}
+                aria-label={`${label} para ${g.nombre}`}
+                value={v[campo]}
+                onChange={(e) => setValores((prev) => ({ ...prev, [clave]: { ...v, [campo]: e.target.value } }))}
+                style={{ width: 100, textAlign: "center" }}
+              />
+            ))}
+            <button type="button" className="action-btn" disabled={vacio} onClick={() => onAplicar(g.ids, v)}>
+              Aplicar
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 type CompraTc = { id: string; codigo: string; proveedor: string | null; actual: string | null };
 
 /** Compras distintas del envío con su tipo de cambio actual. */
@@ -222,6 +281,13 @@ export default function EnvioDetallePage() {
   const [tcError, setTcError] = useState("");
   useEffect(() => setEsAdmin(getAuthUser()?.rol === "ADMIN"), []);
 
+  // Corrección de los costos reales de lo ya recibido (solo ADMIN), por ítem de recepción o por categoría.
+  const [corrigiendoCostos, setCorrigiendoCostos] = useState(false);
+  const [cLineas, setCLineas] = useState<Record<string, { envio?: string; seguridad?: string; logistica?: string }>>({});
+  const [cMotivo, setCMotivo] = useState("");
+  const [cError, setCError] = useState("");
+  const [cAviso, setCAviso] = useState<string[]>([]);
+
   const load = useCallback(() => {
     getEnvio(id)
       .then((e) => {
@@ -315,6 +381,55 @@ export default function EnvioDetallePage() {
       router.refresh();
     } catch (err) {
       setTcError(err instanceof ApiError ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const recibidos = envio.recepciones.flatMap((r) => r.items.map((it) => ({ ...it, fecha: r.fecha })));
+
+  function abrirCorreccionCostos() {
+    setCLineas({});
+    setCMotivo("");
+    setCError("");
+    setCAviso([]);
+    setCorrigiendoCostos(true);
+  }
+
+  async function handleCorregirCostos(e: React.FormEvent) {
+    e.preventDefault();
+    const items = recibidos
+      .map((it) => {
+        const l = cLineas[it.id] ?? {};
+        const nuevo = (campo: "envio" | "seguridad" | "logistica", actual: string | null) => {
+          const texto = l[campo];
+          if (texto === undefined || texto.trim() === "") return undefined;
+          const n = num(texto);
+          return n === num(actual) ? undefined : n;
+        };
+        return {
+          recepcionItemId: it.id,
+          costoEnvio: nuevo("envio", it.costoEnvio),
+          costoSeguridad: nuevo("seguridad", it.costoSeguridad),
+          costoLogistica: nuevo("logistica", it.costoLogistica),
+        };
+      })
+      .filter((c) => c.costoEnvio !== undefined || c.costoSeguridad !== undefined || c.costoLogistica !== undefined);
+    if (items.length === 0) return setCError("No cambiaste ningún costo.");
+    setBusy(true);
+    setCError("");
+    try {
+      const res = await corregirCostosEnvio(id, { items, motivo: cMotivo.trim() || undefined });
+      setEnvio(res);
+      router.refresh();
+      if (res.omitidas.length > 0) {
+        setCAviso(res.omitidas);
+        setCLineas({});
+      } else {
+        setCorrigiendoCostos(false);
+      }
+    } catch (err) {
+      setCError(err instanceof ApiError ? err.message : String(err));
     } finally {
       setBusy(false);
     }
@@ -607,6 +722,11 @@ export default function EnvioDetallePage() {
             Corregir tipo de cambio
           </button>
         )}
+        {esAdmin && hayRecepciones && (
+          <button type="button" className="action-btn" disabled={busy} onClick={abrirCorreccionCostos}>
+            Corregir costos
+          </button>
+        )}
         {(armando || (enCamino && !hayRecepciones)) && (
           <button
             type="button"
@@ -626,6 +746,24 @@ export default function EnvioDetallePage() {
               Indicá cuántas unidades llegaron de cada producto. Lo que no llegue sigue en camino. Si llegó un producto distinto al esperado, usá
               «Llegó otro».
             </p>
+            <CostosPorCategoria
+              items={pendientes.map((i) => ({ id: i.id, categoria: i.compraDetalle.variante.product.category }))}
+              onAplicar={(ids, costos) =>
+                setLineas((prev) => {
+                  const siguiente = { ...prev };
+                  for (const itemId of ids) {
+                    const actual = siguiente[itemId] ?? { cantidad: 0 };
+                    siguiente[itemId] = {
+                      ...actual,
+                      ...(costos.envio.trim() !== "" ? { envio: costos.envio } : {}),
+                      ...(costos.seguridad.trim() !== "" ? { seguridad: costos.seguridad } : {}),
+                      ...(costos.logistica.trim() !== "" ? { logistica: costos.logistica } : {}),
+                    };
+                  }
+                  return siguiente;
+                })
+              }
+            />
             <div className="table-scroll">
               <table className="table table-minimal table-compact">
                 <thead>
@@ -711,7 +849,7 @@ export default function EnvioDetallePage() {
               </table>
             </div>
             <p className="cell-muted" style={{ margin: 0, fontSize: 12.5 }}>
-              Los costos de envío, seguridad y logística vienen con lo estimado en la compra: corrígelos con lo que realmente costó, por unidad. El precio de compra no se modifica. El costo real queda en el lote y es el que usa el margen de las ventas.
+              Los costos de envío, seguridad y logística vienen con lo estimado en la compra: corrígelos con lo que realmente costó, por unidad: por categoría arriba (se copia a todas sus líneas) o línea por línea en la tabla. El precio de compra no se modifica. El costo real queda en el lote y es el que usa el margen de las ventas.
             </p>
             <div>
               <button
@@ -741,6 +879,109 @@ export default function EnvioDetallePage() {
               </button>
               <button type="submit" className="button" disabled={busy}>
                 {busy ? "Guardando..." : "Registrar recepción"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {corrigiendoCostos && (
+        <Modal title="Corregir costos de lo recibido" onClose={() => setCorrigiendoCostos(false)} maxWidth={1000}>
+          <form className="form-grid" onSubmit={handleCorregirCostos}>
+            <p className="cell-muted" style={{ margin: 0, fontSize: 13 }}>
+              Corrige lo que realmente costó el envío, la seguridad y la logística por unidad de lo ya recibido. Por categoría arriba (se copia a
+              todas sus líneas) o línea por línea en la tabla.
+            </p>
+            <CostosPorCategoria
+              items={recibidos.map((it) => ({ id: it.id, categoria: it.varianteRecibida.product.category }))}
+              onAplicar={(ids, costos) =>
+                setCLineas((prev) => {
+                  const siguiente = { ...prev };
+                  for (const itemId of ids) {
+                    siguiente[itemId] = {
+                      ...(siguiente[itemId] ?? {}),
+                      ...(costos.envio.trim() !== "" ? { envio: costos.envio } : {}),
+                      ...(costos.seguridad.trim() !== "" ? { seguridad: costos.seguridad } : {}),
+                      ...(costos.logistica.trim() !== "" ? { logistica: costos.logistica } : {}),
+                    };
+                  }
+                  return siguiente;
+                })
+              }
+            />
+            <div className="table-scroll">
+              <table className="table table-minimal table-compact">
+                <thead>
+                  <tr>
+                    <th style={{ minWidth: 220 }}>Recibido</th>
+                    <th className="num">Cant.</th>
+                    <th className="num">Envío $</th>
+                    <th className="num">Seguridad $</th>
+                    <th className="num">Logística $</th>
+                    <th className="num">Costos $/u</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recibidos.map((it) => {
+                    const l = cLineas[it.id] ?? {};
+                    const valor = (campo: "envio" | "seguridad" | "logistica", actual: string | null) => (l[campo] !== undefined ? num(l[campo]) : num(actual));
+                    const total = valor("envio", it.costoEnvio) + valor("seguridad", it.costoSeguridad) + valor("logistica", it.costoLogistica);
+                    return (
+                      <tr key={it.id}>
+                        <td className="cell-primary">
+                          {varianteLabel(it.varianteRecibida)}
+                          <div className="cell-muted" style={{ fontSize: 12, fontWeight: 400 }}>{formatDate(it.fecha)}</div>
+                        </td>
+                        <td className="num">{it.cantidad}</td>
+                        {(["envio", "seguridad", "logistica"] as const).map((campo) => {
+                          const actual = campo === "envio" ? it.costoEnvio : campo === "seguridad" ? it.costoSeguridad : it.costoLogistica;
+                          return (
+                            <td className="num" key={campo}>
+                              <input
+                                className="field"
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                value={l[campo] ?? String(num(actual))}
+                                aria-label={`Costo de ${campo} por unidad de ${it.varianteRecibida.product.name}`}
+                                onChange={(e) => setCLineas((prev) => ({ ...prev, [it.id]: { ...l, [campo]: e.target.value } }))}
+                                style={{ width: 76, textAlign: "center" }}
+                              />
+                            </td>
+                          );
+                        })}
+                        <td className="num cell-primary">{total.toFixed(2)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="cell-muted" style={{ margin: 0, fontSize: 12 }}>
+              Al guardar se actualiza el costo de los lotes (también de los que se traspasaron a otro almacén) y se recalcula el margen de las ventas ya hechas
+              con ellos. Los lotes que ya se convirtieron en probadores o decants no se tocan. Cada cambio queda anotado en el historial de la compra.
+            </p>
+            {cAviso.length > 0 && (
+              <div className="error-text" style={{ fontSize: 13 }}>
+                Se guardó lo demás, pero estos no se pudieron corregir:
+                <ul style={{ margin: "4px 0 0 18px" }}>
+                  {cAviso.map((a) => (
+                    <li key={a}>{a}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div>
+              <label>Motivo (opcional)</label>
+              <input className="field" value={cMotivo} maxLength={300} onChange={(e) => setCMotivo(e.target.value)} placeholder="Ej. el flete real fue mayor" />
+            </div>
+            {cError && <p className="error-text">{cError}</p>}
+            <div className="form-actions">
+              <button type="button" className="link-button" onClick={() => setCorrigiendoCostos(false)}>
+                {cAviso.length > 0 ? "Cerrar" : "Cancelar"}
+              </button>
+              <button type="submit" className="button" disabled={busy}>
+                {busy ? "Guardando..." : "Guardar costos"}
               </button>
             </div>
           </form>

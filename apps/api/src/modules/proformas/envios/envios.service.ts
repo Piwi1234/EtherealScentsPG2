@@ -10,10 +10,10 @@ import { ProformaHistorialService } from "../proforma-historial.service";
 import { lockStockRows, stockKey } from "../stock-lock.util";
 import { resolverProcuraPendiente } from "../procura.util";
 import { recalcularTransitoLinea } from "../transito.util";
-import { CreateEnvioDto, CreateRecepcionDto, EnvioItemDto, QueryEnvioDto, TipoCambioCompraDto, UpdateEnvioDto, UpdateEnvioItemDto, UpdateTiposCambioDto } from "./dto/envio.dto";
+import { CreateEnvioDto, CreateRecepcionDto, EnvioItemDto, QueryEnvioDto, TipoCambioCompraDto, UpdateEnvioDto, UpdateEnvioItemDto, UpdateTiposCambioDto, CorregirCostosDto } from "./dto/envio.dto";
 
 const varianteInclude = {
-  product: { include: { brand: true } },
+  product: { include: { brand: true, category: { select: { id: true, name: true } } } },
   options: { include: { optionValue: { include: { attribute: true } } } },
 } satisfies Prisma.ProductVariantInclude;
 
@@ -428,6 +428,9 @@ export class EnviosService {
             const costoSeguridad = l.costoSeguridad ?? Number(d.costoSeguridad ?? 0);
             const costoLogistica = l.costoLogistica ?? Number(d.costoLogistica ?? 0);
             const costoUnitario = Number(d.precioCompra ?? 0) + costoEnvio + costoSeguridad + costoLogistica;
+            const lote = await tx.loteCompra.create({
+              data: { varianteId: varianteRecibidaId, almacenId, proformaDetalleId: d.id, costoUnitario, cantidadInicial: l.cantidad, cantidadDisponible: l.cantidad },
+            });
             await tx.envioRecepcionItem.create({
               data: {
                 recepcionId: recepcion.id,
@@ -438,10 +441,8 @@ export class EnviosService {
                 costoEnvio,
                 costoSeguridad,
                 costoLogistica,
+                loteCompraId: lote.id,
               },
-            });
-            await tx.loteCompra.create({
-              data: { varianteId: varianteRecibidaId, almacenId, proformaDetalleId: d.id, costoUnitario, cantidadInicial: l.cantidad, cantidadDisponible: l.cantidad },
             });
             await tx.stock.update({
               where: { varianteId_almacenId: { varianteId: varianteRecibidaId, almacenId } },
@@ -567,6 +568,100 @@ export class EnviosService {
       rethrowPrismaError(error, "Envío");
     }
     return this.findOne(id);
+  }
+
+  /**
+   * Corrige los costos reales (envío, seguridad, logística por unidad) de lo ya recibido en un envío, por ítem de recepción
+   * (la pantalla los agrupa por categoría). Reescribe el costo del lote que creó cada recepción y el de los lotes que nacieron
+   * de él por traspasos (mismo costo por unidad); el margen de las ventas ya hechas con esos lotes se recalcula solo.
+   * Se omiten (y se informan) los ítems sin lote ligado o cuyo lote ya se convirtió en probadores/decants, porque ese costo
+   * quedó copiado en esos movimientos. Deja una línea en el historial de cada compra afectada.
+   */
+  async corregirCostos(id: string, dto: CorregirCostosDto, usuarioId: string) {
+    const omitidas: string[] = [];
+    let aplicadas = 0;
+    try {
+      await this.prisma.$transaction(
+        async (tx) => {
+          const lock = await this.lockEnvio(tx, id);
+          this.assertEstado(lock, [EstadoEnvio.ARMANDO, EstadoEnvio.EN_TRANSITO, EstadoEnvio.RECIBIDO], "corregir costos");
+          const envio = await tx.envio.findUniqueOrThrow({ where: { id }, select: { codigo: true } });
+          const ids = Array.from(new Set(dto.items.map((i) => i.recepcionItemId)));
+          const items = await tx.envioRecepcionItem.findMany({
+            where: { id: { in: ids }, recepcion: { envioId: id } },
+            include: {
+              envioItem: { select: { compraDetalle: { select: { proformaId: true, precioCompra: true } } } },
+              varianteRecibida: { include: { product: { include: { brand: true } } } },
+            },
+          });
+          if (items.length !== ids.length) throw new BadRequestException("Alguno de los ítems no pertenece a este envío.");
+          const porId = new Map(items.map((i) => [i.id, i]));
+
+          const notasPorCompra = new Map<string, string[]>();
+          for (const cambio of dto.items) {
+            const it = porId.get(cambio.recepcionItemId)!;
+            const nombre = `${it.varianteRecibida.product.brand?.name ? `${it.varianteRecibida.product.brand.name} · ` : ""}${it.varianteRecibida.product.name}`;
+            const anterior = {
+              envio: Number(it.costoEnvio ?? 0),
+              seguridad: Number(it.costoSeguridad ?? 0),
+              logistica: Number(it.costoLogistica ?? 0),
+            };
+            const nuevo = {
+              envio: cambio.costoEnvio ?? anterior.envio,
+              seguridad: cambio.costoSeguridad ?? anterior.seguridad,
+              logistica: cambio.costoLogistica ?? anterior.logistica,
+            };
+            const totalAnterior = anterior.envio + anterior.seguridad + anterior.logistica;
+            const totalNuevo = nuevo.envio + nuevo.seguridad + nuevo.logistica;
+            if (nuevo.envio === anterior.envio && nuevo.seguridad === anterior.seguridad && nuevo.logistica === anterior.logistica) continue;
+            if (!it.loteCompraId) {
+              omitidas.push(`${nombre}: su lote no está ligado a la recepción (recepción antigua).`);
+              continue;
+            }
+            // Lote de la recepción y los que nacieron de él por traspasos.
+            const cadena = [it.loteCompraId];
+            for (let i = 0; i < cadena.length; i++) {
+              const hijos = await tx.traspasoAlmacenLote.findMany({ where: { loteOrigenId: cadena[i] }, select: { loteDestinoId: true } });
+              for (const h of hijos) if (!cadena.includes(h.loteDestinoId)) cadena.push(h.loteDestinoId);
+            }
+            const usados = await tx.loteCompra.count({
+              where: { id: { in: cadena }, OR: [{ decantsComoOrigen: { some: {} } }, { movimientosProbador: { some: {} } }] },
+            });
+            if (usados > 0) {
+              omitidas.push(`${nombre}: ya se convirtió en probadores o decants, su costo quedó copiado ahí.`);
+              continue;
+            }
+            const delta = Math.round((totalNuevo - totalAnterior) * 10000) / 10000;
+            await tx.envioRecepcionItem.update({
+              where: { id: it.id },
+              data: { costoEnvio: nuevo.envio, costoSeguridad: nuevo.seguridad, costoLogistica: nuevo.logistica },
+            });
+            await tx.loteCompra.updateMany({ where: { id: { in: cadena } }, data: { costoUnitario: { increment: delta } } });
+            aplicadas += 1;
+            const compraId = it.envioItem.compraDetalle.proformaId;
+            const lista = notasPorCompra.get(compraId) ?? [];
+            lista.push(`${nombre} $ ${totalAnterior.toFixed(2)} → ${totalNuevo.toFixed(2)}`);
+            notasPorCompra.set(compraId, lista);
+          }
+
+          for (const [compraId, lista] of notasPorCompra) {
+            const compra = await tx.proforma.findUniqueOrThrow({ where: { id: compraId }, select: { estado: true } });
+            await tx.proformaHistorial.create({
+              data: {
+                proformaId: compraId,
+                estado: compra.estado,
+                usuarioId,
+                nota: `Costos reales (envío + seguridad + logística, por unidad) corregidos en el envío ${envio.codigo}: ${lista.join("; ")}.${dto.motivo?.trim() ? ` Motivo: ${dto.motivo.trim()}` : ""}`,
+              },
+            });
+          }
+        },
+        { timeout: 30000, maxWait: 5000 },
+      );
+    } catch (error) {
+      rethrowPrismaError(error, "Envío");
+    }
+    return { ...(await this.findOne(id)), aplicadas, omitidas };
   }
 
   /** Cierra un envío en camino dando por no llegado lo que falta: esas unidades vuelven a estar por enviar. */

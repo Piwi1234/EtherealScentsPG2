@@ -14,6 +14,7 @@ import {
   ApiError,
   createPresentacion,
   getDecantCostoMl,
+  getEmpaquesDecant,
   getPresentaciones,
   updatePresentacion,
 } from "../../../lib/api";
@@ -25,6 +26,7 @@ import type {
   Category,
   EstadoVariante,
   ExchangeRateResponse,
+  EmpaqueDecant,
   PresentacionVenta,
   Product,
   ProductVariant,
@@ -210,6 +212,8 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
   // Presentaciones (subvariantes) de una variante ML — se gestionan en un modal aparte, por variante.
   const [presentacionesVarianteId, setPresentacionesVarianteId] = useState<string | null>(null);
   const [presentaciones, setPresentaciones] = useState<PresentacionVenta[]>([]);
+  // Empaques por tamaño (su costo se configura en la página de Decants).
+  const [empaques, setEmpaques] = useState<EmpaqueDecant[]>([]);
   // Tamaños marcados para crear de una vez (de la lista fija TAMANOS_DECANT_ML), con su precio y empaque.
   const [nuevosTamanos, setNuevosTamanos] = useState<Record<number, { precio: string; empaque: string }>>({});
   // Costo promedio por ml (Bs) de los ml que hay en la variante Decants: sirve para mostrar el margen de cada presentación.
@@ -630,6 +634,7 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
   }
 
   function loadPresentaciones(varianteId: string) {
+    getEmpaquesDecant().then(setEmpaques).catch(() => {});
     getPresentaciones(varianteId).then(setPresentaciones);
   }
 
@@ -644,10 +649,25 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
       .catch(() => {});
   }
 
-  async function handleUpdatePresentacionCampo(presentacion: PresentacionVenta, campo: "precioVentaBs" | "costoEmpaqueBs", valor: string) {
-    if (!presentacionesVarianteId || valor.trim() === "" || Number(valor) === Number(presentacion[campo])) return;
+  async function handleUpdatePresentacionPrecio(presentacion: PresentacionVenta, valor: string) {
+    if (!presentacionesVarianteId || valor.trim() === "" || Number(valor) === Number(presentacion.precioVentaBs)) return;
     try {
-      await updatePresentacion(presentacion.id, { [campo]: Number(valor) });
+      await updatePresentacion(presentacion.id, { precioVentaBs: Number(valor) });
+    } catch (e) {
+      setPresentacionError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
+    }
+    loadPresentaciones(presentacionesVarianteId);
+  }
+
+  /** Empaques activos de un tamaño (más el actual de la presentación aunque esté desactivado), el estándar primero. */
+  function empaquesDe(cantidadMl: number, actualId?: string) {
+    return empaques.filter((e) => e.cantidadMl === cantidadMl && (e.activo || e.id === actualId));
+  }
+
+  async function handleCambiarEmpaque(presentacion: PresentacionVenta, empaqueId: string) {
+    if (!presentacionesVarianteId || empaqueId === presentacion.empaque?.id) return;
+    try {
+      await updatePresentacion(presentacion.id, { empaqueId });
     } catch (e) {
       setPresentacionError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
     }
@@ -676,7 +696,7 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
         await createPresentacion(presentacionesVarianteId, {
           cantidadMl: ml,
           precioVentaBs: Number(precio),
-          costoEmpaqueBs: empaque.trim() === "" ? 0 : Number(empaque),
+          empaqueId: empaque || undefined,
         });
         // Lo creado sale de la selección; lo que falle se queda para reintentar.
         setNuevosTamanos((prev) => {
@@ -1562,19 +1582,23 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                             step="0.01"
                             defaultValue={p.precioVentaBs}
                             disabled={!p.activo}
-                            onBlur={(e) => handleUpdatePresentacionCampo(p, "precioVentaBs", e.target.value)}
+                            onBlur={(e) => handleUpdatePresentacionPrecio(p, e.target.value)}
                           />
                         </td>
                         <td className="num">
-                          <input
+                          <select
                             className="field variant-field-sm"
-                            type="number"
-                            min={0}
-                            step="0.01"
-                            defaultValue={p.costoEmpaqueBs}
+                            value={p.empaque?.id ?? ""}
                             disabled={!p.activo}
-                            onBlur={(e) => handleUpdatePresentacionCampo(p, "costoEmpaqueBs", e.target.value)}
-                          />
+                            onChange={(e) => handleCambiarEmpaque(p, e.target.value)}
+                            aria-label={`Empaque de ${p.cantidadMl} ML`}
+                          >
+                            {empaquesDe(p.cantidadMl, p.empaque?.id).map((em) => (
+                              <option key={em.id} value={em.id}>
+                                {em.nombre} · Bs {Number(em.costoBs).toFixed(2)}
+                              </option>
+                            ))}
+                          </select>
                         </td>
                         <td className="num">{costo === null ? "—" : costo.toFixed(2)}</td>
                         <td className="num" style={margen !== null && margen < 0 ? { color: "var(--danger, #c64232)" } : undefined}>
@@ -1640,7 +1664,8 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                   {libres.filter((ml) => nuevosTamanos[ml]).map((ml) => {
                     // Costo de los ml de esta presentación (ml × costo promedio por ml) y precio base = ese costo + el empaque.
                     const costoMl = costoMlBs === null ? null : costoMlBs * ml;
-                    const empaque = Number(nuevosTamanos[ml].empaque || 0);
+                    const empaqueElegido = empaquesDe(ml).find((e) => e.id === nuevosTamanos[ml].empaque) ?? empaquesDe(ml).find((e) => e.esEstandar);
+                    const empaque = Number(empaqueElegido?.costoBs ?? 0);
                     const precioBase = costoMl === null ? null : costoMl + empaque;
                     const precio = Number(nuevosTamanos[ml].precio || 0);
                     return (
@@ -1651,16 +1676,19 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                         <div className="field" style={{ display: "flex", alignItems: "center" }}>{ml} ML</div>
                       </div>
                       <div>
-                        <label>Empaque Bs</label>
-                        <input
+                        <label>Empaque</label>
+                        <select
                           className="field"
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={nuevosTamanos[ml].empaque}
+                          value={nuevosTamanos[ml].empaque || empaquesDe(ml).find((e) => e.esEstandar)?.id || ""}
                           onChange={(e) => setNuevosTamanos((prev) => ({ ...prev, [ml]: { ...prev[ml], empaque: e.target.value } }))}
-                          placeholder="0"
-                        />
+                        >
+                          {empaquesDe(ml).length === 0 && <option value="">Estándar · Bs 0.00</option>}
+                          {empaquesDe(ml).map((em) => (
+                            <option key={em.id} value={em.id}>
+                              {em.nombre} · Bs {Number(em.costoBs).toFixed(2)}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                       <div>
                         <label>Precio de venta Bs</label>
