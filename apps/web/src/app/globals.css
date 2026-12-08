@@ -15320,7 +15320,13 @@ input.field--sin-flechas::-webkit-inner-spin-button {
   font-variant-numeric: tabular-nums;
   opacity: 0.7;
 }
-.ing-item-ml.con-ml { opacity: 1; font-weight: 600; }
+.ing-item-ml.con-ml {
+  opacity: 1;
+  font-weight: 600;
+  color: #3ecf8e;
+  border-color: rgba(62, 207, 142, 0.5);
+  background: rgba(62, 207, 142, 0.12);
+}
 
 /* Encabezados de columna ordenables (flechas ▲▼). */
 .th-orden {
