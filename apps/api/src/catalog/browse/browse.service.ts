@@ -61,9 +61,17 @@ function hasAvailableStock(variants: RawProduct["variants"]): boolean {
 function finalizeProduct(product: RawProduct, exchangeRate: number) {
   const hasStock = hasAvailableStock(product.variants);
   const priced = withPrice(product, exchangeRate);
+  // Una variante de decants sin presentaciones activas no se muestra, y su valor de opción ("DECANTS") tampoco: sin él las tarjetas
+  // y la ficha seguirían diciendo "DECANTS" aunque ya no haya con qué venderlos.
+  const ocultas = priced.variants.filter((v) => v.unidad === UnidadVariante.ML && v.presentaciones.length === 0);
+  const valoresOcultos = new Set(ocultas.flatMap((v) => v.options.map((o) => o.optionValueId)));
+  const valoresUsados = new Set(
+    priced.variants.filter((v) => !ocultas.includes(v)).flatMap((v) => v.options.map((o) => o.optionValueId)),
+  );
   return {
     ...priced,
     hasStock,
+    variantOptionValues: priced.variantOptionValues.filter((ov) => !valoresOcultos.has(ov.id) || valoresUsados.has(ov.id)),
     variants: priced.variants
       // Una variante de decants (ml) sin presentaciones activas no se puede comprar: no se muestra.
       .filter((v) => !(v.unidad === UnidadVariante.ML && v.presentaciones.length === 0))
@@ -584,6 +592,8 @@ export class CatalogBrowseService {
               utility: true,
               discountBs: true,
               estado: true,
+              isDefault: true,
+              unidad: true,
               stock: { select: { cantidadFisica: true, cantidadReservada: true } },
             },
           },
@@ -607,11 +617,14 @@ export class CatalogBrowseService {
       // Mismo criterio que `cheapestFinalPriceBs`/`displayPrice` (frontend): la variante disponible
       // más barata, o la más barata de todas si ninguna está disponible; sin variantes, el precio del
       // producto. El techo del slider es el máximo de ESE precio entre todos los productos.
+      // La variante "por defecto" solo guarda los valores base del producto (no es una opción de compra) y los decants (ml) no son
+      // el precio del perfume: cuentan las variantes reales en frasco/pieza.
+      const reales = product.variants.filter((v) => !v.isDefault && v.unidad !== "ML");
       const candidates =
-        product.variants.length > 0
+        reales.length > 0
           ? (() => {
-              const available = product.variants.filter((v) => v.estado !== "NO_DISPONIBLE");
-              return available.length > 0 ? available : product.variants;
+              const available = reales.filter((v) => v.estado !== "NO_DISPONIBLE");
+              return available.length > 0 ? available : reales;
             })()
           : [product];
       const cheapest = Math.min(
@@ -634,9 +647,14 @@ export class CatalogBrowseService {
       flashCount,
       preventaCount,
       inStockCount,
-      maxPriceBs: maxPriceBs > 0 ? Math.max(10, Math.ceil(maxPriceBs / 10) * 10) : 0,
-      // Piso del slider: el precio más bajo de la categoría, redondeado hacia abajo a la decena (siempre por debajo del techo).
-      minPriceBs: Number.isFinite(minPriceBs) && maxPriceBs > 0 ? Math.max(0, Math.min(Math.floor(minPriceBs / 10) * 10, Math.max(10, Math.ceil(maxPriceBs / 10) * 10) - 10)) : 0,
+      // Slider de precio: del precio más bajo al más alto de la categoría (redondeados a la decena). Si todos los productos cuestan
+      // lo mismo no hay nada que filtrar: 0/0 y la web no muestra el slider.
+      ...(() => {
+        const hayRango = Number.isFinite(minPriceBs) && maxPriceBs > 0 && Math.round(minPriceBs) !== Math.round(maxPriceBs);
+        if (!hayRango) return { minPriceBs: 0, maxPriceBs: 0 };
+        const techo = Math.max(10, Math.ceil(maxPriceBs / 10) * 10);
+        return { minPriceBs: Math.max(0, Math.min(Math.floor(minPriceBs / 10) * 10, techo - 10)), maxPriceBs: techo };
+      })(),
     };
   }
 
