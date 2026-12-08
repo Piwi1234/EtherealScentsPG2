@@ -24,28 +24,11 @@ import type { Almacen, DecantDetalle, EmpaqueDecant, DecantPresentacionFila, Dec
 import { formatAtributosVisibles } from "../../../../components/proformas/AtributosVisibles";
 import { Modal } from "../../../../components/Modal";
 import { Selector } from "../../../../components/stock/ExistenciasLista";
+import { ThOrden, type Orden } from "../../../../components/stock/ThOrden";
 
 const PAGE_SIZE = 15;
 const CATALOGO_PAGE_SIZE = 15;
 const STOCK_PAGE_SIZE = 15;
-
-type Orden = { col: "producto" | "ml"; dir: "asc" | "desc" };
-
-/** Encabezado de columna ordenable: un clic ordena de menor a mayor (A-Z) y otro de mayor a menor (Z-A). */
-function ThOrden({ etiqueta, col, orden, onOrden, num, minWidth }: { etiqueta: string; col: Orden["col"]; orden: Orden; onOrden: (o: Orden) => void; num?: boolean; minWidth?: number }) {
-  const activa = orden.col === col;
-  return (
-    <th className={num ? "num" : undefined} style={minWidth ? { minWidth } : undefined} aria-sort={activa ? (orden.dir === "asc" ? "ascending" : "descending") : "none"}>
-      <button type="button" className={`th-orden${activa ? " on" : ""}`} onClick={() => onOrden({ col, dir: activa && orden.dir === "asc" ? "desc" : "asc" })}>
-        {etiqueta}
-        <span className="th-orden-flechas" aria-hidden="true">
-          <span className={activa && orden.dir === "asc" ? "on" : undefined}>▲</span>
-          <span className={activa && orden.dir === "desc" ? "on" : undefined}>▼</span>
-        </span>
-      </button>
-    </th>
-  );
-}
 
 type Pestana = "stock" | "catalogo" | "empaques" | "historial";
 type Periodo = "" | "hoy" | "7" | "30" | "mes";
@@ -370,7 +353,9 @@ export default function DecantsPage() {
     setIngBusqueda("");
     setIngCandidatos([]);
     setIngVariante(null);
-    setIngAlmacenId(fila?.almacenId ?? (almacenId || (almacenes.length === 1 ? almacenes[0].id : "")));
+    // Por defecto: el del panel o el filtro, si no «Santa Cruz», y si no el único que haya.
+    const santaCruz = almacenes.find((a) => a.nombre.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes("santa cruz"));
+    setIngAlmacenId(fila?.almacenId ?? (almacenId || santaCruz?.id || (almacenes.length === 1 ? almacenes[0].id : "")));
     if (fila) {
       // Desde el panel de un perfume: ya viene elegido, con su costo sugerido.
       getDecantCandidatos(fila.variante.product.name)
