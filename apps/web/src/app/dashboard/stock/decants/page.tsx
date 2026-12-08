@@ -353,7 +353,9 @@ export default function DecantsPage() {
     setIngBusqueda("");
     setIngCandidatos([]);
     setIngVariante(null);
-    setIngAlmacenId(fila?.almacenId ?? (almacenId || (almacenes.length === 1 ? almacenes[0].id : "")));
+    // Por defecto: el del panel o el filtro, si no «Santa Cruz», y si no el único que haya.
+    const santaCruz = almacenes.find((a) => a.nombre.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes("santa cruz"));
+    setIngAlmacenId(fila?.almacenId ?? (almacenId || santaCruz?.id || (almacenes.length === 1 ? almacenes[0].id : "")));
     if (fila) {
       // Desde el panel de un perfume: ya viene elegido, con su costo sugerido.
       getDecantCandidatos(fila.variante.product.name)
