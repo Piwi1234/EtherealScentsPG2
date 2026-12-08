@@ -599,6 +599,7 @@ export class CatalogBrowseService {
 
     let inStockCount = 0;
     let maxPriceBs = 0;
+    let minPriceBs = Infinity;
     for (const product of priced) {
       const hasStock = product.variants.some((v) => v.stock.some((s) => s.cantidadFisica - s.cantidadReservada > 0));
       if (hasStock) inStockCount++;
@@ -620,6 +621,7 @@ export class CatalogBrowseService {
         }),
       );
       if (cheapest > maxPriceBs) maxPriceBs = cheapest;
+      if (cheapest > 0 && cheapest < minPriceBs) minPriceBs = cheapest;
     }
 
     return {
@@ -633,6 +635,8 @@ export class CatalogBrowseService {
       preventaCount,
       inStockCount,
       maxPriceBs: maxPriceBs > 0 ? Math.max(10, Math.ceil(maxPriceBs / 10) * 10) : 0,
+      // Piso del slider: el precio más bajo de la categoría, redondeado hacia abajo a la decena (siempre por debajo del techo).
+      minPriceBs: Number.isFinite(minPriceBs) && maxPriceBs > 0 ? Math.max(0, Math.min(Math.floor(minPriceBs / 10) * 10, Math.max(10, Math.ceil(maxPriceBs / 10) * 10) - 10)) : 0,
     };
   }
 

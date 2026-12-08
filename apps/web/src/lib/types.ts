@@ -505,6 +505,8 @@ export type CategoryAggregates = {
   preventaCount: number;
   inStockCount: number;
   maxPriceBs: number;
+  /** Piso del slider de precio: el precio más bajo de la categoría (redondeado a la decena hacia abajo). */
+  minPriceBs: number;
 };
 
 export type ExchangeRateResponse = { exchangeRate: number };

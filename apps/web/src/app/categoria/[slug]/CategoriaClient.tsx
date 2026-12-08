@@ -363,10 +363,12 @@ export function CategoriaClient({
   // Techo del slider de precio: precio más alto entre los productos de la categoría, ya calculado
   // por el backend (ver getCategoryAggregates) sobre el total real, no sobre una muestra.
   const priceBoundsMax = aggregates?.maxPriceBs ?? 0;
+  // Piso del slider: el precio más bajo de la categoría (no 0).
+  const priceBoundsMin = Math.min(aggregates?.minPriceBs ?? 0, Math.max(0, priceBoundsMax - 1));
 
   useEffect(() => {
-    if (priceBoundsMax > 0) setPriceRange([0, priceBoundsMax]);
-  }, [priceBoundsMax]);
+    if (priceBoundsMax > 0) setPriceRange([priceBoundsMin, priceBoundsMax]);
+  }, [priceBoundsMin, priceBoundsMax]);
 
   // Cada handler de filtro vuelve a la página 1 en el mismo evento que cambia el filtro (no en un
   // efecto aparte) — así React junta los dos `setState` en un solo render y el fetch de productos
@@ -427,7 +429,7 @@ export function CategoriaClient({
 
   function handlePriceMaxChange(value: number) {
     setPriceRange((prev) => {
-      const min = prev ? prev[0] : 0;
+      const min = prev ? prev[0] : priceBoundsMin;
       return [min, Math.max(value, min)];
     });
   }
@@ -439,7 +441,7 @@ export function CategoriaClient({
 
   function clearPriceFilter() {
     setPriceApplied(null);
-    setPriceRange(priceBoundsMax > 0 ? [0, priceBoundsMax] : null);
+    setPriceRange(priceBoundsMax > 0 ? [priceBoundsMin, priceBoundsMax] : null);
     setPageNumber(1);
   }
 
@@ -451,7 +453,7 @@ export function CategoriaClient({
     setOfertasOr(false);
     setCombosOnly(false);
     setInStockOnly(false);
-    setPriceRange(priceBoundsMax > 0 ? [0, priceBoundsMax] : null);
+    setPriceRange(priceBoundsMax > 0 ? [priceBoundsMin, priceBoundsMax] : null);
     setPriceApplied(null);
     setBrandFilters([]);
     setAttributeFilters({});
@@ -580,6 +582,7 @@ export function CategoriaClient({
 
   const filterGroupsProps = {
     resetKey: slug,
+    priceBoundsMin,
     priceBoundsMax,
     priceRange,
     priceApplied,
@@ -844,6 +847,7 @@ type FilterGroupsProps = {
    * (Subcategoría/Atributos/Marca) para que su texto de búsqueda y "mostrar más" arranquen frescos
    * al navegar a otra categoría. */
   resetKey: string;
+  priceBoundsMin: number;
   priceBoundsMax: number;
   priceRange: PriceRange | null;
   priceApplied: PriceRange | null;
@@ -889,6 +893,7 @@ type FilterGroupsProps = {
  * "Mostrar más/menos" — ver `FilterOptionList`. */
 function FilterGroups({
   resetKey,
+  priceBoundsMin,
   priceBoundsMax,
   priceRange,
   priceApplied,
@@ -948,15 +953,15 @@ function FilterGroups({
               <div
                 className="landing-price-slider-fill"
                 style={{
-                  left: `${(priceRange[0] / priceBoundsMax) * 100}%`,
-                  right: `${100 - (priceRange[1] / priceBoundsMax) * 100}%`,
+                  left: `${((priceRange[0] - priceBoundsMin) / (priceBoundsMax - priceBoundsMin)) * 100}%`,
+                  right: `${100 - ((priceRange[1] - priceBoundsMin) / (priceBoundsMax - priceBoundsMin)) * 100}%`,
                 }}
               />
             </div>
             <input
               type="range"
               className="landing-price-slider-input"
-              min={0}
+              min={priceBoundsMin}
               max={priceBoundsMax}
               value={priceRange[0]}
               onChange={(e) => onPriceMinChange(Number(e.target.value))}
@@ -965,7 +970,7 @@ function FilterGroups({
             <input
               type="range"
               className="landing-price-slider-input"
-              min={0}
+              min={priceBoundsMin}
               max={priceBoundsMax}
               value={priceRange[1]}
               onChange={(e) => onPriceMaxChange(Number(e.target.value))}
