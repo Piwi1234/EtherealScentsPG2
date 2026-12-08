@@ -6,6 +6,7 @@ import { SeguimientoFiltros } from "../../../components/proformas/SeguimientoFil
 import { SeguimientoExportarBoton } from "../../../components/proformas/SeguimientoExportarBoton";
 import { SeguimientoPendienteTable } from "../../../components/proformas/SeguimientoPendienteTable";
 import { SeguimientoStockTable } from "../../../components/proformas/SeguimientoStockTable";
+import type { OrdenSeguimiento } from "../../../components/proformas/ThOrdenLink";
 import { SeguimientoSolicitudTable } from "../../../components/proformas/SeguimientoSolicitudTable";
 
 const PAGE_SIZE = 20;
@@ -13,7 +14,7 @@ const PAGE_SIZE = 20;
 export default async function SeguimientoPage({
   searchParams,
 }: {
-  searchParams: Promise<{ vista?: string; estado?: string; empresaId?: string; categoryId?: string; clienteId?: string; search?: string; page?: string }>;
+  searchParams: Promise<{ vista?: string; estado?: string; empresaId?: string; categoryId?: string; clienteId?: string; search?: string; orden?: string; dir?: string; page?: string }>;
 }) {
   const params = await searchParams;
   const vista: "pedidos" | "stock" | "solicitudes" = params.vista === "stock" ? "stock" : params.vista === "solicitudes" ? "solicitudes" : "pedidos";
@@ -26,6 +27,17 @@ export default async function SeguimientoPage({
   if (params.categoryId) qs.set("categoryId", params.categoryId);
   if (vista === "pedidos" && params.clienteId) qs.set("clienteId", params.clienteId);
   if (params.search?.trim()) qs.set("search", params.search.trim());
+  // Filtros actuales (sin orden ni página): sobre esto arman su enlace los encabezados ordenables.
+  const baseQuery = qs.toString();
+  const orden: OrdenSeguimiento = {
+    col: params.orden === "fecha" || params.orden === "producto" || params.orden === "cantidad" ? params.orden : "marca",
+    dir: params.dir === "desc" ? "desc" : "asc",
+  };
+  // Sin orden elegido, el de siempre: marca y producto (A-Z).
+  if (params.orden) {
+    qs.set("orden", orden.col);
+    qs.set("dir", orden.dir);
+  }
   qs.set("page", String(currentPage));
 
   const apiQs = new URLSearchParams(qs);
@@ -141,9 +153,9 @@ export default async function SeguimientoPage({
 
       {error && <p className="error-text">{error}</p>}
 
-      {!error && vista === "pedidos" && pedidos && <SeguimientoPendienteTable lineas={pedidos.items} />}
-      {!error && vista === "solicitudes" && solicitudes && <SeguimientoSolicitudTable lineas={solicitudes.items} />}
-      {!error && vista === "stock" && stock && <SeguimientoStockTable lineas={stock.items} />}
+      {!error && vista === "pedidos" && pedidos && <SeguimientoPendienteTable lineas={pedidos.items} orden={orden} baseQuery={baseQuery} />}
+      {!error && vista === "solicitudes" && solicitudes && <SeguimientoSolicitudTable lineas={solicitudes.items} orden={orden} baseQuery={baseQuery} />}
+      {!error && vista === "stock" && stock && <SeguimientoStockTable lineas={stock.items} orden={orden} baseQuery={baseQuery} />}
 
       {!error && data && totalPages > 1 && (
         <div className="pagination">

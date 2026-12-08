@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ApiError, desvincularPedido, getComprasCandidatas, reservarTodoElStockLibre, vincularPedido } from "../../lib/api";
 import { CompraChip, EnviosChips, NotaChip, enviosDeItems } from "./CodigosCompraEnvio";
 import { CrearComprasModal } from "./CrearComprasModal";
+import { ThOrdenLink, type OrdenSeguimiento } from "./ThOrdenLink";
 import type { CompraCandidata, SeguimientoLinea } from "../../lib/types";
 import { Modal } from "../Modal";
 import { formatAtributosVisibles } from "./AtributosVisibles";
@@ -133,7 +134,7 @@ function LigarCompraModal({ linea, onClose, onSaved }: { linea: SeguimientoLinea
  * compra y el envío que los cubren. No hay botones de "marcar comprado/enviado": el estado avanza solo a
  * medida que la compra se aprueba, entra a un envío y el envío sale.
  */
-export function SeguimientoPendienteTable({ lineas }: { lineas: SeguimientoLinea[] }) {
+export function SeguimientoPendienteTable({ lineas, orden, baseQuery }: { lineas: SeguimientoLinea[]; orden: OrdenSeguimiento; baseQuery: string }) {
   const router = useRouter();
   const [ligando, setLigando] = useState<SeguimientoLinea | null>(null);
   const [error, setError] = useState("");
@@ -225,12 +226,12 @@ export function SeguimientoPendienteTable({ lineas }: { lineas: SeguimientoLinea
                   />
                 )}
               </th>
-              <th>Fecha</th>
+              <ThOrdenLink etiqueta="Fecha" col="fecha" orden={orden} baseQuery={baseQuery} />
               <th>Nota</th>
               <th>Cliente</th>
-              <th>Marca</th>
-              <th style={{ minWidth: 220 }}>Producto</th>
-              <th className="num">Cant.</th>
+              <ThOrdenLink etiqueta="Marca" col="marca" orden={orden} baseQuery={baseQuery} />
+              <ThOrdenLink etiqueta="Producto" col="producto" orden={orden} baseQuery={baseQuery} minWidth={220} />
+              <ThOrdenLink etiqueta="Cant." col="cantidad" orden={orden} baseQuery={baseQuery} num />
               <th>Estado</th>
               <th className="num">Precio compra</th>
               <th>Compra</th>

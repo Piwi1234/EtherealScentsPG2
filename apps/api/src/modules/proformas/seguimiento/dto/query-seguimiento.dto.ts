@@ -38,6 +38,16 @@ export class QuerySeguimientoDto {
   @IsString()
   search?: string;
 
+  @ApiPropertyOptional({ enum: ["fecha", "marca", "producto", "cantidad"], description: "Columna por la que se ordena. Por defecto, marca y producto (A-Z)." })
+  @IsOptional()
+  @IsIn(["fecha", "marca", "producto", "cantidad"])
+  orden?: "fecha" | "marca" | "producto" | "cantidad";
+
+  @ApiPropertyOptional({ enum: ["asc", "desc"], default: "asc" })
+  @IsOptional()
+  @IsIn(["asc", "desc"])
+  dir?: "asc" | "desc";
+
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()
   @Type(() => Number)
