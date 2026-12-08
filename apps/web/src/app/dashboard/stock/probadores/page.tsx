@@ -6,8 +6,9 @@ import type { Almacen, MovimientoProbador, Page, ProbadorResumen, ProbadoresResp
 import { formatAtributosVisibles } from "../../../../components/proformas/AtributosVisibles";
 import { Modal } from "../../../../components/Modal";
 import { Selector } from "../../../../components/stock/ExistenciasLista";
+import { ThOrden, type Orden } from "../../../../components/stock/ThOrden";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 15;
 
 function formatDateTime(value: string): string {
   return new Date(value).toLocaleString("es-VE", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -96,6 +97,8 @@ export default function ProbadoresPage() {
   const [bajando, setBajando] = useState(false);
 
   const [marcaId, setMarcaId] = useState("");
+  const [orden, setOrden] = useState<Orden>({ col: "producto", dir: "asc" });
+  const [paginaStock, setPaginaStock] = useState(1);
 
   // Pasar probadores a decant (ml).
   const [decant, setDecant] = useState<ProbadorResumen | null>(null);
@@ -131,6 +134,9 @@ export default function ProbadoresPage() {
   useEffect(() => {
     cargar();
   }, [cargar]);
+
+  // Al cambiar los filtros se vuelve a la primera página.
+  useEffect(() => setPaginaStock(1), [almacenId, marcaId, buscar, filtroSaldo]);
 
   function abrirBaja(fila: ProbadorResumen) {
     setBaja(fila);
@@ -207,7 +213,15 @@ export default function ProbadoresPage() {
     }
   }
 
-  const filas = (resumen?.items ?? []).filter((r) => filtroSaldo !== "AGOTADOS" || r.saldo <= 0);
+  const sentido = orden.dir === "desc" ? -1 : 1;
+  const porNombre = (a: ProbadorResumen, b: ProbadorResumen) => a.variante.product.name.localeCompare(b.variante.product.name, "es", { sensitivity: "base" });
+  const filas = (resumen?.items ?? [])
+    .filter((r) => filtroSaldo !== "AGOTADOS" || r.saldo <= 0)
+    // Por producto (A-Z por defecto) o por los que quedan (saldo).
+    .sort((a, b) => (orden.col === "ml" ? (a.saldo - b.saldo) * sentido || porNombre(a, b) : porNombre(a, b) * sentido || a.almacen.nombre.localeCompare(b.almacen.nombre)));
+  const paginasStock = Math.max(1, Math.ceil(filas.length / PAGE_SIZE));
+  const paginaStockActual = Math.min(paginaStock, paginasStock);
+  const filasPagina = filas.slice((paginaStockActual - 1) * PAGE_SIZE, paginaStockActual * PAGE_SIZE);
   const totalPaginas = movs ? Math.max(1, Math.ceil(movs.total / movs.pageSize)) : 1;
 
   if (error) {
@@ -308,19 +322,19 @@ export default function ProbadoresPage() {
                 <table className="table table-minimal table-compact table-cards">
                   <thead>
                     <tr>
-                      <th style={{ minWidth: 220 }}>Producto</th>
+                      <ThOrden etiqueta="Producto" col="producto" orden={orden} onOrden={setOrden} minWidth={220} />
                       <th>Almacén</th>
                       <th className="num">Convertidos</th>
                       <th className="num">Bajas</th>
                       <th className="num">A decant</th>
-                      <th>Quedan</th>
+                      <ThOrden etiqueta="Quedan" col="ml" orden={orden} onOrden={setOrden} />
                       <th className="num">Costo conv.</th>
                       <th>Último mov.</th>
                       <th></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filas.map((r) => (
+                    {filasPagina.map((r) => (
                       <tr key={`${r.varianteId}-${r.almacenId}`}>
                         <td className="cell-primary">
                           {r.variante.product.brand && <div className="cell-muted" style={{ fontSize: 11.5, fontWeight: 400 }}>{r.variante.product.brand.name}</div>}
@@ -359,6 +373,19 @@ export default function ProbadoresPage() {
                   </tbody>
                 </table>
               </div>
+            </div>
+          )}
+          {filas.length > PAGE_SIZE && (
+            <div className="pagination">
+              <button type="button" className={`pagination-btn${paginaStockActual <= 1 ? " disabled" : ""}`} disabled={paginaStockActual <= 1} onClick={() => setPaginaStock(paginaStockActual - 1)}>
+                ← Anterior
+              </button>
+              <span className="pagination-info">
+                Página {paginaStockActual} de {paginasStock}
+              </span>
+              <button type="button" className={`pagination-btn${paginaStockActual >= paginasStock ? " disabled" : ""}`} disabled={paginaStockActual >= paginasStock} onClick={() => setPaginaStock(paginaStockActual + 1)}>
+                Siguiente →
+              </button>
             </div>
           )}
           <p className="cell-muted" style={{ fontSize: 12, margin: "10px 0 0" }}>
