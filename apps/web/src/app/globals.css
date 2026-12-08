@@ -15346,3 +15346,10 @@ input.field--sin-flechas::-webkit-inner-spin-button {
 .th-orden-flechas .on { color: var(--color-accent, currentColor); opacity: 1; }
 .th-orden.on .th-orden-flechas { opacity: 1; }
 .th-orden:hover .th-orden-flechas { opacity: 1; }
+
+/* Los precios de las tarjetas quedan alineados al pie: con o sin etiqueta «También en decants», atributos de una o dos líneas
+   o precio con oferta, todos caen en la misma línea de la fila (la tarjeta ocupa todo el alto de la celda del grid). */
+.landing-product-body > .landing-product-price,
+.landing-product-body > .landing-product-price-soldout {
+  margin-top: auto;
+}
