@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, desvincularLineaSolicitud } from "../../lib/api";
+import { ThOrdenLink, type OrdenSeguimiento } from "./ThOrdenLink";
 import type { SolicitudLineaSeguimiento } from "../../lib/types";
 import { CompraChip, EnviosChips, NotaChip, enviosDeItems } from "./CodigosCompraEnvio";
 import { CrearComprasModal } from "./CrearComprasModal";
@@ -25,7 +26,7 @@ function atributosLabel(variante: SolicitudLineaSeguimiento["variante"]): string
  * Stock solicitado: las líneas de solicitudes de stock abiertas que todavía no llegaron, con el estado de la
  * compra y el envío que las cubren. Se compran con "Crear compras" (una nota por proveedor).
  */
-export function SeguimientoSolicitudTable({ lineas }: { lineas: SolicitudLineaSeguimiento[] }) {
+export function SeguimientoSolicitudTable({ lineas, orden, baseQuery }: { lineas: SolicitudLineaSeguimiento[]; orden: OrdenSeguimiento; baseQuery: string }) {
   const router = useRouter();
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
   const [creando, setCreando] = useState(false);
@@ -88,12 +89,12 @@ export function SeguimientoSolicitudTable({ lineas }: { lineas: SolicitudLineaSe
                   />
                 )}
               </th>
-              <th>Fecha</th>
+              <ThOrdenLink etiqueta="Fecha" col="fecha" orden={orden} baseQuery={baseQuery} />
               <th>Solicitud</th>
               <th>Solicitó</th>
-              <th>Marca</th>
-              <th style={{ minWidth: 220 }}>Producto</th>
-              <th className="num">Cant.</th>
+              <ThOrdenLink etiqueta="Marca" col="marca" orden={orden} baseQuery={baseQuery} />
+              <ThOrdenLink etiqueta="Producto" col="producto" orden={orden} baseQuery={baseQuery} minWidth={220} />
+              <ThOrdenLink etiqueta="Cant." col="cantidad" orden={orden} baseQuery={baseQuery} num />
               <th>Estado</th>
               <th className="num">Precio compra</th>
               <th>Compra</th>

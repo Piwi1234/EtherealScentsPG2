@@ -1,4 +1,5 @@
 import { CompraChip, EnviosChips } from "./CodigosCompraEnvio";
+import { ThOrdenLink, type OrdenSeguimiento } from "./ThOrdenLink";
 import type { SeguimientoStockLinea } from "../../lib/types";
 import { formatAtributosVisibles } from "./AtributosVisibles";
 import { LABELS_STOCK } from "./seguimiento-estados";
@@ -15,7 +16,7 @@ function atributosLabel(variante: SeguimientoStockLinea["variante"]): string | n
 }
 
 /** Stock en compra: lo comprado en compras aprobadas que no está ligado a ninguna venta y todavía no llegó. */
-export function SeguimientoStockTable({ lineas }: { lineas: SeguimientoStockLinea[] }) {
+export function SeguimientoStockTable({ lineas, orden, baseQuery }: { lineas: SeguimientoStockLinea[]; orden: OrdenSeguimiento; baseQuery: string }) {
   if (lineas.length === 0) {
     return <p className="cell-muted">No hay stock en compra pendiente de recibir con estos filtros.</p>;
   }
@@ -25,12 +26,12 @@ export function SeguimientoStockTable({ lineas }: { lineas: SeguimientoStockLine
       <table className="table table-minimal table-compact">
         <thead>
           <tr>
-            <th>Fecha</th>
+            <ThOrdenLink etiqueta="Fecha" col="fecha" orden={orden} baseQuery={baseQuery} />
             <th>Compra</th>
             <th>Proveedor</th>
-            <th>Marca</th>
-            <th style={{ minWidth: 220 }}>Producto</th>
-            <th className="num">Cant.</th>
+            <ThOrdenLink etiqueta="Marca" col="marca" orden={orden} baseQuery={baseQuery} />
+            <ThOrdenLink etiqueta="Producto" col="producto" orden={orden} baseQuery={baseQuery} minWidth={220} />
+            <ThOrdenLink etiqueta="Cant." col="cantidad" orden={orden} baseQuery={baseQuery} num />
             <th>Estado</th>
             <th>Envío</th>
           </tr>

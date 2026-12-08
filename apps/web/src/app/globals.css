@@ -15340,6 +15340,7 @@ input.field--sin-flechas::-webkit-inner-spin-button {
   font: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
+  text-decoration: none;
   cursor: pointer;
 }
 .th-orden-flechas { display: inline-flex; flex-direction: column; font-size: 7px; line-height: 7px; opacity: 0.45; }

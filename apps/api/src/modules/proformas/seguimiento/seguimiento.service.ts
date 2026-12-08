@@ -105,6 +105,16 @@ const ordenMarcaProducto: Prisma.ProductVariantOrderByWithRelationInput[] = [
   { variantCode: "asc" },
 ];
 
+type OrdenSeguimiento = { orden?: "fecha" | "marca" | "producto" | "cantidad"; dir?: "asc" | "desc" };
+
+/** Orden por variante según la columna elegida (el sentido aplica solo a la columna principal; el resto desempata A-Z). */
+function ordenVariante({ orden, dir }: OrdenSeguimiento): Prisma.ProductVariantOrderByWithRelationInput[] {
+  const d = dir === "desc" ? "desc" : "asc";
+  if (orden === "marca") return [{ product: { brand: { nameSearch: d } } }, { product: { nameSearch: "asc" } }, { variantCode: "asc" }];
+  if (orden === "producto") return [{ product: { nameSearch: d } }, { product: { brand: { nameSearch: "asc" } } }, { variantCode: "asc" }];
+  return ordenMarcaProducto;
+}
+
 @Injectable()
 export class SeguimientoService {
   constructor(
@@ -163,10 +173,14 @@ export class SeguimientoService {
     });
 
     // Por marca y producto (alfabético), y dentro de cada producto de la más antigua a la más nueva.
-    const orderBy: Prisma.ProformaDetalleAsignacionOrderByWithRelationInput[] = [
-      ...ordenMarcaProducto.map((o) => ({ proformaDetalle: { variante: o } })),
-      { proformaDetalle: { proforma: { fecha: "asc" } } },
-    ];
+    const d = query.dir === "desc" ? "desc" : "asc";
+    const porVariante = ordenVariante(query).map((o) => ({ proformaDetalle: { variante: o } }));
+    const orderBy: Prisma.ProformaDetalleAsignacionOrderByWithRelationInput[] =
+      query.orden === "fecha"
+        ? [{ proformaDetalle: { proforma: { fecha: d } } }, ...porVariante]
+        : query.orden === "cantidad"
+          ? [{ cantidad: d }, ...porVariante]
+          : [...porVariante, { proformaDetalle: { proforma: { fecha: "asc" } } }];
 
     // "Comprado", "Recogido" y "Enviado" dependen de cuánto se recogió/envió (se reparte entre los vínculos de la
     // línea de compra), así que para esos filtros se calcula en memoria y se pagina después.
@@ -208,7 +222,10 @@ export class SeguimientoService {
     // acá y se pagina después.
     const rows = await this.prisma.proformaDetalle.findMany({
       where,
-      orderBy: [...ordenMarcaProducto.map((o) => ({ variante: o })), { proforma: { fecha: "asc" } }],
+      orderBy:
+        query.orden === "fecha"
+          ? [{ proforma: { fecha: query.dir === "desc" ? "desc" : "asc" } }, ...ordenMarcaProducto.map((o) => ({ variante: o }))]
+          : [...ordenVariante(query).map((o) => ({ variante: o })), { proforma: { fecha: "asc" } }],
       select: {
         id: true,
         cantidad: true,
@@ -239,6 +256,9 @@ export class SeguimientoService {
       })
       .filter((r) => r.cantidad > 0)
       .filter((r) => !query.estado || r.estadoStock === query.estado);
+
+    // La cantidad es la parte libre (calculada acá): se ordena en memoria; el sort es estable, así que empatan por marca y producto.
+    if (query.orden === "cantidad") conLibre.sort((a, b) => (a.cantidad - b.cantidad) * (query.dir === "desc" ? -1 : 1));
 
     const items = conLibre.slice(skip, skip + take);
     const total = conLibre.length;
@@ -464,7 +484,14 @@ export class SeguimientoService {
         },
       },
     } satisfies Prisma.SolicitudStockLineaInclude;
-    const orderBy: Prisma.SolicitudStockLineaOrderByWithRelationInput[] = [...ordenMarcaProducto.map((o) => ({ variante: o })), { createdAt: "asc" }];
+    const d = query.dir === "desc" ? "desc" : "asc";
+    const porVariante = ordenVariante(query).map((o) => ({ variante: o }));
+    const orderBy: Prisma.SolicitudStockLineaOrderByWithRelationInput[] =
+      query.orden === "fecha"
+        ? [{ solicitud: { createdAt: d } }, ...porVariante]
+        : query.orden === "cantidad"
+          ? [{ cantidad: d }, ...porVariante]
+          : [...porVariante, { createdAt: "asc" }];
     type LineaSol = Prisma.SolicitudStockLineaGetPayload<{ include: typeof include }>;
     const decorar = (l: LineaSol) => {
       const recogidas = l.compraDetalle ? recogidasDeEnlace(l.compraDetalle, l.id) : 0;
