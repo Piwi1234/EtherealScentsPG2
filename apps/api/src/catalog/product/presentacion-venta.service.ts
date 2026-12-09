@@ -33,6 +33,16 @@ export class PresentacionVentaService {
     if (!empaque.activo) throw new BadRequestException("Ese empaque está desactivado.");
   }
 
+  /** El descuento no puede superar el precio; sin descuento no tiene sentido un temporizador. */
+  private validarDescuento(precioVentaBs: number, descuentoBs: number | undefined, ofertaFlashHasta: string | null | undefined) {
+    if ((descuentoBs ?? 0) > precioVentaBs) {
+      throw new BadRequestException("El descuento no puede ser mayor que el precio de la presentación.");
+    }
+    if (ofertaFlashHasta && !(descuentoBs && descuentoBs > 0)) {
+      throw new BadRequestException("El temporizador necesita un descuento mayor a 0.");
+    }
+  }
+
   async findAll(varianteId: string) {
     await this.assertVarianteFraccionable(varianteId);
     const filas = await this.prisma.presentacionVenta.findMany({ where: { varianteId }, orderBy: { cantidadMl: "asc" }, include: { empaque: empaqueSelect } });
@@ -45,8 +55,16 @@ export class PresentacionVentaService {
       // Sin empaque elegido, el estándar de ese tamaño.
       const empaqueId = dto.empaqueId ?? (await empaqueEstandar(this.prisma, dto.cantidadMl)).id;
       if (dto.empaqueId) await this.assertEmpaqueDeTamano(dto.empaqueId, dto.cantidadMl);
+      this.validarDescuento(dto.precioVentaBs, dto.descuentoBs, dto.ofertaFlashHasta);
       const creada = await this.prisma.presentacionVenta.create({
-        data: { varianteId, cantidadMl: dto.cantidadMl, precioVentaBs: dto.precioVentaBs, empaqueId },
+        data: {
+          varianteId,
+          cantidadMl: dto.cantidadMl,
+          precioVentaBs: dto.precioVentaBs,
+          descuentoBs: dto.descuentoBs ?? 0,
+          ofertaFlashHasta: dto.ofertaFlashHasta ? new Date(dto.ofertaFlashHasta) : null,
+          empaqueId,
+        },
         include: { empaque: empaqueSelect },
       });
       return conCostoEmpaque(creada);
@@ -62,9 +80,21 @@ export class PresentacionVentaService {
     }
     try {
       if (dto.empaqueId) await this.assertEmpaqueDeTamano(dto.empaqueId, existing.cantidadMl);
+      // Valores resultantes (lo que llega pisa lo guardado): se valida la combinación final, no solo lo enviado.
+      const precio = dto.precioVentaBs ?? Number(existing.precioVentaBs);
+      const descuento = dto.descuentoBs ?? Number(existing.descuentoBs);
+      const flash = dto.ofertaFlashHasta === undefined ? existing.ofertaFlashHasta?.toISOString() : dto.ofertaFlashHasta;
+      this.validarDescuento(precio, descuento, flash);
       const actualizada = await this.prisma.presentacionVenta.update({
         where: { id },
-        data: { precioVentaBs: dto.precioVentaBs, empaqueId: dto.empaqueId, activo: dto.activo },
+        data: {
+          precioVentaBs: dto.precioVentaBs,
+          descuentoBs: dto.descuentoBs,
+          // Sin descuento, el temporizador no tiene sentido: se limpia.
+          ofertaFlashHasta: descuento > 0 ? (dto.ofertaFlashHasta === undefined ? undefined : dto.ofertaFlashHasta ? new Date(dto.ofertaFlashHasta) : null) : null,
+          empaqueId: dto.empaqueId,
+          activo: dto.activo,
+        },
         include: { empaque: empaqueSelect },
       });
       return conCostoEmpaque(actualizada);

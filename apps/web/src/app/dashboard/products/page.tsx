@@ -905,6 +905,7 @@ export default function ProductsPage() {
                               disponible={(selectedVariant ? stockByProduct[product.id]?.variantes[selectedVariant.id]?.disponible : stockByProduct[product.id]?.disponible) ?? 0}
                               reservado={(selectedVariant ? stockByProduct[product.id]?.variantes[selectedVariant.id]?.reservado : stockByProduct[product.id]?.reservado) ?? 0}
                               transito={(selectedVariant ? stockByProduct[product.id]?.variantes[selectedVariant.id]?.disponibleTransito : stockByProduct[product.id]?.disponibleTransito) ?? 0}
+                              sinTransito={esMl}
                             />
                           </td>
                           <td>
@@ -945,7 +946,7 @@ export default function ProductsPage() {
                               <td className="num"><span className="cell-muted">—</span></td>
                               <td className="num cell-primary final-bs-col">
                                 {presentacion ? (
-                                  <><span className="unit">Bs</span> {Number(presentacion.precioVentaBs).toFixed(2)}</>
+                                  <><span className="unit">Bs</span> {Number(presentacion.precioFinalBs ?? presentacion.precioVentaBs).toFixed(2)}</>
                                 ) : (
                                   <span className="cell-muted">—</span>
                                 )}

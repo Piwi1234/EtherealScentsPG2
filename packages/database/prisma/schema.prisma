@@ -677,6 +677,11 @@ model PresentacionVenta {
   variante      ProductVariant @relation(fields: [varianteId], references: [id], onDelete: Restrict)
   cantidadMl    Int            @map("cantidad_ml")
   precioVentaBs Decimal        @map("precio_venta_bs") @db.Decimal(12, 2)
+  // Descuento en Bs de esta presentación (se resta del precio de venta) y, opcionalmente, hasta cuándo vale (UTC). Se maneja a mano por
+  // presentación (las campañas masivas no lo tocan). Al vencerse, un sweep en cada lectura del catálogo lo pone en 0 y quita la fecha
+  // (ver expireFlashOffers); solo se muestra en la web pública de decants y en las ventas.
+  descuentoBs      Decimal   @default(0) @map("descuento_bs") @db.Decimal(12, 2)
+  ofertaFlashHasta DateTime? @map("oferta_flash_hasta")
   // Empaque de UNA presentación (frasquito, caja, etiqueta): su costo vive en el empaque (se configura una sola vez en la página de
   // Decants) y se suma al costo de la venta junto con los ml consumidos (ver margenBruto en dashboard.service.ts). La columna vieja
   // `costo_empaque_bs` ya no se lee ni se escribe (EN DESUSO: se elimina en un deploy posterior).

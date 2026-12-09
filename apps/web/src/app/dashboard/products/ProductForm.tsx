@@ -230,6 +230,15 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
   const [variantFlashError, setVariantFlashError] = useState("");
   const [variantFlashSubmitting, setVariantFlashSubmitting] = useState(false);
 
+  // Descuento por presentación de decant (monto en Bs + temporizador opcional) — modal aparte, encima del de Presentaciones.
+  const [descPresentacion, setDescPresentacion] = useState<PresentacionVenta | null>(null);
+  const [descValor, setDescValor] = useState("");
+  const [descMode, setDescMode] = useState<"none" | "exact" | "endOfDay">("none");
+  const [descDate, setDescDate] = useState("");
+  const [descTime, setDescTime] = useState("20:00");
+  const [descError, setDescError] = useState("");
+  const [descSubmitting, setDescSubmitting] = useState(false);
+
   const rootCategoryOptions = categories.filter((cat) => cat.parentId === null);
   const subCategoryOptions = categories.filter((cat) => cat.parentId === rootCategoryId);
 
@@ -664,6 +673,58 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
       setPresentacionError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
     }
     loadPresentaciones(presentacionesVarianteId);
+  }
+
+  /** Descuento que vale ahora en una presentación (0 si no tiene o ya venció). */
+  function descuentoVigente(p: PresentacionVenta): number {
+    const d = Number(p.descuentoBs ?? 0);
+    if (!(d > 0)) return 0;
+    if (p.ofertaFlashHasta && new Date(p.ofertaFlashHasta).getTime() <= Date.now()) return 0;
+    return d;
+  }
+
+  function openDescuento(p: PresentacionVenta) {
+    const parts = p.ofertaFlashHasta ? utcIsoToGmt4Parts(p.ofertaFlashHasta) : null;
+    setDescPresentacion(p);
+    setDescValor(Number(p.descuentoBs ?? 0) > 0 ? String(Number(p.descuentoBs)) : "");
+    setDescMode(!parts ? "none" : parts.time === "23:59" ? "endOfDay" : "exact");
+    setDescDate(parts?.date ?? todayInGmt4());
+    setDescTime(parts?.time ?? "20:00");
+    setDescError("");
+  }
+
+  async function handleSaveDescuento() {
+    if (!descPresentacion || !presentacionesVarianteId) return;
+    const valor = descValor.trim() === "" ? 0 : Number(descValor);
+    if (!Number.isFinite(valor) || valor < 0) {
+      setDescError("El descuento tiene que ser un monto en Bs (0 o más).");
+      return;
+    }
+    if (valor > Number(descPresentacion.precioVentaBs)) {
+      setDescError(`El descuento no puede ser mayor que el precio (Bs ${Number(descPresentacion.precioVentaBs).toFixed(2)}).`);
+      return;
+    }
+    if (valor > 0 && descMode !== "none" && !descDate) {
+      setDescError("Elegí una fecha.");
+      return;
+    }
+    if (valor > 0 && descMode === "exact" && !descTime) {
+      setDescError("Elegí una hora.");
+      return;
+    }
+    const ofertaFlashHasta =
+      valor === 0 || descMode === "none" ? null : descMode === "endOfDay" ? gmt4ToUtcIso(descDate, "23:59", 59) : gmt4ToUtcIso(descDate, descTime);
+    setDescSubmitting(true);
+    setDescError("");
+    try {
+      await updatePresentacion(descPresentacion.id, { descuentoBs: valor, ofertaFlashHasta });
+      setDescPresentacion(null);
+      loadPresentaciones(presentacionesVarianteId);
+    } catch (e) {
+      setDescError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
+    } finally {
+      setDescSubmitting(false);
+    }
   }
 
   /** Empaques activos de un tamaño (más el actual de la presentación aunque esté desactivado), el estándar primero. */
@@ -1565,6 +1626,7 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                   <tr>
                     <th>Presentación</th>
                     <th className="num">Precio Bs</th>
+                    <th className="num">Descuento</th>
                     <th className="num">Empaque Bs</th>
                     <th className="num">Costo Bs</th>
                     <th className="num">Margen Bs</th>
@@ -1574,9 +1636,10 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                 <tbody>
                   {presentaciones.map((p) => {
                     const costo = costoMlBs === null ? null : costoMlBs * p.cantidadMl + Number(p.costoEmpaqueBs);
-                    const margen = costo === null ? null : Number(p.precioVentaBs) - costo;
+                    const descuento = descuentoVigente(p);
+                    const margen = costo === null ? null : Number(p.precioVentaBs) - descuento - costo;
                     return (
-                      <tr key={`${p.id}-${p.precioVentaBs}-${p.costoEmpaqueBs}`} style={p.activo ? undefined : { opacity: 0.5 }}>
+                      <tr key={`${p.id}-${p.precioVentaBs}-${p.costoEmpaqueBs}-${p.descuentoBs}-${p.ofertaFlashHasta}`} style={p.activo ? undefined : { opacity: 0.5 }}>
                         <td>
                           {p.cantidadMl} ML
                           {!p.activo && <span className="badge badge-muted" style={{ marginLeft: 8 }}>Inactiva</span>}
@@ -1591,6 +1654,11 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
                             disabled={!p.activo}
                             onBlur={(e) => handleUpdatePresentacionPrecio(p, e.target.value)}
                           />
+                        </td>
+                        <td className="num">
+                          <button type="button" className="link-button" disabled={!p.activo} onClick={() => openDescuento(p)}>
+                            {descuento > 0 ? `− Bs ${descuento.toFixed(2)}${p.ofertaFlashHasta ? " ⚡" : ""}` : "Agregar"}
+                          </button>
                         </td>
                         <td className="num">
                           <select
@@ -1630,7 +1698,7 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
               <p className="cell-muted" style={{ fontSize: 12, margin: "6px 0 0" }}>
                 {costoMlBs === null
                   ? "Costo y margen aparecen cuando hay ml en stock (convierte un frasco a decants)."
-                  : `Costo = ml × costo promedio por ml (Bs ${costoMlBs.toFixed(4)}) + empaque. Margen = precio − costo.`}
+                  : `Costo = ml × costo promedio por ml (Bs ${costoMlBs.toFixed(4)}) + empaque. Margen = precio (con su descuento, si tiene) − costo.`}
               </p>
             </div>
           )}
@@ -1741,6 +1809,57 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
               </button>
             </div>
           </form>
+        </Modal>
+      )}
+
+      {descPresentacion && (
+        <Modal title={`Descuento de ${descPresentacion.cantidadMl} ML`} onClose={() => setDescPresentacion(null)}>
+          <p className="cell-muted" style={{ fontSize: 13, margin: "0 0 14px" }}>
+            Precio normal: Bs {Number(descPresentacion.precioVentaBs).toFixed(2)}. El descuento se resta de ese precio y se ve tachado en la página pública
+            de Decants. La hora se interpreta siempre en GMT-4 (la zona horaria de la tienda).
+          </p>
+          <div className="grid-2">
+            <div>
+              <label>Descuento (Bs)</label>
+              <input className="field" type="number" min={0} step="0.01" value={descValor} onChange={(e) => setDescValor(e.target.value)} placeholder="0 = sin descuento" />
+            </div>
+            <div>
+              <label>Temporizador</label>
+              <select className="field" value={descMode} onChange={(e) => setDescMode(e.target.value as "none" | "exact" | "endOfDay")}>
+                <option value="none">Sin vencimiento</option>
+                <option value="exact">Hasta una hora exacta</option>
+                <option value="endOfDay">Hasta el final del día (23:59:59)</option>
+              </select>
+            </div>
+          </div>
+          {descMode !== "none" && (
+            <div className="grid-2" style={{ marginTop: 12 }}>
+              <div>
+                <label>Fecha (GMT-4)</label>
+                <input className="field" type="date" value={descDate} onChange={(e) => setDescDate(e.target.value)} />
+              </div>
+              {descMode === "exact" && (
+                <div>
+                  <label>Hora (GMT-4)</label>
+                  <input className="field" type="time" value={descTime} onChange={(e) => setDescTime(e.target.value)} />
+                </div>
+              )}
+            </div>
+          )}
+          {Number(descValor) > 0 && Number(descValor) <= Number(descPresentacion.precioVentaBs) && (
+            <p style={{ fontSize: 13, margin: "12px 0 0" }}>
+              Precio final: <strong>Bs {(Number(descPresentacion.precioVentaBs) - Number(descValor)).toFixed(2)}</strong>
+            </p>
+          )}
+          {descError && <p className="error-text">{descError}</p>}
+          <div className="form-actions">
+            <button type="button" className="link-button" onClick={() => setDescPresentacion(null)}>
+              Cancelar
+            </button>
+            <button type="button" className="button" disabled={descSubmitting} onClick={handleSaveDescuento}>
+              {descSubmitting ? "Guardando..." : "Guardar"}
+            </button>
+          </div>
         </Modal>
       )}
 

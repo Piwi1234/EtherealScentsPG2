@@ -1122,7 +1122,7 @@ export function getPresentaciones(varianteId: string) {
   return apiGet<PresentacionVenta[]>(`/products/variants/${varianteId}/presentaciones`);
 }
 
-export function createPresentacion(varianteId: string, data: { cantidadMl: number; precioVentaBs: number; empaqueId?: string }) {
+export function createPresentacion(varianteId: string, data: { cantidadMl: number; precioVentaBs: number; descuentoBs?: number; ofertaFlashHasta?: string | null; empaqueId?: string }) {
   return apiPost<PresentacionVenta>(`/products/variants/${varianteId}/presentaciones`, data);
 }
 

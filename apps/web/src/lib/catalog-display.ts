@@ -118,6 +118,13 @@ export function descuentoPct(finalBs: number, discountBs: number): number {
   return discountBs > 0 && lista > 0 ? Math.round((discountBs / lista) * 100) : 0;
 }
 
+/** Precio de venta de una presentación de decant con su descuento vigente ya restado (sin descuento, o con el temporizador vencido, es el precio normal). */
+export function precioFinalPresentacion(p: { precioVentaBs: string | number; descuentoBs?: string | number | null; ofertaFlashHasta?: string | null }): number {
+  const descuento = Number(p.descuentoBs ?? 0);
+  const vigente = descuento > 0 && !(p.ofertaFlashHasta && new Date(p.ofertaFlashHasta).getTime() <= Date.now());
+  return Math.max(0, Number(p.precioVentaBs) - (vigente ? descuento : 0));
+}
+
 /** Imagen de tarjeta: la propia de la variante (más barata) si está cargada, si no la del producto. */
 export function cardImageUrl(product: Product, variant: ProductVariant | null): string | null {
   return variant?.imageUrl ?? product.imageUrl;

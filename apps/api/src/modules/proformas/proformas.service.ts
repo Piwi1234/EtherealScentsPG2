@@ -17,6 +17,7 @@ import { AddDetalleVentaDto } from "./dto/add-detalle-venta.dto";
 import { AddComboVentaDto, SetComboCantidadDto } from "./dto/combo-venta.dto";
 import { AddDetalleCompraDto } from "./dto/add-detalle-compra.dto";
 import { UpdateDetalleDto } from "./dto/update-detalle.dto";
+import { precioFinalPresentacionBs } from "../../catalog/product/presentacion-precio";
 
 export const includeDetails = {
   empresa: true,
@@ -373,7 +374,8 @@ export class ProformasService {
       presentacionVentaId = presentacion.id;
       costoEmpaqueBs = Number(presentacion.empaque.costoBs);
       cantidad = dto.numPresentaciones * presentacion.cantidadMl;
-      precioUnitario = Number(presentacion.precioVentaBs) / presentacion.cantidadMl;
+      // Con el descuento de la presentación (si vale todavía): el precio por ml ya sale con él.
+      precioUnitario = precioFinalPresentacionBs(presentacion) / presentacion.cantidadMl;
     } else {
       if (!dto.cantidad) {
         throw new BadRequestException("cantidad es obligatoria (o presentacionVentaId + numPresentaciones).");

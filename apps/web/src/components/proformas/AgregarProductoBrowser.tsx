@@ -13,6 +13,7 @@ import type {
   ProductVariant,
   TipoProforma,
 } from "../../lib/types";
+import { precioFinalPresentacion } from "../../lib/catalog-display";
 import { ordenarVariantes } from "../../lib/variant-order";
 import { StockCell } from "../StockCell";
 import { Selector } from "../stock/ExistenciasLista";
@@ -535,7 +536,7 @@ export function AgregarProductoBrowser({
                         {esVentaMl ? (
                           presentacionSeleccionada ? (
                             <>
-                              <span className="unit">Bs</span> {presentacionSeleccionada.precioVentaBs} c/u
+                              <span className="unit">Bs</span> {precioFinalPresentacion(presentacionSeleccionada).toFixed(2)} c/u
                             </>
                           ) : (
                             "—"
