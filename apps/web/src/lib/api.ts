@@ -130,6 +130,10 @@ async function apiRequest<T>(path: string, init: RequestInit): Promise<T> {
     if (token) {
       hadToken = true;
       (init.headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
+      // Con sesión de gestión las lecturas nunca salen del caché del navegador: el catálogo público responde con
+      // Cache-Control (max-age=15, stale-while-revalidate=45) y, sin esto, la tabla de Productos releía la lista
+      // vieja justo después de guardar (el estado "volvía" al anterior y el cambio tardaba hasta ~1 min en verse).
+      if (!init.cache && (init.method ?? "GET") === "GET") init.cache = "no-store";
     }
   }
 

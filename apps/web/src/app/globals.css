@@ -15819,3 +15819,116 @@ input.field--sin-flechas::-webkit-inner-spin-button {
 .landing-product-body > .landing-product-price-soldout {
   margin-top: auto;
 }
+
+/* "Solo en stock": interruptor propio, primero de los filtros (fuera del grupo Ofertas). ---------------
+   Mobile/drawer: tarjeta grande con texto explicativo. Escritorio (barra horizontal): botón compacto
+   al inicio, igual de alto que los desplegables, sin el texto explicativo. */
+.landing-stock-filter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 16px;
+  padding: 12px 14px;
+  border: 1.5px solid #c3c8d3;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.landing-stock-filter input { position: absolute; opacity: 0; pointer-events: none; }
+.landing-stock-filter:has(input:focus-visible) { outline: 2px solid var(--es-navy-700, #1c3561); outline-offset: 2px; }
+.landing-stock-switch {
+  flex: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 20px;
+  background: #c3c8d3;
+  transition: background .15s;
+}
+.landing-stock-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform .15s;
+}
+.landing-stock-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.landing-stock-title { font-size: 14px; font-weight: 700; color: var(--es-text, #1a2234); }
+.landing-stock-hint { font-size: 12.5px; color: var(--es-muted, #5f6778); margin-top: 2px; }
+.landing-stock-count { font-size: 12px; color: var(--es-muted, #5f6778); }
+.landing-stock-filter.is-on { border-color: #1f9d55; background: #eaf7ef; }
+.landing-stock-filter.is-on .landing-stock-switch { background: #1f9d55; }
+.landing-stock-filter.is-on .landing-stock-switch::after { transform: translateX(14px); }
+.landing-stock-filter.is-on .landing-stock-title { color: #14733c; }
+
+@media (min-width: 901px) {
+  .landing-filters-sidebar .landing-stock-filter {
+    order: -1;
+    box-sizing: border-box;
+    height: 40px;
+    margin: 0;
+    padding: 0 14px;
+    gap: 10px;
+    border-width: 1px;
+    border-color: var(--es-line, #dde2eb);
+  }
+  .landing-filters-sidebar .landing-stock-hint { display: none; }
+  .landing-filters-sidebar .landing-stock-title { font-size: 13px; font-weight: 600; }
+  .landing-filters-sidebar .landing-stock-filter.is-on { border-color: #1f9d55; }
+  /* Mismo padding encendido y apagado: el botón no cambia de ancho al activarse. */
+  .landing-filters-sidebar .landing-stock-count {
+    padding: 1px 7px;
+    border-radius: 10px;
+    min-width: 8px;
+    text-align: center;
+  }
+  .landing-filters-sidebar .landing-stock-filter.is-on .landing-stock-count {
+    background: #1f9d55;
+    color: #fff;
+  }
+}
+
+/* Pestañas "Frascos completos / Decants" de las categorías con decants (Perfumes). */
+.landing-view-tabs {
+  display: flex;
+  gap: 28px;
+  margin: 0 0 14px;
+  border-bottom: 1px solid var(--es-line, #dde2eb);
+}
+.landing-view-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 2px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: var(--es-muted, #5f6778);
+  cursor: pointer;
+  transition: color .15s, border-color .15s;
+}
+.landing-view-tabs button:hover { color: var(--es-text, #1a2234); }
+.landing-view-tabs button.is-active {
+  font-weight: 700;
+  color: var(--es-text, #1a2234);
+  border-bottom-color: var(--es-gold, #c9a24b);
+}
+.landing-view-tab-count {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: rgba(15, 27, 51, 0.08);
+  color: var(--es-muted, #5f6778);
+}
+.landing-view-tabs button.is-active .landing-view-tab-count {
+  background: var(--es-gold, #c9a24b);
+  color: #0f1b33;
+}

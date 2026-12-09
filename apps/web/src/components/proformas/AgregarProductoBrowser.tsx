@@ -62,12 +62,15 @@ type FilaProducto = {
   indice: number;
 };
 
-function filasDe(products: Product[]): FilaProducto[] {
+function filasDe(products: Product[], mostrarVariante: (variant: ProductVariant) => boolean = () => true): FilaProducto[] {
   const filas: FilaProducto[] = [];
   products.forEach((product, indice) => {
-    const variantes: (ProductVariant | undefined)[] = product.variants.length > 0 ? ordenarVariantes(product.variants) : [undefined];
+    const visibles = product.variants.filter(mostrarVariante);
+    // Un producto cuyas variantes quedaron todas ocultas (decant sin presentaciones) no aparece.
+    if (product.variants.length > 0 && visibles.length === 0) return;
+    const variantes: (ProductVariant | undefined)[] = visibles.length > 0 ? ordenarVariantes(visibles) : [undefined];
     variantes.forEach((variant, i) => {
-      filas.push({ rowKey: variant?.id ?? product.id, product, variant, esPrimera: i === 0, totalVariantes: product.variants.length, indice });
+      filas.push({ rowKey: variant?.id ?? product.id, product, variant, esPrimera: i === 0, totalVariantes: visibles.length, indice });
     });
   });
   return filas;
@@ -482,7 +485,7 @@ export function AgregarProductoBrowser({
                     </tr>
                   </thead>
                   <tbody>
-                    {filasDe(group.products).map(({ rowKey, product, variant: selectedVariant, esPrimera, totalVariantes, indice }) => {
+                    {filasDe(group.products, (v) => v.unidad !== "ML" || modo === "SOLICITUD" || (tipo === "VENTA" && (presentacionesByVariant[v.id] ?? []).some((p) => p.activo))).map(({ rowKey, product, variant: selectedVariant, esPrimera, totalVariantes, indice }) => {
                   const multiple = totalVariantes > 1;
                   const priceSource = selectedVariant ?? product;
                   const esVentaMl = tipo === "VENTA" && selectedVariant?.unidad === "ML";
@@ -501,6 +504,7 @@ export function AgregarProductoBrowser({
                         <StockCell
                           disponible={selectedVariant?.stockDisponible ?? product.stockDisponible}
                           reservado={selectedVariant?.stockReservado ?? product.stockReservado}
+                          sinTransito={selectedVariant?.unidad === "ML"}
                           transito={(selectedVariant ? stockByProduct[product.id]?.variantes[selectedVariant.id]?.disponibleTransito : stockByProduct[product.id]?.disponibleTransito) ?? 0}
                         />
                       </td>

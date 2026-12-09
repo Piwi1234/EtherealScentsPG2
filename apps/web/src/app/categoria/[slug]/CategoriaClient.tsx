@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { apiGet, ApiError, getPublicCombos } from "../../../lib/api";
 import { getAttributeFilterOptions } from "../../../lib/catalog-display";
-import { buildCategoriaProductsParams, parseCategoriaFiltersFromSearchParams, resolveSubCategorySlug } from "../../../lib/categoria-query";
+import { buildCategoriaProductsParams, categoriaOfreceDecants, parseCategoriaFiltersFromSearchParams, resolveSubCategorySlug } from "../../../lib/categoria-query";
 import type { SortBy, PriceRange } from "../../../lib/categoria-query";
-import type { Attribute, Category, CategoryAggregates, Combo, Page, Product } from "../../../lib/types";
+import type { Attribute, Category, CategoryAggregates, Combo, DecantItem, Page, Product } from "../../../lib/types";
 import { LandingNavbar } from "../../../components/landing/LandingNavbar";
 import { LandingFooter } from "../../../components/landing/LandingFooter";
 import { SeoBloque } from "../../../components/landing/SeoBloque";
 import { ProductCard } from "../../../components/landing/ProductCard";
+import { DecantCard } from "../../../components/landing/DecantCard";
 import { ComboCard } from "../../../components/landing/ComboCard";
 import { FilterOptionList, type FilterOption } from "../../../components/landing/FilterOptionList";
 
@@ -99,6 +100,10 @@ export function CategoriaClient({
   const [combosOnly, setCombosOnly] = useState(false);
   const [combos, setCombos] = useState<Combo[]>([]);
   const [inStockOnly, setInStockOnly] = useState(false);
+  // Pestaña "Decants" (solo categorías con decants, ver `puedeDecants`): la grilla muestra los perfumes por presentaciones en ml.
+  const [decantsView, setDecantsView] = useState(false);
+  // Totales de cada pestaña para la categoría (o subcategoría) marcada, sin los demás filtros.
+  const [viewCounts, setViewCounts] = useState<{ frascos: number; decants: number } | null>(null);
   // priceRange: posición actual del slider (se ve en vivo). priceApplied: lo que realmente filtra
   // — se actualiza recién al tocar "Filtrar", como en el mock de referencia.
   const [priceRange, setPriceRange] = useState<PriceRange | null>(null);
@@ -171,6 +176,7 @@ export function CategoriaClient({
     setOfertasOr(filters.ofertasOr);
     setCombosOnly(filters.combosOnly);
     setInStockOnly(filters.inStockOnly);
+    setDecantsView(filters.decantsView);
     setPriceRange(null);
     // El slider en sí (priceRange) arranca en su rango completo de siempre apenas se resuelva
     // priceBoundsMax (ver el efecto de abajo) — esto solo precarga el filtro YA aplicado, para que
@@ -239,6 +245,26 @@ export function CategoriaClient({
   // como `basePage` (para que los contadores/rango de precio/marcas cubran todas las hermanas, no
   // solo la actual).
   const effectiveRootId = category ? category.parentId ?? category.id : null;
+  const parentCategory = category?.parentId ? categories.find((c) => c.id === category.parentId) ?? null : null;
+  // Decants solo en categorías que los ofrecen (Perfumes, por sus subcategorías, y ellas mismas).
+  const puedeDecants = categoriaOfreceDecants(category, categories);
+  const vistaDecants = decantsView && puedeDecants;
+
+  // Totales de las dos pestañas (cada una cuenta lo suyo, sin los demás filtros).
+  useEffect(() => {
+    if (!category || !puedeDecants) {
+      setViewCounts(null);
+      return;
+    }
+    const categoryId = subCategoryFilter || category.id;
+    const base = `categoryId=${categoryId}&pageSize=1`;
+    Promise.all([
+      apiGet<Page<Product>>(`/catalog/products?${base}`),
+      apiGet<Page<DecantItem>>(`/catalog/products?${base}&onlyDecants=true`),
+    ])
+      .then(([frascos, decants]) => setViewCounts({ frascos: frascos.total, decants: decants.total }))
+      .catch(() => setViewCounts(null));
+  }, [category, puedeDecants, subCategoryFilter]);
 
   useEffect(() => {
     if (!effectiveRootId) return;
@@ -289,11 +315,18 @@ export function CategoriaClient({
       brandFilters,
       priceApplied,
       sortBy,
+      onlyDecants: vistaDecants,
     });
+    // Si los filtros cambian antes de que llegue la respuesta, la vieja se descarta (no pisa a la nueva).
+    let vigente = true;
     apiGet<Page<Product>>(`/catalog/products?${params.toString()}`)
-      .then(setProductsPage)
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+      .then((r) => vigente && setProductsPage(r))
+      .catch((e) => vigente && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      vigente = false;
+    };
   }, [
+    vistaDecants,
     category,
     subCategoryFilter,
     attributeFilters,
@@ -348,6 +381,8 @@ export function CategoriaClient({
     setOrDelete("modo", ofertasOr && (discountOnly || flashOnly || preventaOnly) ? "o" : null);
     setOrDelete("combos", combosOnly ? "true" : null);
     setOrDelete("stock", inStockOnly ? "true" : null);
+    // Solo se escribe si la categoría tiene decants; mientras se resuelve el padre no se borra lo que vino en la URL.
+    if (!category.parentId || parentCategory) setOrDelete("vista", vistaDecants ? "decants" : null);
     setOrDelete("orden", sortBy === "recientes" ? "recientes" : null);
     setOrDelete("minPriceBs", priceApplied ? String(priceApplied[0]) : null);
     setOrDelete("maxPriceBs", priceApplied ? String(priceApplied[1]) : null);
@@ -376,6 +411,7 @@ export function CategoriaClient({
     ofertasOr,
     combosOnly,
     inStockOnly,
+    vistaDecants,
     priceApplied,
     attributeFilters,
     sortBy,
@@ -436,6 +472,13 @@ export function CategoriaClient({
 
   function toggleCombosOnly() {
     setCombosOnly((prev) => !prev);
+  }
+
+  function selectView(decants: boolean) {
+    setDecantsView(decants);
+    // Los combos son otra lista: al cambiar de pestaña se sale de ellos.
+    setCombosOnly(false);
+    setPageNumber(1);
   }
 
   function toggleInStockOnly() {
@@ -506,7 +549,6 @@ export function CategoriaClient({
     (priceApplied ? 1 : 0);
 
   const subcategories = categories.filter((c) => c.parentId === effectiveRootId);
-  const parentCategory = category?.parentId ? categories.find((c) => c.id === category.parentId) ?? null : null;
 
   // Estos ya vienen calculados del backend sobre el total real de la categoría (antes se armaban
   // acá mismo contando sobre `basePage.items`, una muestra chica). subcategoryCounts es siempre a
@@ -675,11 +717,17 @@ export function CategoriaClient({
             <aside className="landing-filters-sidebar">
               <div className="landing-filters-sidebar-header">
                 <p className="landing-toolbar-filter-label">Filtros</p>
-                {hasActiveFilters && (
-                  <button type="button" className="landing-filter-clear" onClick={clearAllFilters}>
-                    Limpiar
-                  </button>
-                )}
+                {/* Siempre ocupa su lugar (solo se oculta) para que los filtros no se corran al aparecer. */}
+                <button
+                  type="button"
+                  className="landing-filter-clear"
+                  onClick={clearAllFilters}
+                  style={hasActiveFilters ? undefined : { visibility: "hidden" }}
+                  tabIndex={hasActiveFilters ? 0 : -1}
+                  aria-hidden={!hasActiveFilters}
+                >
+                  Limpiar
+                </button>
               </div>
               <FilterGroups {...filterGroupsProps} />
             </aside>
@@ -704,6 +752,16 @@ export function CategoriaClient({
           )}
 
           <div className="landing-category-main">
+            {puedeDecants && viewCounts && (
+              <div className="landing-view-tabs" role="tablist" aria-label="Tipo de presentación">
+                <button type="button" role="tab" aria-selected={!vistaDecants} className={!vistaDecants ? "is-active" : undefined} onClick={() => selectView(false)}>
+                  Frascos completos <span className="landing-view-tab-count">{viewCounts.frascos}</span>
+                </button>
+                <button type="button" role="tab" aria-selected={vistaDecants} className={vistaDecants ? "is-active" : undefined} onClick={() => selectView(true)}>
+                  Decants <span className="landing-view-tab-count">{viewCounts.decants}</span>
+                </button>
+              </div>
+            )}
             <div className="landing-toolbar">
               {hasSidebarContent && (
                 <button type="button" className="landing-filters-mobile-btn" onClick={() => setFiltersDrawerOpen(true)}>
@@ -756,9 +814,13 @@ export function CategoriaClient({
             {!combosOnly && productsPage && productsPage.total > 0 && (
               <>
                 <div className="landing-product-grid" id="product-grid">
-                  {productsPage.items.map((product) => (
-                    <ProductCard product={product} key={product.id} />
-                  ))}
+                  {productsPage.items.map((product) =>
+                    vistaDecants && "decant" in product ? (
+                      <DecantCard item={product as DecantItem} key={product.id} />
+                    ) : (
+                      <ProductCard product={product} key={product.id} />
+                    ),
+                  )}
                 </div>
 
                 {totalPages > 1 && (
@@ -974,6 +1036,20 @@ function FilterGroups({
         }
       }}
     >
+      {/* "Solo en stock": fuera de Ofertas y primero de todo. No usa .landing-filter-group a propósito: en
+          escritorio ese grupo es un botón con desplegable, y esto es un interruptor de un solo toque. */}
+      {(inStockCount > 0 || inStockOnly) && (
+        <label className={`landing-stock-filter${inStockOnly ? " is-on" : ""}`}>
+          <input type="checkbox" checked={inStockOnly} onChange={onToggleInStockOnly} />
+          <span className="landing-stock-switch" aria-hidden="true" />
+          <span className="landing-stock-text">
+            <span className="landing-stock-title">Solo en stock</span>
+            <span className="landing-stock-hint">Productos que puedes llevar hoy</span>
+          </span>
+          <span className="landing-stock-count">{inStockCount}</span>
+        </label>
+      )}
+
       {priceBoundsMax > 0 && priceRange && (
         <div className="landing-filter-group">
           <p className="landing-filter-group-title">Precio</p>
@@ -1022,9 +1098,7 @@ function FilterGroups({
         </div>
       )}
 
-      {(inStockCount > 0 ||
-        inStockOnly ||
-        discountCount > 0 ||
+      {(discountCount > 0 ||
         discountOnly ||
         flashCount > 0 ||
         flashOnly ||
@@ -1034,13 +1108,6 @@ function FilterGroups({
         combosOnly) && (
         <div className="landing-filter-group">
           <p className="landing-filter-group-title">Ofertas</p>
-          {(inStockCount > 0 || inStockOnly) && (
-            <label className="landing-filter-checkbox">
-              <input type="checkbox" checked={inStockOnly} onChange={onToggleInStockOnly} />
-              <span className="landing-filter-checkbox-label landing-filter-checkbox-label--stock">En Stock</span>
-              <span className="landing-filter-count">{inStockCount}</span>
-            </label>
-          )}
           {(discountCount > 0 || discountOnly) && (
             <label className="landing-filter-checkbox">
               <input type="checkbox" checked={discountOnly} onChange={onToggleDiscountOnly} />

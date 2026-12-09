@@ -22,6 +22,8 @@ export type CategoriaFiltersFromUrl = {
   /** "?combos=true": en vez de productos, la lista muestra los combos de la categoría. */
   combosOnly: boolean;
   inStockOnly: boolean;
+  /** "?vista=decants" (solo categorías con decants): la grilla muestra los perfumes por sus presentaciones en ml. */
+  decantsView: boolean;
   priceApplied: PriceRange | null;
   brandFilters: string[];
   attributeFilters: Record<string, string[]>;
@@ -55,6 +57,7 @@ export function parseCategoriaFiltersFromSearchParams(searchParams: URLSearchPar
     ofertasOr: searchParams.get("modo") === "o",
     combosOnly: searchParams.get("combos") === "true",
     inStockOnly: searchParams.get("stock") === "true",
+    decantsView: searchParams.get("vista") === "decants",
     priceApplied:
       minPriceFromQuery !== null || maxPriceFromQuery !== null
         ? [Number(minPriceFromQuery ?? 0), Number(maxPriceFromQuery ?? 10_000_000)]
@@ -98,6 +101,8 @@ export function buildCategoriaProductsParams(filters: {
   brandFilters: string[];
   priceApplied: PriceRange | null;
   sortBy: SortBy;
+  /** Vista de decants: el backend devuelve solo perfumes con presentaciones activas (ver findDecants). */
+  onlyDecants?: boolean;
 }): URLSearchParams {
   const params = new URLSearchParams();
   params.set("categoryId", filters.categoryId);
@@ -119,6 +124,7 @@ export function buildCategoriaProductsParams(filters: {
     if (filters.preventaOnly) params.set("onlyPreventa", "true");
   }
   if (filters.inStockOnly) params.set("onlyInStock", "true");
+  if (filters.onlyDecants) params.set("onlyDecants", "true");
   if (filters.brandFilters.length > 0) params.set("brandId", filters.brandFilters.join(","));
   if (filters.priceApplied) {
     params.set("minPriceBs", String(filters.priceApplied[0]));
@@ -129,4 +135,14 @@ export function buildCategoriaProductsParams(filters: {
   // mismo que el default.
   if (filters.sortBy !== "recientes") params.set("sortBy", filters.sortBy);
   return params;
+}
+
+/** ¿Esta categoría ofrece decants? El permiso (permiteDecants) puede estar en ella, en su padre o, como en Perfumes, solo en alguna de
+ * sus subcategorías (Árabes, Diseñador, Nicho): la raíz las agrupa, así que también cuenta. */
+export function categoriaOfreceDecants(category: Category | null, todas: Category[]): boolean {
+  if (!category) return false;
+  if (category.permiteDecants) return true;
+  const padre = category.parentId ? todas.find((c) => c.id === category.parentId) : null;
+  if (padre?.permiteDecants) return true;
+  return !category.parentId && todas.some((c) => c.parentId === category.id && c.permiteDecants);
 }
