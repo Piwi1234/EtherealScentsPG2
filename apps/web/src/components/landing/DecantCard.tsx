@@ -52,7 +52,7 @@ export function DecantCard({ item }: { item: DecantItem }) {
 
   return (
     <div className="landing-product-card landing-decant-card">
-      <Link href={href} className="landing-product-image-wrap" aria-label={item.name}>
+      <Link prefetch={false} href={href} className="landing-product-image-wrap" aria-label={item.name}>
         {image ? (
           <SmartImg className="landing-product-image" src={image} alt={item.name} sizes="(max-width: 768px) 46vw, 300px" widths={[400, 800]} />
         ) : (
@@ -62,7 +62,7 @@ export function DecantCard({ item }: { item: DecantItem }) {
       </Link>
       <div className="landing-product-body">
         {item.brand && <span className="landing-product-brand">{item.brand.name}</span>}
-        <Link href={href} className="landing-product-name landing-decant-name">
+        <Link prefetch={false} href={href} className="landing-product-name landing-decant-name">
           {item.name}
         </Link>
         {atributos && <p className="landing-product-attrs">{atributos}</p>}

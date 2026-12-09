@@ -137,6 +137,13 @@ async function apiRequest<T>(path: string, init: RequestInit): Promise<T> {
     }
   }
 
+  // Render en el servidor (páginas públicas: categorías, productos...): las lecturas se guardan 30 s en el caché de datos de Next
+  // en vez de ir a la API en cada visita (el documento de /categoria/perfumes tardaba ~3 s esperando 2-3 pedidos seguidos).
+  // Mismo margen de frescura que ya tiene el catálogo para el navegador (Cache-Control max-age=15 + stale-while-revalidate=45).
+  if (typeof window === "undefined" && (init.method ?? "GET") === "GET" && !init.cache && !init.next) {
+    init.next = { revalidate: 30 };
+  }
+
   let response: Response;
   try {
     response = await fetch(url, init);

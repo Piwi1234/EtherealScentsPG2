@@ -136,7 +136,7 @@ export function ProductCard({
   const href = context && variant ? `/producto/${product.slug}?v=${variant.variantCode}` : `/producto/${product.slug}`;
 
   return (
-    <Link href={href} className={`landing-product-card${className ? ` ${className}` : ""}`}>
+    <Link prefetch={false} href={href} className={`landing-product-card${className ? ` ${className}` : ""}`}>
       <div className="landing-product-image-wrap">
         {image ? (
           <SmartImg className="landing-product-image" src={image} alt={product.name} sizes="(max-width: 768px) 46vw, 300px" widths={[400, 800]} />

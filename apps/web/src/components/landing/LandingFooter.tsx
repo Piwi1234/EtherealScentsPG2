@@ -89,7 +89,7 @@ export function LandingFooter() {
             </button>
             <div className={`landing-footer-col-content${openMobileSections.has("catalogo") ? " landing-footer-col-content--open" : ""}`}>
               {rootCategories.map((cat) => (
-                <Link key={cat.id} href={`/categoria/${cat.slug}`}>
+                <Link prefetch={false} key={cat.id} href={`/categoria/${cat.slug}`}>
                   {cat.name}
                 </Link>
               ))}
@@ -135,7 +135,7 @@ export function LandingFooter() {
               <FooterColChevron open={openMobileSections.has("informacion")} />
             </button>
             <div className={`landing-footer-col-content${openMobileSections.has("informacion") ? " landing-footer-col-content--open" : ""}`}>
-              <Link href="/politica-privacidad">Política de Privacidad</Link>
+              <Link prefetch={false} href="/politica-privacidad">Política de Privacidad</Link>
             </div>
           </div>
           {redes.length > 0 && (
@@ -157,7 +157,7 @@ export function LandingFooter() {
           <span>© {new Date().getFullYear()} {brandName}. Todos los derechos reservados.</span>
           {/* En mobile ya está en el desplegable "Información" de arriba — se oculta acá para no
               repetirlo (ver .landing-footer-bottom-privacy en globals.css). */}
-          <Link href="/politica-privacidad" className="landing-footer-bottom-privacy">
+          <Link prefetch={false} href="/politica-privacidad" className="landing-footer-bottom-privacy">
             Política de Privacidad
           </Link>
         </div>
