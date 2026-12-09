@@ -658,6 +658,47 @@ export class CatalogBrowseService {
     };
   }
 
+  /**
+   * Cantidad de perfumes por acorde (todos, no solo los destacados), para la página "Encuentra tu aroma": cada acorde se cuenta
+   * sumándolo a los ya elegidos (los acordes se combinan con AND) y a los demás filtros (`attr`, sin
+   * acordes). Un acorde con 0 es una combinación sin resultados. `attr` trae el mismo formato que
+   * /catalog/products, incluida la selección de acordes en su propio atributo.
+   */
+  async getAcordeCounts(categoryId: string, attrQuery: Record<string, string> = {}) {
+    const attributes = await this.getFiltersForCategory(categoryId);
+    const acordes = attributes.find((a) => a.allowMultiple && a.type === AttributeType.SELECT);
+    if (!acordes) return {};
+    const categoryIds = await this.categories.getDescendantIds(categoryId);
+    const { [acordes.id]: selectedRaw, ...others } = attrQuery;
+    const selected = (selectedRaw ?? "").split(",").map((v) => v.trim()).filter(Boolean).slice(0, MAX_ALLOW_MULTIPLE_FILTER_VALUES);
+    const otherFilters = Object.keys(others).length > 0 ? await this.buildAttributeFilters(others) : [];
+
+    // Perfumes que cumplen los demás filtros y los acordes ya elegidos; de ahí, cuántos tienen además cada acorde.
+    const matching = await this.prisma.product.findMany({
+      where: {
+        AND: [
+          { categoryId: { in: categoryIds } },
+          ...otherFilters,
+          ...selected.map((id) => ({ attributeValues: { some: { attributeId: acordes.id, optionId: id } } })),
+        ],
+      },
+      select: { id: true },
+    });
+    const grouped =
+      matching.length === 0
+        ? []
+        : await this.prisma.productAttributeValue.groupBy({
+            by: ["optionId"],
+            where: { attributeId: acordes.id, productId: { in: matching.map((p) => p.id) } },
+            _count: { _all: true },
+          });
+    const byOption = new Map(grouped.map((g) => [g.optionId, g._count._all]));
+    // Un acorde ya elegido cuenta el total (agregarlo otra vez no cambia nada); los demás, los perfumes que también lo tienen.
+    return Object.fromEntries(
+      acordes.options.map((o) => [o.id, selected.includes(o.id) ? matching.length : (byOption.get(o.id) ?? 0)]),
+    );
+  }
+
   private async buildAttributeFilters(attrQuery: Record<string, string>): Promise<Prisma.ProductWhereInput[]> {
     const attributeIds = Object.keys(attrQuery);
     const definitions = await this.prisma.attribute.findMany({
