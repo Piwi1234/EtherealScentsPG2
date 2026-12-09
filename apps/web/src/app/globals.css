@@ -9304,7 +9304,24 @@ a {
 }
 
 /* 4. FILTRO MÓVIL — HOJA INFERIOR ----------------------------------------- */
-.landing-filters-drawer-overlay { background: rgba(13, 26, 48, 0.5); }
+.landing-filters-drawer-overlay {
+  background: rgba(13, 26, 48, 0.5);
+  animation: landing-filters-overlay-in 0.25s ease;
+}
+.landing-filters-drawer-overlay--closing { animation: landing-filters-overlay-out 0.25s ease forwards; }
+/* Entrada/salida desde el costado, igual que el carrito (landing-cart-drawer-in/-out). */
+.landing-filters-drawer { animation: landing-filters-drawer-in 0.25s ease; }
+.landing-filters-drawer--closing { animation: landing-filters-drawer-out 0.25s ease forwards; }
+
+@keyframes landing-filters-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes landing-filters-overlay-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes landing-filters-drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes landing-filters-drawer-out { from { transform: translateX(0); } to { transform: translateX(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-filters-drawer-overlay,
+  .landing-filters-drawer { animation-duration: 0.01s; }
+}
 /* el botón flotante del carrito no tapa "Ver productos" mientras el filtro está abierto */
 body:has(.landing-filters-drawer) .landing-cart-fab { display: none; }
 
