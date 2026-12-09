@@ -59,6 +59,31 @@ export function NieveCampana() {
   );
 }
 
+/** Nieve para la cabecera (navbar) del tema de invierno: copos chicos que caen despacio por detrás del menú y se recortan en el borde
+ * de la cabecera (el recorte lo hace este contenedor, no el header, para no cortar los menús desplegables). Posiciones fijas calculadas
+ * de forma determinística (nada aleatorio: el HTML de servidor y de cliente coinciden). */
+const COPOS_NAVBAR = Array.from({ length: 22 }, (_, i) => ({
+  x: (i * 37 + 11) % 100,
+  s: 3 + (i % 3),
+  dur: 7 + ((i * 5) % 6),
+  delay: (i * 1.7) % 11,
+  deriva: (i % 2 ? 1 : -1) * (8 + ((i * 3) % 14)),
+}));
+
+export function NieveNavbar() {
+  return (
+    <div className="campana-nieve campana-nieve--navbar" aria-hidden="true">
+      {COPOS_NAVBAR.map((c, i) => (
+        <span
+          key={i}
+          className="campana-copo"
+          style={{ left: `${c.x}%`, width: c.s, height: c.s, ["--dur" as string]: `${c.dur}s`, ["--delay" as string]: `-${c.delay}s`, ["--y" as string]: `${(i * 13) % 80}%`, ["--deriva" as string]: `${c.deriva}px` }}
+        />
+      ))}
+    </div>
+  );
+}
+
 /** Estrella dorada con una línea fina: el remate de la cabecera del tema de invierno. */
 export function EstrellaCampana() {
   return (

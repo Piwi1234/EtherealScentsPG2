@@ -12,6 +12,7 @@ import { getCustomerUser, type CustomerUser } from "../../lib/customer-auth";
 import { getAuthUser } from "../../lib/auth";
 import { claseTemaCampana, rangoCampana, useCampana } from "../../lib/campana";
 import { CampanaCountdown } from "./CampanaCountdown";
+import { NieveNavbar } from "./NieveCampana";
 
 /** Sin tildes y en minúsculas, para reconocer el atributo "Género" aunque se escriba distinto. */
 function normalizar(texto: string): string {
@@ -254,6 +255,8 @@ export function LandingNavbar({
   return (
     <>
       <header className={navbarClass}>
+      {/* Tema «Noche de invierno»: nieve cayendo por detrás de toda la cabecera. */}
+      {campana?.tema === "NOCHE_DE_INVIERNO" && <NieveNavbar />}
       {/* Campaña activa (Black Friday, etc.): franja con el nombre, las fechas y cuánto falta. */}
       {campana && (
         <div className={`campana-barra ${claseTemaCampana(campana)}`}>
@@ -461,7 +464,9 @@ export function LandingNavbar({
               </div>
             </div>
             <Link href="/marcas" onClick={() => setMobileMenuOpen(false)}>Marcas</Link>
-            <Link href="/encuentra-tu-aroma" onClick={() => setMobileMenuOpen(false)}>Encuentra tu aroma</Link>
+            <Link href="/encuentra-tu-aroma" className="landing-navbar-aroma" onClick={() => setMobileMenuOpen(false)}>
+              <span className="landing-navbar-aroma-text">Encuentra tu aroma</span>
+            </Link>
             <Link href="/combos" onClick={() => setMobileMenuOpen(false)}>Combos</Link>
             <Link href="/decants" onClick={() => setMobileMenuOpen(false)}>Decants</Link>
             <Link href="/historias" onClick={() => setMobileMenuOpen(false)}>Historias</Link>
@@ -593,7 +598,9 @@ export function LandingNavbar({
               </div>
 
               <Link className="landing-navbar-mobile-link" href="/marcas" onClick={closeMobileMenu}>Marcas</Link>
-              <Link className="landing-navbar-mobile-link" href="/encuentra-tu-aroma" onClick={closeMobileMenu}>Encuentra tu aroma</Link>
+              <Link className="landing-navbar-mobile-link landing-navbar-aroma" href="/encuentra-tu-aroma" onClick={closeMobileMenu}>
+                <span className="landing-navbar-aroma-text">Encuentra tu aroma</span>
+              </Link>
               <Link className="landing-navbar-mobile-link" href="/combos" onClick={closeMobileMenu}>Combos</Link>
               <Link className="landing-navbar-mobile-link" href="/decants" onClick={closeMobileMenu}>Decants</Link>
               <Link className="landing-navbar-mobile-link" href="/historias" onClick={closeMobileMenu}>Historias</Link>

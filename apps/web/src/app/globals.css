@@ -15330,6 +15330,86 @@ input.field--sin-flechas::-webkit-inner-spin-button {
 }
 
 
+/* Nieve en la cabecera (navbar) del tema de invierno — ver NieveNavbar. z-index negativo: queda sobre el fondo del header pero detrás de
+   su contenido (el header es position:fixed con z-index, así que crea su propio contexto de apilamiento). Caen unos 220px, no los 1100 del hero. */
+.campana-nieve--navbar {
+  z-index: -1;
+}
+
+.campana-nieve--navbar .campana-copo {
+  animation-name: campana-caer-navbar;
+  opacity: 0.55;
+}
+
+@keyframes campana-caer-navbar {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(var(--deriva, 12px), 230px, 0);
+  }
+}
+
+@media (max-width: 700px) {
+  .campana-nieve--navbar .campana-copo:nth-child(n + 12) {
+    display: none;
+  }
+}
+
+/* «Encuentra tu aroma» en el menú: un destello dorado cruza el texto cada pocos segundos y una chispa titila al lado. */
+.landing-navbar-aroma-text {
+  background: linear-gradient(110deg, var(--nav-fg, #f5f4f0) 42%, #e3c78f 50%, var(--nav-fg, #f5f4f0) 58%) 100% 0 / 260% 100% no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: navbar-aroma-brillo 6s ease-in-out infinite;
+}
+
+.landing-navbar-aroma::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  vertical-align: 1px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e3c78f'%3E%3Cpath d='M12 1l2.2 6.8L21 10l-6.8 2.2L12 19l-2.2-6.8L3 10l6.8-2.2z'/%3E%3C/svg%3E") center / contain no-repeat;
+  animation: navbar-aroma-chispa 2.4s ease-in-out infinite;
+}
+
+@keyframes navbar-aroma-brillo {
+  0%,
+  35% {
+    background-position: 100% 0;
+  }
+  70%,
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+@keyframes navbar-aroma-chispa {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.7) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15) rotate(45deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-navbar-aroma-text,
+  .landing-navbar-aroma::before {
+    animation: none;
+  }
+  .landing-navbar-aroma-text {
+    background-position: 0% 0;
+  }
+}
+
 /* ---- Tema «Noche de invierno» (Navidad): azul marino con plata, dorado, nieve y estrella. Se suma a .landing-section--campana / .campana-hero /
    .campana-barra con la clase campana-tema--invierno. ---- */
 .campana-nieve {
