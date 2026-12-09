@@ -13,6 +13,7 @@ import type { Attribute, Brand, CarouselImage, Category, Combo, ContactoInfo, De
 import { LandingNavbar } from "../../components/landing/LandingNavbar";
 import { LandingFooter } from "../../components/landing/LandingFooter";
 import { ImageCarousel } from "../../components/landing/ImageCarousel";
+import { useSwipe } from "../../components/landing/useSwipe";
 import { ProductCard } from "../../components/landing/ProductCard";
 import { HomeCombos } from "../../components/landing/HomeCombos";
 import { CampanaCountdown } from "../../components/landing/CampanaCountdown";
@@ -412,6 +413,12 @@ export function HomeClient({
     setOffersAutoKey((k) => k + 1);
   }
 
+  // Swipe táctil: un deslizamiento horizontal pasa de diapositiva, igual que las flechas.
+  const offersSwipe = useSwipe(
+    () => goToOffersSlide(offersCurrentRef.current - 1, -1),
+    () => goToOffersSlide(offersCurrentRef.current + 1, 1),
+  );
+
   function finishOffersTransition(target: number) {
     offersCurrentRef.current = target;
     offersAnimatingRef.current = false;
@@ -760,7 +767,11 @@ export function HomeClient({
           )}
 
           {offersTotal > 0 && (
-            <div className="landing-carousel">
+            <div
+              className="landing-carousel"
+              onTouchStart={offersSwipe.onTouchStart}
+              onTouchEnd={offersSwipe.onTouchEnd}
+            >
               <button
                 type="button"
                 className="landing-carousel-arrow landing-carousel-arrow--prev"
@@ -1106,10 +1117,15 @@ function BrandsCarousel({ brands, rootCategory }: { brands: Brand[]; rootCategor
     setAutoKey((k) => k + 1);
   }
 
+  const swipe = useSwipe(
+    () => goTo(slide - 1, -1),
+    () => goTo(slide + 1, 1),
+  );
+
   if (chunks.length === 0) return null;
 
   return (
-    <div className="landing-carousel landing-brands-carousel">
+    <div className="landing-carousel landing-brands-carousel" onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd}>
       <button
         type="button"
         className="landing-carousel-arrow landing-carousel-arrow--prev"
