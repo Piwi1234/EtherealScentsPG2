@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       title,
       description,
       siteName: SITE_TITLE,
-      locale: "es",
+      locale: "es_BO",
       type: "article",
       url: `${SITE_ORIGIN}/historias/${historia.slug}`,
       images: [{ url: image }],

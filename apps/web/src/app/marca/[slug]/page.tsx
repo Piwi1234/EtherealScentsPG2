@@ -152,7 +152,7 @@ export default async function MarcaPage({
         titulo={`${brand.name} originales en Bolivia`}
         texto={
           brand.seoTexto ||
-          `En Ethereal Scents encuentras productos ${brand.name} originales con precios en bolivianos (Bs), ofertas y stock real. Explora el catálogo completo de ${brand.name} y elige el que más te guste.`
+          `En Ethereal Scents encuentras productos ${brand.name} originales con los mejores precios en Bolivia.`
         }
         enlacesTitulo="Explora"
         enlaces={categoriaLinks}
