@@ -360,15 +360,20 @@ export class CatalogBrowseService {
     const tamanos = (query.ml ?? "").split(",").map((v) => Number(v.trim())).filter((n) => Number.isInteger(n) && n > 0);
     const soloDisponibles = query.onlyInStock === "true";
     type Pres = { id: string; cantidadMl: number; precioVentaBs: unknown; precioFinalBs: number; disponible: boolean; createdAt?: Date };
-    type Var = { id: string; variantCode: string; unidad: string; presentaciones?: Pres[] };
+    type Var = { id: string; variantCode: string; unidad: string; estado?: string; presentaciones?: Pres[] };
 
     const all = await this.prisma.product.findMany({ where, orderBy, include: includeDetails });
     const conDecant = all
       .map((item) => finalizeProduct(item, exchangeRate))
       .flatMap((item) => {
-        const variante = (item.variants as unknown as Var[]).find((v) => v.unidad === UnidadVariante.ML && (v.presentaciones?.length ?? 0) > 0);
+        const variante = (item.variants as unknown as Var[]).find(
+          (v) => v.unidad === UnidadVariante.ML && v.estado !== "NO_DISPONIBLE" && (v.presentaciones?.length ?? 0) > 0,
+        );
         if (!variante) return [];
-        const presentaciones = variante.presentaciones!;
+        // Los decants funcionan a base de stock: solo salen las presentaciones activas (las desactivadas ya no llegan) cuyos ml
+        // alcanzan con lo que hay disponible. Sin ninguna, el perfume no aparece; con la variante en "No disponible", tampoco.
+        const presentaciones = variante.presentaciones!.filter((p) => p.disponible);
+        if (presentaciones.length === 0) return [];
         const cumple = presentaciones.some(
           (p) =>
             (tamanos.length === 0 || tamanos.includes(p.cantidadMl)) &&
@@ -550,6 +555,29 @@ export class CatalogBrowseService {
     return attributes
       .filter((attribute) => attribute.isFilterable && attribute.variantMode !== AttributeVariantMode.PRICED_VARIANT)
       .sort((a, b) => a.ordenFiltro - b.ordenFiltro || a.name.localeCompare(b.name));
+  }
+
+  /**
+   * Valores distintos de los atributos de una categoría (ella + subcategorías) para armar las opciones del filtro
+   * (opciones de variante MULTI_VALUE y atributos de texto/número/sí-no). Antes el frontend los sacaba de una tanda
+   * de 100 productos completos (~200 KB); acá solo viajan los valores distintos.
+   */
+  async getFilterValues(categoryId: string) {
+    const categoryIds = await this.categories.getDescendantIds(categoryId);
+    const product = { categoryId: { in: categoryIds } };
+    const [variantOptionValues, attributeValues] = await Promise.all([
+      this.prisma.productVariantOptionValue.findMany({
+        where: { product },
+        select: { attributeId: true, value: true },
+        distinct: ["attributeId", "value"],
+      }),
+      this.prisma.productAttributeValue.findMany({
+        where: { product, optionId: null },
+        select: { attributeId: true, valueText: true, valueNumber: true, valueBoolean: true },
+        distinct: ["attributeId", "valueText", "valueNumber", "valueBoolean"],
+      }),
+    ]);
+    return { variantOptionValues, attributeValues };
   }
 
   /**

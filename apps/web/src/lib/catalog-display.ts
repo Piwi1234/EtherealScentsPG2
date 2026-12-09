@@ -266,7 +266,13 @@ export type AttributeFilterOption = { value: string; label: string; color: strin
  * - Cualquier otro caso filtrable (MULTI_VALUE, TEXT/NUMBER/BOOLEAN): no hay lista compartida, se
  *   derivan los valores distintos presentes entre los productos ya cargados.
  */
-export function getAttributeFilterOptions(attribute: Attribute, products: Product[]): AttributeFilterOption[] {
+/** Lo mínimo de los productos que hace falta para armar las opciones de un filtro (ver `FilterValues`). */
+export type FilterValues = {
+  variantOptionValues: { attributeId: string; value: string }[];
+  attributeValues: { attributeId: string; valueText: string | null; valueNumber: string | null; valueBoolean: boolean | null }[];
+};
+
+export function getAttributeFilterOptions(attribute: Attribute, source: FilterValues): AttributeFilterOption[] {
   if (attribute.type === "SELECT" && attribute.variantMode === "NONE") {
     // El color solo tiene sentido cuando se puede elegir más de una opción (ej. Acordes) — en un
     // atributo de una sola opción (ej. Género) no se muestra el swatch aunque haya quedado un color
@@ -280,27 +286,23 @@ export function getAttributeFilterOptions(attribute: Attribute, products: Produc
 
   if (attribute.variantMode === "MULTI_VALUE") {
     const seen = new Map<string, AttributeFilterOption>();
-    for (const product of products) {
-      for (const ov of product.variantOptionValues) {
-        if (ov.attributeId === attribute.id) seen.set(ov.value, { value: ov.value, label: ov.value, color: null });
-      }
+    for (const ov of source.variantOptionValues) {
+      if (ov.attributeId === attribute.id) seen.set(ov.value, { value: ov.value, label: ov.value, color: null });
     }
     return Array.from(seen.values()).sort((a, b) => a.label.localeCompare(b.label));
   }
 
   // TEXT / NUMBER / BOOLEAN sin variante.
   const seen = new Map<string, AttributeFilterOption>();
-  for (const product of products) {
-    for (const av of product.attributeValues) {
-      if (av.attributeId !== attribute.id) continue;
-      if (attribute.type === "BOOLEAN" && av.valueBoolean !== null) {
-        const raw = String(av.valueBoolean);
-        seen.set(raw, { value: raw, label: av.valueBoolean ? "Sí" : "No", color: null });
-      } else if (attribute.type === "NUMBER" && av.valueNumber !== null) {
-        seen.set(av.valueNumber, { value: av.valueNumber, label: av.valueNumber, color: null });
-      } else if (attribute.type === "TEXT" && av.valueText) {
-        seen.set(av.valueText, { value: av.valueText, label: av.valueText, color: null });
-      }
+  for (const av of source.attributeValues) {
+    if (av.attributeId !== attribute.id) continue;
+    if (attribute.type === "BOOLEAN" && av.valueBoolean !== null) {
+      const raw = String(av.valueBoolean);
+      seen.set(raw, { value: raw, label: av.valueBoolean ? "Sí" : "No", color: null });
+    } else if (attribute.type === "NUMBER" && av.valueNumber !== null) {
+      seen.set(av.valueNumber, { value: av.valueNumber, label: av.valueNumber, color: null });
+    } else if (attribute.type === "TEXT" && av.valueText) {
+      seen.set(av.valueText, { value: av.valueText, label: av.valueText, color: null });
     }
   }
   return Array.from(seen.values()).sort((a, b) => a.label.localeCompare(b.label));
