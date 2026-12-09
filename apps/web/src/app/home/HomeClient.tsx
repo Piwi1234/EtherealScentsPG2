@@ -894,7 +894,7 @@ export function HomeClient({
 
       {/* ================= 3d. Encuentra tu aroma ideal ================= */}
       {perfumesCategory && (
-        <ScentFinder category={perfumesCategory} subcategories={categories.filter((c) => c.parentId === perfumesCategory.id)} />
+        <ScentFinder category={perfumesCategory} />
       )}
 
       {/* ================= 3d-2. Última historia ================= */}
@@ -1167,134 +1167,47 @@ function BrandsCarousel({ brands, rootCategory }: { brands: Brand[]; rootCategor
   );
 }
 
-/** "Encuentra tu aroma ideal" — prefiltrado rápido de Perfumes antes de llegar a /categoria: elegís UN
- * acorde (de los marcados "Destacado" en Configuración → Atributos → Acordes, ver
- * handleOptionDestacadoChange en dashboard/attributes/page.tsx) + opcionalmente Subcategoría y
- * Género/Concentración (cualquier atributo filtrable de una sola opción que tenga la categoría, sin
- * hardcodear sus nombres), y "Ver {acorde}" arma la URL de /categoria/perfumes con esos mismos
- * filtros ya aplicados (mismo formato subcategoria=id / attr[id]=valor que ya entiende esa página).
- * No incluye Presentación (talle) a propósito — ver conversación: ese atributo es "con precio
- * propio" (cada talle es una variante con su propio precio) y el motor de filtros actual no lo
- * soporta como filtro de catálogo. Tampoco incluye precio — a pedido, se sacó el filtro de rango de
- * precio de este bloque. */
-function ScentFinder({ category, subcategories }: { category: Category; subcategories: Category[] }) {
+/** "Encuentra tu aroma ideal": invitación a la página /encuentra-tu-aroma (ahí está el buscador con resultados en vivo).
+ * Muestra los acordes marcados "Destacado" en Configuración → Atributos → Acordes (ver handleOptionDestacadoChange en
+ * dashboard/attributes/page.tsx) como atajos: cada uno abre esa página con el acorde ya elegido. */
+function ScentFinder({ category }: { category: Category }) {
   const [attributes, setAttributes] = useState<Attribute[] | null>(null);
-  const [selectedAcordeId, setSelectedAcordeId] = useState("");
-  const [selectedSubcategoriaId, setSelectedSubcategoriaId] = useState("");
-  const [selectedByAttribute, setSelectedByAttribute] = useState<Record<string, string>>({});
+  const [counts, setCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
     apiGet<Attribute[]>(`/catalog/categories/${category.id}/filters`).then(setAttributes).catch(() => {});
+    apiGet<Record<string, number>>(`/catalog/categories/${category.id}/acorde-counts`).then(setCounts).catch(() => {});
   }, [category.id]);
 
-  // El atributo de acordes es el único allowMultiple de la categoría — no hace falta buscarlo por
-  // nombre (ver doc de arriba).
+  // El atributo de acordes es el único allowMultiple de la categoría — no hace falta buscarlo por nombre.
   const acordesAttribute = attributes?.find((a) => a.allowMultiple) ?? null;
   const destacados = useMemo(
     () => [...(acordesAttribute?.options ?? [])].filter((o) => o.destacadoHome).sort((a, b) => a.ordenDestacado - b.ordenDestacado),
     [acordesAttribute],
   );
-  // Género, Concentración, o cualquier otro filtro de una sola opción que la categoría tenga —
-  // tampoco hardcodeado por nombre, así el widget no se rompe si se renombra o agrega uno nuevo.
-  const dropdownAttributes = attributes?.filter((a) => a.type === "SELECT" && a.variantMode === "NONE" && !a.allowMultiple) ?? [];
-
-  useEffect(() => {
-    if (selectedAcordeId || destacados.length === 0) return;
-    setSelectedAcordeId(destacados[0].id);
-  }, [destacados, selectedAcordeId]);
 
   if (!acordesAttribute || destacados.length === 0) return null;
-
-  const selectedAcorde = destacados.find((o) => o.id === selectedAcordeId) ?? destacados[0];
-
-  const params = new URLSearchParams();
-  params.set(`attr[${acordesAttribute.id}]`, selectedAcorde.id);
-  // "subcategoria" (no attr[...]) porque así es como /categoria/[slug] ya lo lee — mismo param que
-  // usan el navbar y el logo de marca del home, no uno nuevo. Va por slug, no por id (ver
-  // resolveSubCategorySlug en categoria-query.ts).
-  const selectedSubcategoriaSlug = subcategories.find((s) => s.id === selectedSubcategoriaId)?.slug;
-  if (selectedSubcategoriaSlug) params.set("subcategoria", selectedSubcategoriaSlug);
-  for (const attr of dropdownAttributes) {
-    const value = selectedByAttribute[attr.id];
-    if (value) params.set(`attr[${attr.id}]`, value);
-  }
-  const href = `/categoria/${category.slug}?${params.toString()}`;
 
   return (
     <section className="landing-section">
       <div className="landing-container">
-        <div className="landing-scent-finder-card">
-          <div className="landing-scent-finder-header">
-            <div>
-              <p className="landing-eyebrow">Descubre tu aroma</p>
-              <h2 className="landing-section-title landing-scent-finder-title">Encuentra tu aroma ideal</h2>
-            </div>
-            <p className="landing-scent-finder-lead">Filtrá por familia olfativa, género y concentración</p>
-          </div>
-
-          <div className="landing-scent-finder-pills">
-            {destacados.map((option) => {
-              const isActive = option.id === selectedAcorde.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  className={`landing-scent-finder-pill${isActive ? " landing-scent-finder-pill--active" : ""}`}
-                  onClick={() => setSelectedAcordeId(option.id)}
-                  style={
-                    isActive && option.color
-                      ? { background: option.color, borderColor: option.color, color: getContrastTextColor(option.color) }
-                      : undefined
-                  }
-                >
-                  {option.color && <span className="landing-filter-swatch" style={{ background: option.color }} />}
-                  {option.value}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="landing-scent-finder-fields">
-            {subcategories.length > 0 && (
-              <label className="landing-scent-finder-field">
-                Subcategoría
-                <select
-                  className="landing-select"
-                  value={selectedSubcategoriaId}
-                  onChange={(e) => setSelectedSubcategoriaId(e.target.value)}
-                >
-                  <option value="">Todas</option>
-                  {subcategories.map((sub) => (
-                    <option value={sub.id} key={sub.id}>
-                      {sub.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {dropdownAttributes.map((attr) => (
-              <label className="landing-scent-finder-field" key={attr.id}>
-                {attr.name}
-                <select
-                  className="landing-select"
-                  value={selectedByAttribute[attr.id] ?? ""}
-                  onChange={(e) => setSelectedByAttribute((prev) => ({ ...prev, [attr.id]: e.target.value }))}
-                >
-                  <option value="">Todos</option>
-                  {attr.options.map((option) => (
-                    <option value={option.id} key={option.id}>
-                      {option.value}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </div>
-
-          <div className="landing-scent-finder-footer">
-            <Link href={href} className="landing-btn landing-btn-primary">
-              Ver {selectedAcorde.value.toLowerCase()}
+        <div className="aroma-teaser">
+          <div>
+            <p className="landing-eyebrow">Descubre tu aroma</p>
+            <h2 className="landing-section-title landing-scent-finder-title">Encuentra tu aroma ideal</h2>
+            <p className="aroma-teaser-lead">Elige tus acordes favoritos y mira los perfumes que coinciden con tu estilo.</p>
+            <Link href="/encuentra-tu-aroma" className="aroma-teaser-btn">
+              Descubrir mi aroma →
             </Link>
+          </div>
+          <div className="aroma-teaser-pills">
+            {destacados.map((option) => (
+              <Link key={option.id} href={`/encuentra-tu-aroma?acordes=${option.id}`} className="aroma-teaser-pill">
+                {option.color && <span className="landing-filter-swatch" style={{ background: option.color }} />}
+                {option.value}
+                {counts[option.id] !== undefined && <em>{counts[option.id]}</em>}
+              </Link>
+            ))}
           </div>
         </div>
       </div>

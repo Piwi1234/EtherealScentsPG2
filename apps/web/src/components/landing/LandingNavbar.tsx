@@ -461,6 +461,7 @@ export function LandingNavbar({
               </div>
             </div>
             <Link href="/marcas" onClick={() => setMobileMenuOpen(false)}>Marcas</Link>
+            <Link href="/encuentra-tu-aroma" onClick={() => setMobileMenuOpen(false)}>Encuentra tu aroma</Link>
             <Link href="/combos" onClick={() => setMobileMenuOpen(false)}>Combos</Link>
             <Link href="/decants" onClick={() => setMobileMenuOpen(false)}>Decants</Link>
             <Link href="/historias" onClick={() => setMobileMenuOpen(false)}>Historias</Link>
@@ -592,6 +593,7 @@ export function LandingNavbar({
               </div>
 
               <Link className="landing-navbar-mobile-link" href="/marcas" onClick={closeMobileMenu}>Marcas</Link>
+              <Link className="landing-navbar-mobile-link" href="/encuentra-tu-aroma" onClick={closeMobileMenu}>Encuentra tu aroma</Link>
               <Link className="landing-navbar-mobile-link" href="/combos" onClick={closeMobileMenu}>Combos</Link>
               <Link className="landing-navbar-mobile-link" href="/decants" onClick={closeMobileMenu}>Decants</Link>
               <Link className="landing-navbar-mobile-link" href="/historias" onClick={closeMobileMenu}>Historias</Link>

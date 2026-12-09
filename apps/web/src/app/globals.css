@@ -6794,6 +6794,273 @@ a {
   }
 }
 
+/* --- Página /encuentra-tu-aroma: filtros (acordes con cantidad, chips) + resultados en vivo --- */
+.aroma-panel {
+  background: var(--lp-surface);
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.aroma-label {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lp-muted);
+}
+
+.aroma-label span {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.aroma-pills,
+.aroma-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aroma-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1.5px solid var(--lp-border);
+  background: var(--lp-surface);
+  color: var(--lp-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.aroma-pill em {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.aroma-pill .landing-filter-swatch {
+  width: 12px;
+  height: 12px;
+}
+
+.aroma-pill:hover:not(:disabled) {
+  border-color: var(--lp-text);
+}
+
+.aroma-pill--active {
+  background: var(--lp-text);
+  border-color: var(--lp-text);
+  color: #fff;
+}
+
+.aroma-pill--off,
+.aroma-pill:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.aroma-pill--more {
+  border-style: dashed;
+}
+
+.aroma-more-panel {
+  margin-top: 12px;
+  padding: 14px;
+  background: var(--lp-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.aroma-more-search {
+  max-width: 320px;
+}
+
+.aroma-chip {
+  padding: 8px 16px;
+  border: 1px solid #c9c9c9;
+  background: var(--lp-surface);
+  color: var(--lp-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aroma-chip--active {
+  background: var(--lp-text);
+  border-color: var(--lp-text);
+  color: #fff;
+}
+
+.aroma-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 13px;
+}
+
+.aroma-summary-tag {
+  background: var(--lp-text);
+  color: #fff;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.aroma-summary-clear {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  color: var(--lp-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.aroma-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 22px 0 16px;
+}
+
+.aroma-count {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.aroma-count b {
+  font-size: 30px;
+  font-weight: 300;
+  margin-right: 6px;
+}
+
+.aroma-sort {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.aroma-more {
+  display: block;
+  margin: 28px auto 0;
+}
+
+@media (max-width: 700px) {
+  .aroma-panel {
+    padding: 18px 16px;
+  }
+}
+
+/* Bloque del home que invita a /encuentra-tu-aroma: oscuro, con los acordes destacados como atajos. */
+.aroma-teaser {
+  background: #080706;
+  color: #fff;
+  padding: 44px;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 32px;
+  align-items: center;
+}
+
+.aroma-teaser .landing-eyebrow {
+  color: #d1b280;
+  margin-bottom: 10px;
+}
+
+.landing-page .aroma-teaser .landing-scent-finder-title {
+  color: #fff;
+  margin: 0;
+}
+
+.aroma-teaser-lead {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: #cfcfcf;
+}
+
+.aroma-teaser-btn {
+  display: inline-block;
+  margin-top: 22px;
+  background: #d1b280;
+  color: #080706;
+  padding: 13px 26px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.aroma-teaser-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.aroma-teaser-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1.5px solid #594d46;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  transition: border-color 0.15s ease;
+}
+
+.aroma-teaser-pill:hover {
+  border-color: #d1b280;
+}
+
+.aroma-teaser-pill em {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.aroma-teaser-pill .landing-filter-swatch {
+  width: 12px;
+  height: 12px;
+}
+
+@media (max-width: 900px) {
+  .aroma-teaser {
+    grid-template-columns: 1fr;
+    padding: 28px 20px;
+  }
+
+  .aroma-teaser-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 -20px;
+    padding: 0 20px 4px;
+  }
+
+  .aroma-teaser-pill {
+    scroll-snap-align: start;
+    flex-shrink: 0;
+  }
+}
+
 /* --- Página /marcas: explorar marcas por categoría raíz --- */
 
 /* Barra tipo "seudo navbar" debajo del hero chico, con un botón (.landing-pill) por categoría raíz. */
@@ -11028,6 +11295,91 @@ body:has(.landing-filters-drawer) .landing-cart-fab { display: none; }
   margin: 10px 0 0;
   line-height: 1.65;
   color: #3b4660;
+}
+
+/* Versión desplegable del bloque SEO (/encuentra-tu-aroma): una fila discreta que se abre al tocarla. */
+.landing-seo--desplegable {
+  background: transparent;
+  padding: 8px 0 40px;
+}
+
+.landing-seo-details {
+  border-top: 1px solid rgba(13, 26, 48, 0.14);
+}
+
+.landing-seo-details-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lp-muted);
+}
+
+/* "+" que gira a "×" al abrir: dos barras, la vertical se acuesta. */
+.landing-seo-details-icon {
+  position: relative;
+  flex: 0 0 14px;
+  height: 14px;
+}
+
+.landing-seo-details-icon::before,
+.landing-seo-details-icon::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 14px;
+  height: 1.5px;
+  margin-top: -0.75px;
+  background: currentColor;
+  transition: transform 0.35s ease;
+}
+
+.landing-seo-details-icon::after {
+  transform: rotate(90deg);
+}
+
+.landing-seo-details--open .landing-seo-details-icon::after {
+  transform: rotate(0deg);
+}
+
+/* Alto animado con grid: de 0fr a 1fr, sin medir el contenido con JS. */
+.landing-seo-details-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.4s ease, opacity 0.3s ease;
+}
+
+.landing-seo-details--open .landing-seo-details-panel {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.landing-seo-details-body {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.landing-seo-details--open .landing-seo-details-body {
+  padding-bottom: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-seo-details-panel,
+  .landing-seo-details-icon::before,
+  .landing-seo-details-icon::after {
+    transition: none;
+  }
 }
 
 /* Página de marca (/marca/[slug]) */

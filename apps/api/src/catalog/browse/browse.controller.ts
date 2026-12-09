@@ -69,6 +69,12 @@ export class CatalogBrowseController {
     return this.browse.getFiltersForCategory(categoryId);
   }
 
+  /** Cantidad de perfumes por acorde destacado dada la selección actual — ver getAcordeCounts. */
+  @Get("categories/:categoryId/acorde-counts")
+  getAcordeCounts(@Param("categoryId", ParseUUIDPipe) categoryId: string, @Query("attr") attr?: Record<string, string>) {
+    return this.browse.getAcordeCounts(categoryId, attr ?? {});
+  }
+
   @Get("categories/:categoryId/aggregates")
   getAggregates(@Param("categoryId", ParseUUIDPipe) categoryId: string) {
     return this.browse.getCategoryAggregates(categoryId);
