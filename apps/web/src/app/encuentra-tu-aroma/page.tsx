@@ -11,7 +11,7 @@ import { LandingFooter } from "../../components/landing/LandingFooter";
 import { ProductCard } from "../../components/landing/ProductCard";
 import { SeoBloque } from "../../components/landing/SeoBloque";
 
-const MAX_ACORDES = 3;
+const MAX_ACORDES = 4;
 const PAGE_SIZE = 12;
 const ORDENES = [
   { value: "relevancia", label: "Más vendidos" },
@@ -361,7 +361,7 @@ export default function EncuentraTuAromaPage() {
       <SeoBloque
         desplegable
         titulo="Perfumes por acorde en Bolivia"
-        texto="En Ethereal Scents puedes encontrar tu perfume ideal según la familia olfativa que más te gusta: vainilla, ámbar, oud, floral, cítrico y más. Combina hasta tres acordes y filtra por género, concentración y tipo de casa para descubrir perfumes originales con los mejores precios en Bolivia."
+        texto="En Ethereal Scents puedes encontrar tu perfume ideal según la familia olfativa que más te gusta: vainilla, ámbar, oud, floral, cítrico y más. Combina hasta cuatro acordes y filtra por género, concentración y tipo de casa para descubrir perfumes originales con los mejores precios en Bolivia."
         enlacesTitulo="Explora"
         enlaces={[
           { href: "/categoria/perfumes", label: "Todos los perfumes" },
