@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
-import { apiGet } from "../lib/api";
-import type { Category, Page, Product } from "../lib/types";
+import { apiGet, getHistorias, getPublicCombos } from "../lib/api";
+import type { Category, Combo, HistoriaResumen, Page, Product } from "../lib/types";
 
 const SITE_ORIGIN = "https://www.etherealscents-bo.com";
 const PRODUCTS_PAGE_SIZE = 100;
@@ -33,6 +33,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_ORIGIN}/marcas`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE_ORIGIN}/combos`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE_ORIGIN}/decants`, changeFrequency: "weekly", priority: 0.6 },
+    { url: `${SITE_ORIGIN}/historias`, changeFrequency: "weekly", priority: 0.5 },
   ];
 
   let categories: Category[] = [];
@@ -63,5 +64,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
-  return [...staticEntries, ...categoryEntries, ...brandEntries, ...productEntries];
+  // Combos e historias: cada uno tiene su propia página pública (/combo/[slug], /historias/[slug]).
+  // Si alguna de las dos listas falla, el resto del sitemap sale igual.
+  const [combos, historias] = await Promise.all([
+    getPublicCombos().catch(() => [] as Combo[]),
+    getHistorias().catch(() => [] as HistoriaResumen[]),
+  ]);
+  const comboEntries: MetadataRoute.Sitemap = combos.map((c) => ({
+    url: `${SITE_ORIGIN}/combo/${c.slug}`,
+    changeFrequency: "weekly",
+    priority: 0.6,
+  }));
+  const historiaEntries: MetadataRoute.Sitemap = historias.map((h) => ({
+    url: `${SITE_ORIGIN}/historias/${h.slug}`,
+    changeFrequency: "monthly",
+    priority: 0.5,
+  }));
+
+  return [...staticEntries, ...categoryEntries, ...brandEntries, ...productEntries, ...comboEntries, ...historiaEntries];
 }

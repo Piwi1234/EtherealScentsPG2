@@ -48,7 +48,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: SITE_TITLE,
       description: SITE_DESCRIPTION,
       siteName: SITE_TITLE,
-      locale: "es",
+      locale: "es_BO",
       type: "website",
       url: SITE_ORIGIN,
       images: [{ url: ogImageUrl, width: 1200, height: 630 }],
@@ -69,7 +69,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   if (logoSrc) preload(logoSrc, { as: "image", fetchPriority: "high" });
 
   return (
-    <html lang="es" className={`${inter.variable} ${manrope.variable} ${playfairDisplay.variable}`}>
+    <html lang="es-BO" className={`${inter.variable} ${manrope.variable} ${playfairDisplay.variable}`}>
       <body>
         {/* Le dice a Google cómo se llama el sitio y cuál es su organización (nombre en el resultado, logo). */}
         <script
@@ -77,7 +77,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           dangerouslySetInnerHTML={{
             __html: JSON.stringify([
               { "@context": "https://schema.org", "@type": "WebSite", name: SITE_TITLE, alternateName: "Ethereal Scents Bolivia", url: SITE_ORIGIN },
-              { "@context": "https://schema.org", "@type": "Organization", name: SITE_TITLE, url: SITE_ORIGIN, logo: `${SITE_ORIGIN}/icon.png` },
+              { "@context": "https://schema.org", "@type": "Organization", name: SITE_TITLE, url: SITE_ORIGIN, logo: `${SITE_ORIGIN}/icon.png`, areaServed: { "@type": "Country", name: "Bolivia" } },
             ]),
           }}
         />

@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       title,
       description,
       siteName: SITE_TITLE,
-      locale: "es",
+      locale: "es_BO",
       type: "website",
       url: `${SITE_ORIGIN}/producto/${product.slug}`,
       images: [{ url: image }],
