@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { apiGet, ApiError } from "../../../lib/api";
-import { buildCategoriaProductsParams, parseCategoriaFiltersFromSearchParams, resolveSubCategorySlug } from "../../../lib/categoria-query";
+import { buildCategoriaProductsParams, categoriaOfreceDecants, parseCategoriaFiltersFromSearchParams, resolveSubCategorySlug } from "../../../lib/categoria-query";
 import type { Category, Page, Product } from "../../../lib/types";
 import { CARDS_PER_PAGE, CategoriaClient } from "./CategoriaClient";
 
@@ -52,6 +52,9 @@ export default async function CategoriaPage({
 
   let initialProductsPage: Page<Product> | null = null;
   let subCategory: Category | null = null;
+  // ?vista=decants solo vale en categorías con decants (Perfumes, sus subcategorías...): si no, se ignora y sale la lista normal.
+  const decantsEnServidor =
+    filters.decantsView && category ? categoriaOfreceDecants(category, await apiGet<Category[]>("/categories").catch(() => [])) : false;
   if (category) {
     subCategory = await resolveSubCategorySlug(filters.subCategorySlug);
     const productsParams = buildCategoriaProductsParams({
@@ -64,6 +67,7 @@ export default async function CategoriaPage({
       preventaOnly: filters.preventaOnly,
       ofertasOr: filters.ofertasOr,
       inStockOnly: filters.inStockOnly,
+      onlyDecants: decantsEnServidor,
       brandFilters: filters.brandFilters,
       priceApplied: filters.priceApplied,
       sortBy: filters.sortBy,
