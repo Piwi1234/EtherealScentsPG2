@@ -6606,6 +6606,7 @@ a {
    BrandsShowcase, sección sin --alt para alternar con el blanco de "Colección de la semana" de
    arriba) — con la tarjeta en ese mismo gris no se notaba la caja. */
 .landing-brand-card {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -6621,6 +6622,21 @@ a {
 .landing-brand-card:hover {
   transform: translateY(-3px);
   box-shadow: 0 10px 24px rgba(26, 26, 46, 0.1);
+}
+
+/* Etiqueta "Nuevo" en la esquina de las marcas agregadas en los últimos 20 días. */
+.landing-brand-card-new {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 3px 8px;
+  background: var(--lp-accent-dark);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.2;
 }
 
 .landing-brand-card-name {

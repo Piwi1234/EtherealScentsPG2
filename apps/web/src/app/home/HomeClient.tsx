@@ -1012,7 +1012,18 @@ function BrandsShowcase({ rootCategories, brands }: { rootCategories: Category[]
   const activeCategory = categoriesWithBrands.find((c) => c.id === activeCategoryId) ?? null;
   if (!activeCategory) return null;
 
-  const activeBrands = brands.filter((b) => b.categories.some((bc) => bc.category.parentId === activeCategory.id));
+  // Las marcas nuevas (últimos 20 días) van primero, la más reciente al principio; el resto conserva el orden alfabético.
+  const activeBrands = brands
+    .filter((b) => b.categories.some((bc) => bc.category.parentId === activeCategory.id))
+    .map((brand, index) => ({ brand, index }))
+    .sort((a, b) => {
+      const aNew = isBrandNew(a.brand);
+      const bNew = isBrandNew(b.brand);
+      if (aNew !== bNew) return aNew ? -1 : 1;
+      if (aNew) return new Date(b.brand.createdAt!).getTime() - new Date(a.brand.createdAt!).getTime();
+      return a.index - b.index;
+    })
+    .map((x) => x.brand);
 
   return (
     <section className="landing-section">
@@ -1044,6 +1055,14 @@ function BrandsShowcase({ rootCategories, brands }: { rootCategories: Category[]
       </div>
     </section>
   );
+}
+
+/** Días que una marca recién agregada muestra la etiqueta "Nuevo" en el home. */
+const BRAND_NEW_DAYS = 20;
+
+function isBrandNew(brand: Brand) {
+  if (!brand.createdAt) return false;
+  return Date.now() - new Date(brand.createdAt).getTime() < BRAND_NEW_DAYS * 24 * 60 * 60 * 1000;
 }
 
 /** Carrusel de nombres de marca de una categoría raíz — mismo mecanismo que el carrusel de
@@ -1106,12 +1125,14 @@ function BrandsCarousel({ brands, rootCategory }: { brands: Brand[]; rootCategor
           brand.logoUrl ? (
             <Link href={brandLinkHref(rootCategory, brand)} className="landing-brand-card" key={brand.id} title={brand.name}>
               <SmartImg className="landing-brand-card-logo" src={productImageSrc(brand.logoUrl)!} alt={brand.name} sizes="200px" widths={[400]} />
+              {isBrandNew(brand) && <span className="landing-brand-card-new">Nuevo</span>}
             </Link>
           ) : (
             <Link href={brandLinkHref(rootCategory, brand)} className="landing-brand-card" key={brand.id}>
               <span className="landing-brand-card-name" style={{ color: BRAND_CARD_COLORS[i % BRAND_CARD_COLORS.length] }}>
                 {brand.name}
               </span>
+              {isBrandNew(brand) && <span className="landing-brand-card-new">Nuevo</span>}
             </Link>
           ),
         )}

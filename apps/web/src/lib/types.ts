@@ -56,6 +56,7 @@ export type Brand = {
   logoUrl: string | null;
   // Texto descriptivo de la página pública /marca/[slug] (párrafos separados por línea en blanco).
   seoTexto?: string | null;
+  createdAt?: string;
   categories: { categoryId: string; category: Category }[];
 };
 
