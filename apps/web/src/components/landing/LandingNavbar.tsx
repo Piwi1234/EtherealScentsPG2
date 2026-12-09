@@ -441,6 +441,8 @@ export function LandingNavbar({
                 </div>
               );
             })}
+            <Link href="/combos" onClick={() => setMobileMenuOpen(false)}>Combos</Link>
+            <Link href="/decants" onClick={() => setMobileMenuOpen(false)}>Decants</Link>
             <div className="landing-navbar-item">
               {campana ? (
                 <Link className="landing-navbar-ofertas landing-navbar-ofertas--campana" href="/black-friday">{campana.nombre}</Link>
@@ -463,12 +465,10 @@ export function LandingNavbar({
                 </div>
               </div>
             </div>
-            <Link href="/marcas" onClick={() => setMobileMenuOpen(false)}>Marcas</Link>
             <Link href="/encuentra-tu-aroma" className="landing-navbar-aroma" onClick={() => setMobileMenuOpen(false)}>
               <span className="landing-navbar-aroma-text">Encuentra tu aroma</span>
             </Link>
-            <Link href="/combos" onClick={() => setMobileMenuOpen(false)}>Combos</Link>
-            <Link href="/decants" onClick={() => setMobileMenuOpen(false)}>Decants</Link>
+            <Link href="/marcas" onClick={() => setMobileMenuOpen(false)}>Marcas</Link>
             <Link href="/historias" onClick={() => setMobileMenuOpen(false)}>Historias</Link>
           </nav>
         </div>
@@ -566,6 +566,9 @@ export function LandingNavbar({
                 );
               })}
 
+              <Link className="landing-navbar-mobile-link" href="/combos" onClick={closeMobileMenu}>Combos</Link>
+              <Link className="landing-navbar-mobile-link" href="/decants" onClick={closeMobileMenu}>Decants</Link>
+
               <div className="landing-navbar-mobile-group">
                 <div className="landing-navbar-mobile-row">
                   <button type="button" className="landing-navbar-mobile-link landing-navbar-mobile-link--ofertas landing-navbar-mobile-link--toggle" aria-expanded={openMobileGroup === "ofertas"} onClick={() => toggleMobileGroup("ofertas")}>
@@ -597,12 +600,10 @@ export function LandingNavbar({
                 </div>
               </div>
 
-              <Link className="landing-navbar-mobile-link" href="/marcas" onClick={closeMobileMenu}>Marcas</Link>
               <Link className="landing-navbar-mobile-link landing-navbar-aroma" href="/encuentra-tu-aroma" onClick={closeMobileMenu}>
                 <span className="landing-navbar-aroma-text">Encuentra tu aroma</span>
               </Link>
-              <Link className="landing-navbar-mobile-link" href="/combos" onClick={closeMobileMenu}>Combos</Link>
-              <Link className="landing-navbar-mobile-link" href="/decants" onClick={closeMobileMenu}>Decants</Link>
+              <Link className="landing-navbar-mobile-link" href="/marcas" onClick={closeMobileMenu}>Marcas</Link>
               <Link className="landing-navbar-mobile-link" href="/historias" onClick={closeMobileMenu}>Historias</Link>
 
               <div className="landing-navbar-mobile-divider" />
