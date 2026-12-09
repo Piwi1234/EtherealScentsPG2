@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { apiGet, ApiError, getPublicCombos } from "../../../lib/api";
 import { getAttributeFilterOptions, type FilterValues } from "../../../lib/catalog-display";
 import { buildCategoriaProductsParams, categoriaOfreceDecants, parseCategoriaFiltersFromSearchParams, resolveSubCategorySlug } from "../../../lib/categoria-query";
@@ -77,7 +77,6 @@ export function CategoriaClient({
   initialSubCategoryId: string;
 }) {
   const { slug } = useParams<{ slug: string }>();
-  const router = useRouter();
   const skipInitialCategoryFetch = useRef(Boolean(initialCategory || initialNotFound));
   const skipInitialProductsFetch = useRef(Boolean(initialProductsPage));
   const ultimaConsultaProductos = useRef("");
@@ -368,7 +367,7 @@ export function CategoriaClient({
   // alguien tocaba un filtro acá y después entraba al detalle de un producto, el botón "Atrás" volvía
   // a esta misma entrada de historial, pero con la URL tal cual estaba ANTES de tocar nada: sin
   // filtros. El remount volvía a leer la URL (ver el efecto de arriba) y los perdía todos. Este efecto
-  // mantiene la URL sincronizada con los filtros activos (router.replace, no agrega historial propio)
+  // mantiene la URL sincronizada con los filtros activos (history.replaceState, no agrega historial propio)
   // para que esa vuelta atrás restaure la página tal como había quedado — incluida la página puntual
   // del paginado (?page=), así la URL siempre dice en qué página real se está parado.
   useEffect(() => {
@@ -413,7 +412,13 @@ export function CategoriaClient({
       if (values.length > 0) params.set(`attr[${attributeId}]`, values.join(","));
     }
     const query = params.toString();
-    router.replace(query ? `${window.location.pathname}?${query}` : window.location.pathname, { scroll: false });
+    // history.replaceState (que Next integra con su router) en vez de router.replace: este último volvía a ejecutar la página en el
+    // servidor (otra tanda de pedidos a la API + ~19 KB de RSC) al cargar y en cada cambio de filtro, para nada: los datos ya los
+    // pide el cliente. Y si la URL ya está igual, no se toca.
+    const destino = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+    if (destino !== window.location.pathname + window.location.search) {
+      window.history.replaceState(window.history.state, "", destino);
+    }
   }, [
     category,
     categories,
@@ -431,7 +436,6 @@ export function CategoriaClient({
     attributeFilters,
     sortBy,
     pageNumber,
-    router,
   ]);
 
   // Techo del slider de precio: precio más alto entre los productos de la categoría, ya calculado

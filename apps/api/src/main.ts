@@ -37,6 +37,8 @@ async function bootstrap() {
   app.enableCors({
     origin: webOrigins,
     credentials: true,
+    // El navegador guarda la respuesta del preflight (OPTIONS) en vez de repetirla en cada pedido (por defecto solo ~5 s).
+    maxAge: 86400,
   });
   app.setGlobalPrefix("api");
   app.useGlobalFilters(new HttpExceptionFilter());

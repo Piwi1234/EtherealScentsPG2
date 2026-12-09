@@ -263,14 +263,14 @@ export function LandingNavbar({
           <strong className="campana-barra-nombre">{campana.nombre}</strong>
           <span className="campana-barra-fechas">{rangoCampana(campana.inicio, campana.fin)} · termina en</span>
           <CampanaCountdown fin={campana.fin} variante="barra" />
-          <Link href="/black-friday" className="campana-barra-enlace">Ver ofertas →</Link>
+          <Link prefetch={false} href="/black-friday" className="campana-barra-enlace">Ver ofertas →</Link>
         </div>
       )}
       {/* Fila principal: logo a la izquierda, buscador al centro, utilidades a la derecha — mismo
           orden que pontocom.com. Las categorías van en su propia fila debajo (ver
           .landing-navbar-categories), como su mega-menú separado. */}
       <div className="landing-container landing-navbar-inner">
-        <Link href="/home" className="landing-navbar-brand" onClick={handleLogoClick}>
+        <Link prefetch={false} href="/home" className="landing-navbar-brand" onClick={handleLogoClick}>
           {logoSrc ? <img className="landing-navbar-logo" src={logoSrc} alt={brandName} fetchPriority="high" decoding="async" /> : brandName}
         </Link>
 
@@ -304,7 +304,7 @@ export function LandingNavbar({
                   const image = productImageSrc(cardImageUrl(product, variant));
                   const atributos = formatCartAtributos(product.attributeValues, product.variantOptionValues, variant?.options ?? []);
                   return (
-                    <Link
+                    <Link prefetch={false}
                       href={`/producto/${product.slug}`}
                       className="landing-navbar-search-result"
                       key={product.id}
@@ -337,14 +337,14 @@ export function LandingNavbar({
         </div>
 
         <div className="landing-navbar-actions">
-          <Link href="/preventa-faq" className="landing-navbar-actions-link">FAQ</Link>
+          <Link prefetch={false} href="/preventa-faq" className="landing-navbar-actions-link">FAQ</Link>
           <a className="landing-navbar-actions-link" href="#nosotros" onClick={(e) => { e.preventDefault(); goToSection("nosotros"); }}>Nosotros</a>
           <a className="landing-navbar-actions-link" href="#contacto" onClick={(e) => { e.preventDefault(); goToSection("contacto"); }}>Contacto</a>
-          <Link href={customer ? "/cuenta" : "/ingresar"} className="landing-navbar-actions-link">
+          <Link prefetch={false} href={customer ? "/cuenta" : "/ingresar"} className="landing-navbar-actions-link">
             {customer ? customer.nombre.split(" ")[0] : "Ingresar"}
           </Link>
           {isStaff && (
-            <Link href="/dashboard" className="landing-btn landing-btn-primary">Gestión</Link>
+            <Link prefetch={false} href="/dashboard" className="landing-btn landing-btn-primary">Gestión</Link>
           )}
           <button
             type="button"
@@ -391,7 +391,7 @@ export function LandingNavbar({
               const genero = generos[cat.id];
               return (
                 <div className="landing-navbar-item" key={cat.id}>
-                  <Link href={`/categoria/${cat.slug}`} onClick={() => setMobileMenuOpen(false)}>
+                  <Link prefetch={false} href={`/categoria/${cat.slug}`} onClick={() => setMobileMenuOpen(false)}>
                     {cat.name}
                   </Link>
                   {/* Menú completo: subcategorías, género (si la categoría lo tiene) y destacados, más el botón que
@@ -403,7 +403,7 @@ export function LandingNavbar({
                           <div className="landing-navbar-mega-col">
                             <p className="landing-navbar-mega-title">Categorías</p>
                             {cat.children.map((sub) => (
-                              <Link key={sub.id} href={`/categoria/${sub.slug}`} onClick={() => setMobileMenuOpen(false)}>
+                              <Link prefetch={false} key={sub.id} href={`/categoria/${sub.slug}`} onClick={() => setMobileMenuOpen(false)}>
                                 {sub.name}
                               </Link>
                             ))}
@@ -413,7 +413,7 @@ export function LandingNavbar({
                           <div className="landing-navbar-mega-col">
                             <p className="landing-navbar-mega-title">Por perfil</p>
                             {genero.opciones.map((op) => (
-                              <Link
+                              <Link prefetch={false}
                                 key={op.valor}
                                 href={`/categoria/${cat.slug}?attr[${genero.attributeId}]=${encodeURIComponent(op.valor)}`}
                                 onClick={() => setMobileMenuOpen(false)}
@@ -425,15 +425,15 @@ export function LandingNavbar({
                         )}
                         <div className="landing-navbar-mega-col">
                           <p className="landing-navbar-mega-title">Destacados</p>
-                          <Link href={`/categoria/${cat.slug}?orden=recientes`} onClick={() => setMobileMenuOpen(false)}>
+                          <Link prefetch={false} href={`/categoria/${cat.slug}?orden=recientes`} onClick={() => setMobileMenuOpen(false)}>
                             Nuevos
                           </Link>
-                          <Link href={`/categoria/${cat.slug}?descuento=true&flash=true&preventa=true&modo=o`} onClick={() => setMobileMenuOpen(false)}>
+                          <Link prefetch={false} href={`/categoria/${cat.slug}?descuento=true&flash=true&preventa=true&modo=o`} onClick={() => setMobileMenuOpen(false)}>
                             Ofertas
                           </Link>
                         </div>
                       </div>
-                      <Link className="landing-navbar-mega-cta" href={`/categoria/${cat.slug}`} onClick={() => setMobileMenuOpen(false)}>
+                      <Link prefetch={false} className="landing-navbar-mega-cta" href={`/categoria/${cat.slug}`} onClick={() => setMobileMenuOpen(false)}>
                         Ver todos los {cat.name.toLowerCase()} →
                       </Link>
                     </div>
@@ -441,11 +441,11 @@ export function LandingNavbar({
                 </div>
               );
             })}
-            <Link href="/combos" onClick={() => setMobileMenuOpen(false)}>Combos</Link>
-            <Link href="/decants" onClick={() => setMobileMenuOpen(false)}>Decants</Link>
+            <Link prefetch={false} href="/combos" onClick={() => setMobileMenuOpen(false)}>Combos</Link>
+            <Link prefetch={false} href="/decants" onClick={() => setMobileMenuOpen(false)}>Decants</Link>
             <div className="landing-navbar-item">
               {campana ? (
-                <Link className="landing-navbar-ofertas landing-navbar-ofertas--campana" href="/black-friday">{campana.nombre}</Link>
+                <Link prefetch={false} className="landing-navbar-ofertas landing-navbar-ofertas--campana" href="/black-friday">{campana.nombre}</Link>
               ) : (
                 <a className="landing-navbar-ofertas" href="#catalogo" onClick={(e) => e.preventDefault()}>¡¡OFERTAS!!</a>
               )}
@@ -456,7 +456,7 @@ export function LandingNavbar({
                     <div className="landing-navbar-mega-col">
                       <p className="landing-navbar-mega-title">Categorías</p>
                       {rootCategories.map((cat) => (
-                        <Link key={cat.id} href={`/categoria/${cat.slug}?descuento=true&flash=true&preventa=true&modo=o`} onClick={() => setMobileMenuOpen(false)}>
+                        <Link prefetch={false} key={cat.id} href={`/categoria/${cat.slug}?descuento=true&flash=true&preventa=true&modo=o`} onClick={() => setMobileMenuOpen(false)}>
                           {cat.name}
                         </Link>
                       ))}
@@ -465,11 +465,11 @@ export function LandingNavbar({
                 </div>
               </div>
             </div>
-            <Link href="/encuentra-tu-aroma" className="landing-navbar-aroma" onClick={() => setMobileMenuOpen(false)}>
+            <Link prefetch={false} href="/encuentra-tu-aroma" className="landing-navbar-aroma" onClick={() => setMobileMenuOpen(false)}>
               <span className="landing-navbar-aroma-text">Encuentra tu aroma</span>
             </Link>
-            <Link href="/marcas" onClick={() => setMobileMenuOpen(false)}>Marcas</Link>
-            <Link href="/historias" onClick={() => setMobileMenuOpen(false)}>Historias</Link>
+            <Link prefetch={false} href="/marcas" onClick={() => setMobileMenuOpen(false)}>Marcas</Link>
+            <Link prefetch={false} href="/historias" onClick={() => setMobileMenuOpen(false)}>Historias</Link>
           </nav>
         </div>
       </div>
@@ -528,7 +528,7 @@ export function LandingNavbar({
                           <>
                             <p className="landing-navbar-mobile-section-title">Categorías</p>
                             {cat.children.map((sub) => (
-                              <Link key={sub.id} className="landing-navbar-mobile-sublink" href={`/categoria/${sub.slug}`} onClick={closeMobileMenu}>
+                              <Link prefetch={false} key={sub.id} className="landing-navbar-mobile-sublink" href={`/categoria/${sub.slug}`} onClick={closeMobileMenu}>
                                 {sub.name}
                               </Link>
                             ))}
@@ -538,7 +538,7 @@ export function LandingNavbar({
                           <>
                             <p className="landing-navbar-mobile-section-title">Por perfil</p>
                             {genero.opciones.map((op) => (
-                              <Link
+                              <Link prefetch={false}
                                 key={op.valor}
                                 className="landing-navbar-mobile-sublink"
                                 href={`/categoria/${cat.slug}?attr[${genero.attributeId}]=${encodeURIComponent(op.valor)}`}
@@ -550,13 +550,13 @@ export function LandingNavbar({
                           </>
                         )}
                         <p className="landing-navbar-mobile-section-title">Destacados</p>
-                        <Link className="landing-navbar-mobile-sublink" href={`/categoria/${cat.slug}?orden=recientes`} onClick={closeMobileMenu}>
+                        <Link prefetch={false} className="landing-navbar-mobile-sublink" href={`/categoria/${cat.slug}?orden=recientes`} onClick={closeMobileMenu}>
                           Nuevos
                         </Link>
-                        <Link className="landing-navbar-mobile-sublink" href={`/categoria/${cat.slug}?descuento=true&flash=true&preventa=true&modo=o`} onClick={closeMobileMenu}>
+                        <Link prefetch={false} className="landing-navbar-mobile-sublink" href={`/categoria/${cat.slug}?descuento=true&flash=true&preventa=true&modo=o`} onClick={closeMobileMenu}>
                           Ofertas
                         </Link>
-                        <Link className="landing-navbar-mobile-cta" href={`/categoria/${cat.slug}`} onClick={closeMobileMenu}>
+                        <Link prefetch={false} className="landing-navbar-mobile-cta" href={`/categoria/${cat.slug}`} onClick={closeMobileMenu}>
                           Ver todos los {cat.name.toLowerCase()} →
                         </Link>
                       </div>
@@ -566,8 +566,8 @@ export function LandingNavbar({
                 );
               })}
 
-              <Link className="landing-navbar-mobile-link" href="/combos" onClick={closeMobileMenu}>Combos</Link>
-              <Link className="landing-navbar-mobile-link" href="/decants" onClick={closeMobileMenu}>Decants</Link>
+              <Link prefetch={false} className="landing-navbar-mobile-link" href="/combos" onClick={closeMobileMenu}>Combos</Link>
+              <Link prefetch={false} className="landing-navbar-mobile-link" href="/decants" onClick={closeMobileMenu}>Decants</Link>
 
               <div className="landing-navbar-mobile-group">
                 <div className="landing-navbar-mobile-row">
@@ -591,7 +591,7 @@ export function LandingNavbar({
                   <div className="landing-navbar-mobile-subgroup">
                     <p className="landing-navbar-mobile-section-title">Categorías</p>
                     {rootCategories.map((cat) => (
-                      <Link key={`oferta-${cat.id}`} className="landing-navbar-mobile-sublink" href={`/categoria/${cat.slug}?descuento=true&flash=true&preventa=true&modo=o`} onClick={closeMobileMenu}>
+                      <Link prefetch={false} key={`oferta-${cat.id}`} className="landing-navbar-mobile-sublink" href={`/categoria/${cat.slug}?descuento=true&flash=true&preventa=true&modo=o`} onClick={closeMobileMenu}>
                         {cat.name}
                       </Link>
                     ))}
@@ -600,22 +600,22 @@ export function LandingNavbar({
                 </div>
               </div>
 
-              <Link className="landing-navbar-mobile-link landing-navbar-aroma" href="/encuentra-tu-aroma" onClick={closeMobileMenu}>
+              <Link prefetch={false} className="landing-navbar-mobile-link landing-navbar-aroma" href="/encuentra-tu-aroma" onClick={closeMobileMenu}>
                 <span className="landing-navbar-aroma-text">Encuentra tu aroma</span>
               </Link>
-              <Link className="landing-navbar-mobile-link" href="/marcas" onClick={closeMobileMenu}>Marcas</Link>
-              <Link className="landing-navbar-mobile-link" href="/historias" onClick={closeMobileMenu}>Historias</Link>
+              <Link prefetch={false} className="landing-navbar-mobile-link" href="/marcas" onClick={closeMobileMenu}>Marcas</Link>
+              <Link prefetch={false} className="landing-navbar-mobile-link" href="/historias" onClick={closeMobileMenu}>Historias</Link>
 
               <div className="landing-navbar-mobile-divider" />
 
-              <Link className="landing-navbar-mobile-secondary-link" href="/preventa-faq" onClick={closeMobileMenu}>FAQ</Link>
+              <Link prefetch={false} className="landing-navbar-mobile-secondary-link" href="/preventa-faq" onClick={closeMobileMenu}>FAQ</Link>
               <a className="landing-navbar-mobile-secondary-link" href="#nosotros" onClick={(e) => { e.preventDefault(); goToSection("nosotros"); }}>Nosotros</a>
               <a className="landing-navbar-mobile-secondary-link" href="#contacto" onClick={(e) => { e.preventDefault(); goToSection("contacto"); }}>Contacto</a>
-              <Link className="landing-navbar-mobile-secondary-link" href={customer ? "/cuenta" : "/ingresar"} onClick={closeMobileMenu}>
+              <Link prefetch={false} className="landing-navbar-mobile-secondary-link" href={customer ? "/cuenta" : "/ingresar"} onClick={closeMobileMenu}>
                 {customer ? customer.nombre.split(" ")[0] : "Ingresar"}
               </Link>
               {isStaff && (
-                <Link className="landing-navbar-mobile-secondary-link" href="/dashboard" onClick={closeMobileMenu}>Gestión</Link>
+                <Link prefetch={false} className="landing-navbar-mobile-secondary-link" href="/dashboard" onClick={closeMobileMenu}>Gestión</Link>
               )}
             </div>
           </nav>

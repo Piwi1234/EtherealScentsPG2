@@ -45,7 +45,7 @@ export function ComboCard({ combo, className = "" }: { combo: Combo; className?:
   }
 
   return (
-    <Link href={`/combo/${combo.slug}`} className={`landing-product-card landing-combo-card${className ? ` ${className}` : ""}`}>
+    <Link prefetch={false} href={`/combo/${combo.slug}`} className={`landing-product-card landing-combo-card${className ? ` ${className}` : ""}`}>
       <div className="landing-product-image-wrap">
         {image ? (
           <SmartImg className="landing-product-image" src={image} alt={combo.nombre} sizes="(max-width: 768px) 46vw, 300px" widths={[400, 800]} />
