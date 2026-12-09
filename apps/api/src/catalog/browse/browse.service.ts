@@ -360,15 +360,20 @@ export class CatalogBrowseService {
     const tamanos = (query.ml ?? "").split(",").map((v) => Number(v.trim())).filter((n) => Number.isInteger(n) && n > 0);
     const soloDisponibles = query.onlyInStock === "true";
     type Pres = { id: string; cantidadMl: number; precioVentaBs: unknown; precioFinalBs: number; disponible: boolean; createdAt?: Date };
-    type Var = { id: string; variantCode: string; unidad: string; presentaciones?: Pres[] };
+    type Var = { id: string; variantCode: string; unidad: string; estado?: string; presentaciones?: Pres[] };
 
     const all = await this.prisma.product.findMany({ where, orderBy, include: includeDetails });
     const conDecant = all
       .map((item) => finalizeProduct(item, exchangeRate))
       .flatMap((item) => {
-        const variante = (item.variants as unknown as Var[]).find((v) => v.unidad === UnidadVariante.ML && (v.presentaciones?.length ?? 0) > 0);
+        const variante = (item.variants as unknown as Var[]).find(
+          (v) => v.unidad === UnidadVariante.ML && v.estado !== "NO_DISPONIBLE" && (v.presentaciones?.length ?? 0) > 0,
+        );
         if (!variante) return [];
-        const presentaciones = variante.presentaciones!;
+        // Los decants funcionan a base de stock: solo salen las presentaciones activas (las desactivadas ya no llegan) cuyos ml
+        // alcanzan con lo que hay disponible. Sin ninguna, el perfume no aparece; con la variante en "No disponible", tampoco.
+        const presentaciones = variante.presentaciones!.filter((p) => p.disponible);
+        if (presentaciones.length === 0) return [];
         const cumple = presentaciones.some(
           (p) =>
             (tamanos.length === 0 || tamanos.includes(p.cantidadMl)) &&
