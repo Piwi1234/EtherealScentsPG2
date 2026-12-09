@@ -6,6 +6,7 @@ import { PrismaService } from "../../common/prisma.service";
 import { SettingsService } from "../../settings/settings.service";
 import { computeCatalogPrice, computeFinalBs } from "../../catalog/product-price";
 import { transitoCompras } from "./transito-compras.util";
+import { precioFinalPresentacionBs } from "../../catalog/product/presentacion-precio";
 
 const HEADER_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8E6F7" } };
 
@@ -33,7 +34,7 @@ const stockInclude = {
       product: varianteProductInclude,
       options: { include: { optionValue: { include: { attribute: true } } } },
       // Decants (unidad ML): lo que se vende de esos ml, con su precio.
-      presentaciones: { where: { activo: true }, orderBy: { cantidadMl: "asc" }, select: { cantidadMl: true, precioVentaBs: true } },
+      presentaciones: { where: { activo: true }, orderBy: { cantidadMl: "asc" }, select: { cantidadMl: true, precioVentaBs: true, descuentoBs: true, ofertaFlashHasta: true } },
     },
   },
   almacen: { select: { nombre: true } },
@@ -192,7 +193,7 @@ export class StockExportService {
           extras: {
             // Los ml no se venden directo: no tienen precio propio, se venden por las presentaciones de abajo.
             precio: esDecant ? null : finalPriceBs,
-            presentaciones: esDecant ? v.presentaciones.map((p) => `${p.cantidadMl} ml: Bs ${Number(p.precioVentaBs).toFixed(2)}`).join(" · ") : null,
+            presentaciones: esDecant ? v.presentaciones.map((p) => `${p.cantidadMl} ml: Bs ${precioFinalPresentacionBs(p).toFixed(2)}`).join(" · ") : null,
             disponible: cantidad(f.disponible),
             disponibleTransito: cantidad(f.disponibleTransito),
           },

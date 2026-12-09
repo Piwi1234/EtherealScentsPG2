@@ -113,9 +113,20 @@ const nf2 = (n: number) => n.toLocaleString("es-VE", { minimumFractionDigits: 2,
 const bs = (n: number | null) => (n === null ? "—" : `Bs ${nf2(n)}`);
 const usd = (n: number | string) => `$ ${Number(n).toFixed(2)}`;
 
+/** Precio de venta de una presentación con su descuento vigente ya restado (0 si no tiene o ya venció). */
+function descuentoVigenteBs(p: DecantPresentacionFila): number {
+  const d = Number(p.descuentoBs ?? 0);
+  if (!(d > 0)) return 0;
+  if (p.ofertaFlashHasta && new Date(p.ofertaFlashHasta).getTime() <= Date.now()) return 0;
+  return d;
+}
+function precioVigenteBs(p: DecantPresentacionFila): number {
+  return Math.max(0, Number(p.precioVentaBs) - descuentoVigenteBs(p));
+}
+
 /** Precio por ml de las presentaciones activas: un valor o el rango "mín – máx". */
 function precioPorMl(presentaciones: DecantPresentacionFila[]): string {
-  const valores = presentaciones.filter((p) => p.activo).map((p) => Number(p.precioVentaBs) / p.cantidadMl);
+  const valores = presentaciones.filter((p) => p.activo).map((p) => precioVigenteBs(p) / p.cantidadMl);
   if (valores.length === 0) return "—";
   const min = Math.min(...valores);
   const max = Math.max(...valores);
@@ -601,11 +612,12 @@ export default function DecantsPage() {
                                 {activas.map((p) => {
                                   // Punto: verde si la presentación deja margen sobre el costo (ml × costo por ml + empaque), rojo si da pérdida.
                                   const costoRef = r.costoProximoMlBs ?? r.costoMlBs;
-                                  const margen = costoRef === null ? null : Number(p.precioVentaBs) - (costoRef * p.cantidadMl + Number(p.costoEmpaqueBs));
+                                  const margen = costoRef === null ? null : precioVigenteBs(p) - (costoRef * p.cantidadMl + Number(p.costoEmpaqueBs));
                                   return (
                                     <span className="dg-chip" key={p.id} title={margen === null ? undefined : `Margen: Bs ${nf2(margen)}`}>
                                       {margen !== null && <i className={`dg-dot ${margen < 0 ? "dg-dot--mal" : "dg-dot--bien"}`} />}
-                                      {p.cantidadMl} ml · Bs {Number(p.precioVentaBs)}
+                                      {p.cantidadMl} ml · Bs {precioVigenteBs(p)}
+                                      {descuentoVigenteBs(p) > 0 && <em style={{ marginLeft: 4, fontStyle: "normal", opacity: 0.7 }}>(−{descuentoVigenteBs(p)})</em>}
                                     </span>
                                   );
                                 })}
@@ -717,7 +729,8 @@ export default function DecantsPage() {
                               <span className="dg-chips">
                                 {activas.map((p) => (
                                   <span className="dg-chip" key={p.id}>
-                                    {p.cantidadMl} ml · Bs {Number(p.precioVentaBs)}
+                                    {p.cantidadMl} ml · Bs {precioVigenteBs(p)}
+                                    {descuentoVigenteBs(p) > 0 && <em style={{ marginLeft: 4, fontStyle: "normal", opacity: 0.7 }}>(−{descuentoVigenteBs(p)})</em>}
                                   </span>
                                 ))}
                               </span>
@@ -1078,15 +1091,18 @@ export default function DecantsPage() {
                           {detalle.presentaciones.map((p) => {
                             const costoRef = abierto.costoProximoMlBs ?? abierto.costoMlBs;
                             const costo = costoRef === null ? null : costoRef * p.cantidadMl + Number(p.costoEmpaqueBs);
-                            const margen = costo === null ? null : Number(p.precioVentaBs) - costo;
+                            const margen = costo === null ? null : precioVigenteBs(p) - costo;
                             return (
                               <tr key={p.id} style={p.activo ? undefined : { opacity: 0.5 }}>
                                 <td>
                                   <strong>{p.cantidadMl} ml</strong>
                                   {!p.activo && <span className="badge badge-muted" style={{ marginLeft: 6 }}>Inactiva</span>}
                                 </td>
-                                <td className="num">Bs {Number(p.precioVentaBs)}</td>
-                                <td className="num">{nf2(Number(p.precioVentaBs) / p.cantidadMl)}</td>
+                                <td className="num">
+                                  Bs {precioVigenteBs(p)}
+                                  {descuentoVigenteBs(p) > 0 && <span className="cell-muted" style={{ marginLeft: 6, fontSize: 11 }}>(−{descuentoVigenteBs(p)} de {Number(p.precioVentaBs)})</span>}
+                                </td>
+                                <td className="num">{nf2(precioVigenteBs(p) / p.cantidadMl)}</td>
                                 <td className="num">{costo === null ? "—" : nf2(costo)}</td>
                                 <td className="num" style={margen === null ? undefined : { fontWeight: 600, color: margen < 0 ? "#e5675b" : "#3fb68b" }}>
                                   {margen === null ? "—" : `${margen > 0 ? "+" : ""}${nf2(margen)}`}

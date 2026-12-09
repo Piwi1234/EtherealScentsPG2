@@ -8,6 +8,7 @@ import { AttributeService } from "../attribute/attribute.service";
 import { SettingsService } from "../../settings/settings.service";
 import { computeBsPrices, computeCatalogPrice, computeFinalBs, withPrice } from "../product-price";
 import { expireFlashOffers } from "../expire-flash-offers";
+import { descuentoVigenteBs, precioFinalPresentacionBs } from "../product/presentacion-precio";
 import { CampanaService } from "../../modules/campanas/campana.service";
 
 /** Tope de valores simultáneos para un filtro "allowMultiple" (ej. Acordes) — ver `buildAttributeFilters`:
@@ -34,7 +35,7 @@ const includeDetails = {
       presentaciones: {
         where: { activo: true },
         orderBy: { cantidadMl: "asc" },
-        select: { id: true, varianteId: true, cantidadMl: true, precioVentaBs: true, createdAt: true },
+        select: { id: true, varianteId: true, cantidadMl: true, precioVentaBs: true, descuentoBs: true, ofertaFlashHasta: true, createdAt: true },
       },
     },
   },
@@ -84,8 +85,14 @@ function finalizeProduct(product: RawProduct, exchangeRate: number) {
           // página de decants muestran el de cada presentación. Cada presentación dice si alcanzan los ml (nunca cuántos hay).
           ...(esMl
             ? {
-                finalPriceBs: Math.min(...rest.presentaciones.map((p) => Number(p.precioVentaBs))),
-                presentaciones: rest.presentaciones.map((p) => ({ ...p, disponible: mlDisponibles >= p.cantidadMl })),
+                finalPriceBs: Math.min(...rest.presentaciones.map((p) => precioFinalPresentacionBs(p))),
+                // `precioVentaBs` = precio normal; `descuentoBs` = el que vale ahora (0 si venció) y `precioFinalBs` = ya con el descuento.
+                presentaciones: rest.presentaciones.map((p) => ({
+                  ...p,
+                  descuentoBs: descuentoVigenteBs(p),
+                  precioFinalBs: precioFinalPresentacionBs(p),
+                  disponible: mlDisponibles >= p.cantidadMl,
+                })),
               }
             : {}),
           hasStock: esMl ? rest.presentaciones.some((p) => mlDisponibles >= p.cantidadMl) : stock.some((s) => s.cantidadFisica - s.cantidadReservada > 0),
@@ -352,7 +359,7 @@ export class CatalogBrowseService {
   ) {
     const tamanos = (query.ml ?? "").split(",").map((v) => Number(v.trim())).filter((n) => Number.isInteger(n) && n > 0);
     const soloDisponibles = query.onlyInStock === "true";
-    type Pres = { id: string; cantidadMl: number; precioVentaBs: unknown; disponible: boolean; createdAt?: Date };
+    type Pres = { id: string; cantidadMl: number; precioVentaBs: unknown; precioFinalBs: number; disponible: boolean; createdAt?: Date };
     type Var = { id: string; variantCode: string; unidad: string; presentaciones?: Pres[] };
 
     const all = await this.prisma.product.findMany({ where, orderBy, include: includeDetails });
@@ -366,11 +373,11 @@ export class CatalogBrowseService {
           (p) =>
             (tamanos.length === 0 || tamanos.includes(p.cantidadMl)) &&
             (!soloDisponibles || p.disponible) &&
-            (precio.minPriceBs === undefined || Number(p.precioVentaBs) >= precio.minPriceBs) &&
-            (precio.maxPriceBs === undefined || Number(p.precioVentaBs) <= precio.maxPriceBs),
+            (precio.minPriceBs === undefined || p.precioFinalBs >= precio.minPriceBs) &&
+            (precio.maxPriceBs === undefined || p.precioFinalBs <= precio.maxPriceBs),
         );
         if (!cumple) return [];
-        const desde = Math.min(...presentaciones.map((p) => Number(p.precioVentaBs)));
+        const desde = Math.min(...presentaciones.map((p) => p.precioFinalBs));
         return [{ ...item, decant: { varianteId: variante.id, variantCode: variante.variantCode, presentaciones, desdeBs: desde } }];
       });
 

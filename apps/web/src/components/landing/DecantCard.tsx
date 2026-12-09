@@ -4,6 +4,7 @@ import { SmartImg } from "./SmartImg";
 import { useState } from "react";
 import Link from "next/link";
 import { useCart } from "../../lib/cart-context";
+import { FlashCountdown } from "./FlashCountdown";
 import { cardImageUrl, formatPriceBs, productImageSrc } from "../../lib/catalog-display";
 import type { DecantItem } from "../../lib/types";
 import { formatAtributosTarjeta, formatCartAtributos } from "../proformas/AtributosVisibles";
@@ -26,6 +27,10 @@ export function DecantCard({ item }: { item: DecantItem }) {
   // Sin los tamaños del frasco (90 ML...): acá lo que se elige es el tamaño del decant.
   const atributos = formatAtributosTarjeta(item.attributeValues, []);
 
+  // El precio normal es `precioVentaBs`; el que se cobra es `precioFinalBs` (con el descuento vigente de la presentación, si tiene).
+  const precioElegidaBs = elegida ? (elegida.precioFinalBs ?? Number(elegida.precioVentaBs)) : decant.desdeBs;
+  const descuentoElegidaBs = elegida?.descuentoBs ?? 0;
+
   const cartKey = elegida ? `${item.id}:${decant.varianteId}:${elegida.id}` : "";
   const qtyInCart = elegida ? (items.find((i) => i.key === cartKey)?.qty ?? 0) : 0;
 
@@ -41,7 +46,7 @@ export function DecantCard({ item }: { item: DecantItem }) {
       code: decant.variantCode,
       atributos: [`DECANT ${elegida.cantidadMl} ML`, formatCartAtributos(item.attributeValues, item.variantOptionValues, [])].filter(Boolean).join(", "),
       imageUrl: image,
-      unitPriceBs: Number(elegida.precioVentaBs),
+      unitPriceBs: precioElegidaBs,
     });
   }
 
@@ -78,11 +83,21 @@ export function DecantCard({ item }: { item: DecantItem }) {
           ))}
         </div>
 
+        {!agotado && descuentoElegidaBs > 0 && elegida?.ofertaFlashHasta && <FlashCountdown until={elegida.ofertaFlashHasta} variant="pill" />}
+
         {agotado ? (
           <span className="landing-product-price-soldout">Agotado</span>
         ) : (
           <div className="landing-decant-buy">
-            <span className="landing-product-price">Bs {formatPriceBs(Number(elegida?.precioVentaBs ?? decant.desdeBs))}</span>
+            {descuentoElegidaBs > 0 ? (
+              <span className="landing-product-price landing-product-price--discounted">
+                <span className="landing-product-price-old">Bs {formatPriceBs(precioElegidaBs + descuentoElegidaBs)}</span>
+                <span className="landing-product-price-new">Bs {formatPriceBs(precioElegidaBs)}</span>
+                <span className="landing-product-save">Ahorras Bs {formatPriceBs(descuentoElegidaBs)}</span>
+              </span>
+            ) : (
+              <span className="landing-product-price">Bs {formatPriceBs(precioElegidaBs)}</span>
+            )}
             {qtyInCart === 0 ? (
               <button type="button" className="landing-decant-add" disabled={!elegida} onClick={agregar}>
                 Agregar al carrito

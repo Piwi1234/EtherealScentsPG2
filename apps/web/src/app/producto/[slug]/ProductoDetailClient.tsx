@@ -119,8 +119,9 @@ export function ProductoDetailClient({
   // Variante de decants: el precio es el de la presentación elegida (la variante en sí no tiene precio propio).
   const presentacion =
     selectedVariant?.unidad === "ML" ? (selectedVariant.presentaciones?.find((p) => p.id === selectedPresentacionId) ?? selectedVariant.presentaciones?.[0] ?? null) : null;
-  const priceBs = presentacion ? Number(presentacion.precioVentaBs) : selectedVariant ? selectedVariant.finalPriceBs : product.finalPriceBs;
-  const discountBs = presentacion ? 0 : Number(selectedVariant ? selectedVariant.discountBs : product.discountBs);
+  // `precioVentaBs` es el precio normal de la presentación; el que se cobra es `precioFinalBs` (ya con su descuento, si tiene uno vigente).
+  const priceBs = presentacion ? (presentacion.precioFinalBs ?? Number(presentacion.precioVentaBs)) : selectedVariant ? selectedVariant.finalPriceBs : product.finalPriceBs;
+  const discountBs = presentacion ? (presentacion.descuentoBs ?? 0) : Number(selectedVariant ? selectedVariant.discountBs : product.discountBs);
   const estado = selectedVariant ? selectedVariant.estado : "DISPONIBLE";
   // PREVENTA cuenta como disponible para comprar/mostrar precio (ver isSoldOut en catalog-display.ts):
   // solo NO_DISPONIBLE oculta el precio y el botón de agregar al carrito.
@@ -138,7 +139,7 @@ export function ProductoDetailClient({
   const atributos = presentacion
     ? [`DECANT ${presentacion.cantidadMl} ML`, formatCartAtributos(product.attributeValues, product.variantOptionValues, [])].filter(Boolean).join(", ")
     : formatCartAtributos(product.attributeValues, product.variantOptionValues, selectedVariant?.options ?? []);
-  const flashUntil = presentacion ? null : flashUntilFor(product, selectedVariant);
+  const flashUntil = presentacion ? (presentacion.descuentoBs && presentacion.ofertaFlashHasta ? presentacion.ofertaFlashHasta : null) : flashUntilFor(product, selectedVariant);
   // Acordes (perfumes): chips con el color de cada acorde. Se sacan de la lista de detalles para no repetirlos.
   const acordes = product.attributeValues.filter((av) => av.attribute.name === "Acordes" && av.option);
   // Cantidad de puffs (vapes): se destaca arriba de los detalles.
@@ -146,7 +147,7 @@ export function ProductoDetailClient({
   const puffs = puffsAv ? (puffsAv.option?.value ?? puffsAv.valueText ?? (puffsAv.valueNumber !== null ? String(puffsAv.valueNumber) : null)) : null;
   const detallesLista = [...detalles.filter((d) => !(acordes.length > 0 && d.nombre === "Acordes")), { key: "codigo", nombre: "Código", valor: codigo, orden: 9999 }];
   const nuevo = isNuevo(product.createdAt);
-  const pct = discountBs > 0 ? descuentoPct(priceBs + discountBs, discountBs) : 0;
+  const pct = discountBs > 0 ? (presentacion ? descuentoPct(priceBs, discountBs) : descuentoPct(priceBs + discountBs, discountBs)) : 0;
 
   function agregar() {
     addItem(
@@ -280,7 +281,7 @@ export function ProductoDetailClient({
                 const ov = optionVariantOf(option);
                 if (option.presentacionId) {
                   const pr = ov?.presentaciones?.find((p) => p.id === option.presentacionId);
-                  return pr ? Number(pr.precioVentaBs) : null;
+                  return pr ? (pr.precioFinalBs ?? Number(pr.precioVentaBs)) : null;
                 }
                 return ov ? ov.finalPriceBs : null;
               };

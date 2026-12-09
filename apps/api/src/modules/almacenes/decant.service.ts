@@ -111,7 +111,7 @@ export class DecantService {
       this.prisma.presentacionVenta.findMany({
         where: { varianteId: { in: varianteIds } },
         orderBy: { cantidadMl: "asc" },
-        select: { id: true, varianteId: true, cantidadMl: true, precioVentaBs: true, empaque: empaqueSelect, activo: true },
+        select: { id: true, varianteId: true, cantidadMl: true, precioVentaBs: true, descuentoBs: true, ofertaFlashHasta: true, empaque: empaqueSelect, activo: true },
       }),
     ]);
     // `proximo`: costo por ml del lote más antiguo con ml (el primero que sale, FIFO).
@@ -189,7 +189,7 @@ export class DecantService {
       select: {
         ...varianteSelect,
         stock: { select: { cantidadFisica: true, cantidadReservada: true } },
-        presentaciones: { orderBy: { cantidadMl: "asc" }, select: { id: true, cantidadMl: true, precioVentaBs: true, empaque: empaqueSelect, activo: true } },
+        presentaciones: { orderBy: { cantidadMl: "asc" }, select: { id: true, cantidadMl: true, precioVentaBs: true, descuentoBs: true, ofertaFlashHasta: true, empaque: empaqueSelect, activo: true } },
       },
       orderBy: { product: { name: "asc" } },
     });
@@ -227,7 +227,7 @@ export class DecantService {
       this.prisma.presentacionVenta.findMany({
         where: { varianteId },
         orderBy: { cantidadMl: "asc" },
-        select: { id: true, cantidadMl: true, precioVentaBs: true, empaque: empaqueSelect, activo: true },
+        select: { id: true, cantidadMl: true, precioVentaBs: true, descuentoBs: true, ofertaFlashHasta: true, empaque: empaqueSelect, activo: true },
       }),
       this.prisma.movimientoDecant.findMany({
         where: { varianteId, almacenId },

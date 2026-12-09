@@ -2,7 +2,26 @@
  * en lib/types.ts) — usada en la tabla de Productos y en el buscador de proformas. "—" si no hay nada
  * cargado; si no, Disponible en verde arriba y Reservado en rojo abajo. Con `transito` (tabla de Productos), la
  * segunda línea pasa a ser lo disponible en tránsito, en azul, en lugar del reservado. */
-export function StockCell({ disponible, reservado, transito }: { disponible: number; reservado: number; transito?: number }) {
+export function StockCell({
+  disponible,
+  reservado,
+  transito,
+  sinTransito = false,
+}: {
+  disponible: number;
+  reservado: number;
+  transito?: number;
+  /** Decants (ml): nunca hay ml en tránsito, así que solo se muestra lo disponible. */
+  sinTransito?: boolean;
+}) {
+  if (sinTransito) {
+    if (disponible === 0) return <span className="cell-muted">—</span>;
+    return (
+      <div style={{ fontSize: 11, lineHeight: 1.5, whiteSpace: "nowrap" }}>
+        <div style={{ color: "#4caf50", fontWeight: 600 }}>Disp: {disponible}</div>
+      </div>
+    );
+  }
   if (transito !== undefined) {
     if (disponible === 0 && transito === 0) {
       return <span className="cell-muted">—</span>;
