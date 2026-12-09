@@ -616,12 +616,29 @@ export class ProductService {
       );
     }
 
+    // Al cambiar de subcategoría (ej. Diseñador → Nicho) los atributos heredados de la categoría raíz
+    // (Acordes, tamaños con precio, etc.) siguen aplicando: solo se descarta lo atado a atributos que
+    // la categoría nueva ya no tiene.
+    let newAttributeIds = new Set<string>();
+    let variantsStillApply = true;
+    if (categoryChanged) {
+      const [oldDefs, newDefs] = await Promise.all([
+        this.attributes.listForCategory(existing.categoryId, true),
+        this.attributes.listForCategory(categoryId, true),
+      ]);
+      newAttributeIds = new Set(newDefs.map((attr) => attr.id));
+      const priced = (defs: typeof oldDefs) =>
+        defs
+          .filter((attr) => attr.variantMode === AttributeVariantMode.PRICED_VARIANT)
+          .map((attr) => attr.id)
+          .sort()
+          .join(",");
+      variantsStillApply = priced(oldDefs) === priced(newDefs);
+    }
+
     let attributeValuesData: AttributeValueWrite[] | undefined;
     if (dto.attributeValues !== undefined) {
       attributeValuesData = await this.buildAttributeValuesData(categoryId, dto.attributeValues);
-    } else if (categoryChanged) {
-      // Los valores existentes están atados a los atributos de la categoría anterior: ya no aplican.
-      attributeValuesData = [];
     }
 
     try {
@@ -633,12 +650,22 @@ export class ProductService {
               data: attributeValuesData.map((value) => ({ ...value, productId: id })),
             });
           }
+        } else if (categoryChanged) {
+          await tx.productAttributeValue.deleteMany({
+            where: { productId: id, attributeId: { notIn: [...newAttributeIds] } },
+          });
         }
-        // Si cambia de categoría, las variantes con precio y los valores propios de variante quedan
-        // atados a atributos de la categoría anterior que ya no aplican.
         if (categoryChanged) {
-          await tx.productVariant.deleteMany({ where: { productId: id } });
-          await tx.productVariantOptionValue.deleteMany({ where: { productId: id } });
+          if (variantsStillApply) {
+            // Mismas variantes con precio: se conservan; solo se van los valores de atributos que ya no existen.
+            await tx.productVariantOptionValue.deleteMany({
+              where: { productId: id, attributeId: { notIn: [...newAttributeIds] } },
+            });
+          } else {
+            // Cambia el conjunto de atributos con precio propio: las variantes ya no son válidas.
+            await tx.productVariant.deleteMany({ where: { productId: id } });
+            await tx.productVariantOptionValue.deleteMany({ where: { productId: id } });
+          }
         }
 
         const updated = await tx.product.update({
@@ -656,7 +683,7 @@ export class ProductService {
 
         // La categoría nueva no tiene variantes con precio propio: sin esto, el producto se queda sin
         // ningún ProductVariant tras el deleteMany de arriba.
-        if (categoryChanged && !hasPricedVariants) {
+        if (categoryChanged && !variantsStillApply && !hasPricedVariants) {
           await this.ensureDefaultVariant(tx, updated);
         }
 
@@ -665,7 +692,7 @@ export class ProductService {
 
       // Best-effort: las variantes borradas por el cambio de categoría (arriba) pueden haber tenido
       // imagen propia — no dejar huérfanos en R2.
-      if (categoryChanged) {
+      if (categoryChanged && !variantsStillApply) {
         for (const variant of existing.variants) {
           if (!variant.imageUrl) continue;
           await deleteFromR2(variant.imageUrl).catch(() => {});

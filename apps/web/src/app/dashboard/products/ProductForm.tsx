@@ -337,13 +337,20 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
 
   async function handleSubCategoryChange(id: string) {
     setCategoryId(id);
-    setAttributeValues({});
-    setMultiSelectValues({});
     setVariantForm(EMPTY_VARIANT_FORM);
     setNewMultiValue({});
     setNewVariantValue({});
-    setBrandId("");
-    await loadAttributesFor(id);
+    // La marca se conserva si también pertenece a la subcategoría nueva.
+    const brandStillValid = brands.some(
+      (brand) => brand.id === brandId && brand.categories.some((bc) => bc.categoryId === id),
+    );
+    if (!brandStillValid) setBrandId("");
+    // Los atributos heredados de la categoría raíz (Acordes, etc.) siguen aplicando: se conservan
+    // los valores de los atributos que la subcategoría nueva también tiene.
+    const attrs = await loadAttributesFor(id);
+    const keep = new Set(attrs.map((attr) => attr.id));
+    setAttributeValues((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => keep.has(key))));
+    setMultiSelectValues((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => keep.has(key))));
   }
 
   async function handleSubmit(e: React.FormEvent) {
