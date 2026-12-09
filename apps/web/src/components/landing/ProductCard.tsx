@@ -166,7 +166,9 @@ export function ProductCard({
         {preventa ? (
           <span className="landing-product-preventa-badge">Preventa</span>
         ) : (
-          inStock && <span className="landing-product-instock-badge">En Stock</span>
+          !soldOut && <span className={inStock ? "landing-product-instock-badge" : "landing-product-pedido-badge"}>
+            {inStock ? "En Stock" : "A pedido"}
+          </span>
         )}
         {!soldOut && showVerOpciones && (
           <div className="landing-product-cart-control">
