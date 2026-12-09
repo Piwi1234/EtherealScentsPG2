@@ -30,6 +30,9 @@ const MAX_ALLOW_MULTIPLE_FILTER_VALUES = 4;
 // de a lo sumo PAGINATION_WINDOW páginas contiguas (sin "...", a diferencia del Google real).
 const PAGINATION_WINDOW = 8;
 
+// Duración de la animación del drawer de filtros (mobile) — igual que landing-filters-drawer-in/-out en globals.css.
+const FILTERS_DRAWER_ANIMATION_MS = 250;
+
 function getPageWindow(current: number, total: number): number[] {
   if (total <= PAGINATION_WINDOW) return Array.from({ length: total }, (_, i) => i + 1);
   let start = Math.max(1, current - Math.floor(PAGINATION_WINDOW / 2));
@@ -104,6 +107,10 @@ export function CategoriaClient({
   const [sortBy, setSortBy] = useState<SortBy>("relevancia");
   const [pageNumber, setPageNumber] = useState(initialPageNumber);
   const [filtersDrawerOpen, setFiltersDrawerOpen] = useState(false);
+  // El drawer sigue montado un instante después de cerrarse para reproducir la animación de salida (mismo
+  // mecanismo que el carrito, ver CartWidget) — FILTERS_DRAWER_ANIMATION_MS tiene que coincidir con landing-filters-drawer-in/-out.
+  const [filtersDrawerRendered, setFiltersDrawerRendered] = useState(false);
+  const [filtersDrawerClosing, setFiltersDrawerClosing] = useState(false);
 
   const [filterableAttributes, setFilterableAttributes] = useState<Attribute[]>([]);
   const [attributeFilters, setAttributeFilters] = useState<Record<string, string[]>>({});
@@ -115,7 +122,23 @@ export function CategoriaClient({
   // "rubber-banding"). position:fixed con el scroll actual guardado en `top` es el fix estándar para
   // iOS, y se restaura el scroll exacto al cerrar — mismo patrón que usa LandingNavbar para su menú.
   useEffect(() => {
-    if (!filtersDrawerOpen) return;
+    if (filtersDrawerOpen) {
+      setFiltersDrawerRendered(true);
+      setFiltersDrawerClosing(false);
+      return;
+    }
+    if (!filtersDrawerRendered) return;
+    setFiltersDrawerClosing(true);
+    const timeout = setTimeout(() => {
+      setFiltersDrawerRendered(false);
+      setFiltersDrawerClosing(false);
+    }, FILTERS_DRAWER_ANIMATION_MS);
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtersDrawerOpen]);
+
+  useEffect(() => {
+    if (!filtersDrawerRendered) return;
     const scrollY = window.scrollY;
     const body = document.body;
     body.style.position = "fixed";
@@ -131,7 +154,7 @@ export function CategoriaClient({
       body.style.overflow = "";
       window.scrollTo(0, scrollY);
     };
-  }, [filtersDrawerOpen]);
+  }, [filtersDrawerRendered]);
 
   // Todas las categorías (para armar el breadcrumb y las subcategorías) — la categoría cambia con la ruta.
   useEffect(() => {
@@ -790,9 +813,15 @@ export function CategoriaClient({
         </div>
       </section>
 
-      {filtersDrawerOpen && (
-        <div className="landing-filters-drawer-overlay" onClick={() => setFiltersDrawerOpen(false)}>
-          <div className="landing-filters-drawer" onClick={(e) => e.stopPropagation()}>
+      {filtersDrawerRendered && (
+        <div
+          className={`landing-filters-drawer-overlay${filtersDrawerClosing ? " landing-filters-drawer-overlay--closing" : ""}`}
+          onClick={() => setFiltersDrawerOpen(false)}
+        >
+          <div
+            className={`landing-filters-drawer${filtersDrawerClosing ? " landing-filters-drawer--closing" : ""}`}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="landing-filters-drawer-header">
               <p className="landing-toolbar-filter-label">Filtros</p>
               <button
