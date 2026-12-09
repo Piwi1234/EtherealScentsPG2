@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { apiGet, ApiError, getPublicCombos } from "../../../lib/api";
-import { getAttributeFilterOptions } from "../../../lib/catalog-display";
+import { getAttributeFilterOptions, type FilterValues } from "../../../lib/catalog-display";
 import { buildCategoriaProductsParams, categoriaOfreceDecants, parseCategoriaFiltersFromSearchParams, resolveSubCategorySlug } from "../../../lib/categoria-query";
 import type { SortBy, PriceRange } from "../../../lib/categoria-query";
 import type { Attribute, Category, CategoryAggregates, Combo, DecantItem, Page, Product } from "../../../lib/types";
@@ -50,6 +50,19 @@ function getPageWindow(current: number, total: number): number[] {
  * paginación, cambiar de filtro/orden) sigue 100% en el cliente como antes — las refs de abajo son
  * para no re-pedir lo que ya vino del servidor en el primer montaje, sin dejar de pedirlo normal
  * ante un cambio real de filtro/slug después. */
+const SIN_VALORES: FilterValues = { variantOptionValues: [], attributeValues: [] };
+
+/** Pedidos de aggregates en curso: raíz y subcategoría marcada suelen ser la misma y no se piden dos veces. */
+const aggregatesEnCurso = new Map<string, Promise<CategoryAggregates>>();
+function pedirAggregates(categoryId: string): Promise<CategoryAggregates> {
+  let p = aggregatesEnCurso.get(categoryId);
+  if (!p) {
+    p = apiGet<CategoryAggregates>(`/catalog/categories/${categoryId}/aggregates`).finally(() => aggregatesEnCurso.delete(categoryId));
+    aggregatesEnCurso.set(categoryId, p);
+  }
+  return p;
+}
+
 export function CategoriaClient({
   initialCategory,
   initialNotFound,
@@ -67,6 +80,7 @@ export function CategoriaClient({
   const router = useRouter();
   const skipInitialCategoryFetch = useRef(Boolean(initialCategory || initialNotFound));
   const skipInitialProductsFetch = useRef(Boolean(initialProductsPage));
+  const ultimaConsultaProductos = useRef("");
   // page.tsx ya resolvió el slug de ?subcategoria= (ver resolveSubCategorySlug) para el primer
   // montaje — nada que resolver de nuevo ahí, solo en un cambio real después.
   const skipInitialSubCategoryResolve = useRef(Boolean(initialCategory || initialNotFound));
@@ -79,7 +93,7 @@ export function CategoriaClient({
   // (subcategoría/marca/ofertas/precio) NO salen de acá — ver `aggregates`, más abajo: antes salían
   // de esta misma tanda paginada (pageSize=200, recortado a 100 por el backend) y con miles de
   // productos ni de cerca alcanzaba a cubrir todas las marcas que existen.
-  const [basePage, setBasePage] = useState<Page<Product> | null>(null);
+  const [basePage, setBasePage] = useState<FilterValues | null>(null);
   // Conteo por subcategoría (para el propio grupo "Subcategoría" del sidebar) — siempre a nivel raíz,
   // independiente de cuál esté marcada, para que se sigan viendo los conteos de las hermanas.
   const [rootSubcategoryCounts, setRootSubcategoryCounts] = useState<Record<string, number>>({});
@@ -268,13 +282,10 @@ export function CategoriaClient({
 
   useEffect(() => {
     if (!effectiveRootId) return;
-    const params = new URLSearchParams();
-    params.set("categoryId", effectiveRootId);
-    params.set("pageSize", "200");
-    apiGet<Page<Product>>(`/catalog/products?${params.toString()}`)
+    apiGet<FilterValues>(`/catalog/categories/${effectiveRootId}/filter-values`)
       .then(setBasePage)
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-    apiGet<CategoryAggregates>(`/catalog/categories/${effectiveRootId}/aggregates`)
+    pedirAggregates(effectiveRootId)
       .then((data) => setRootSubcategoryCounts(data.subcategoryCounts))
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [effectiveRootId]);
@@ -284,7 +295,7 @@ export function CategoriaClient({
   useEffect(() => {
     if (!effectiveRootId) return;
     const targetCategoryId = subCategoryFilter || effectiveRootId;
-    apiGet<CategoryAggregates>(`/catalog/categories/${targetCategoryId}/aggregates`)
+    pedirAggregates(targetCategoryId)
       .then(setAggregates)
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [effectiveRootId, subCategoryFilter]);
@@ -298,10 +309,6 @@ export function CategoriaClient({
     // page.tsx ya trajo exactamente este mismo page de productos para el primer montaje (mismos
     // filtros, página 1 — ver el comentario del componente); nada que repetir. Cualquier cambio real
     // después (de filtro, página u orden) sí dispara el fetch, como siempre.
-    if (skipInitialProductsFetch.current) {
-      skipInitialProductsFetch.current = false;
-      return;
-    }
     const params = buildCategoriaProductsParams({
       categoryId: subCategoryFilter || category.id,
       page: pageNumber,
@@ -317,14 +324,22 @@ export function CategoriaClient({
       sortBy,
       onlyDecants: vistaDecants,
     });
+    // Se compara el CONTENIDO de la consulta, no las referencias: los efectos de arriba re-setean
+    // brandFilters/attributeFilters con arreglos/objetos nuevos al montar, y eso repetía el pedido de
+    // la misma página que el servidor ya había traído.
+    const consulta = params.toString();
+    if (skipInitialProductsFetch.current) {
+      skipInitialProductsFetch.current = false;
+      ultimaConsultaProductos.current = consulta;
+      return;
+    }
+    if (consulta === ultimaConsultaProductos.current) return;
+    ultimaConsultaProductos.current = consulta;
     // Si los filtros cambian antes de que llegue la respuesta, la vieja se descarta (no pisa a la nueva).
-    let vigente = true;
-    apiGet<Page<Product>>(`/catalog/products?${params.toString()}`)
-      .then((r) => vigente && setProductsPage(r))
-      .catch((e) => vigente && setError(e instanceof Error ? e.message : String(e)));
-    return () => {
-      vigente = false;
-    };
+    const vigente = () => ultimaConsultaProductos.current === consulta;
+    apiGet<Page<Product>>(`/catalog/products?${consulta}`)
+      .then((r) => vigente() && setProductsPage(r))
+      .catch((e) => vigente() && setError(e instanceof Error ? e.message : String(e)));
   }, [
     vistaDecants,
     category,
@@ -607,7 +622,7 @@ export function CategoriaClient({
   for (const [attributeId, values] of Object.entries(attributeFilters)) {
     const attribute = filterableAttributes.find((a) => a.id === attributeId);
     if (!attribute) continue;
-    const options = getAttributeFilterOptions(attribute, basePage?.items ?? []);
+    const options = getAttributeFilterOptions(attribute, basePage ?? SIN_VALORES);
     for (const value of values) {
       const option = options.find((o) => o.value === value);
       activeFilterChips.push({
@@ -676,7 +691,7 @@ export function CategoriaClient({
     filterableAttributes,
     attributeFilters,
     onToggleAttributeValue: toggleAttributeValue,
-    baseItems: basePage?.items ?? [],
+    baseItems: basePage ?? SIN_VALORES,
     brandsWithCounts,
     brandFilters,
     onToggleBrand: toggleBrand,
@@ -967,7 +982,7 @@ type FilterGroupsProps = {
   filterableAttributes: Attribute[];
   attributeFilters: Record<string, string[]>;
   onToggleAttributeValue: (attributeId: string, value: string) => void;
-  baseItems: Product[];
+  baseItems: FilterValues;
   brandsWithCounts: BrandCount[];
   brandFilters: string[];
   onToggleBrand: (id: string) => void;

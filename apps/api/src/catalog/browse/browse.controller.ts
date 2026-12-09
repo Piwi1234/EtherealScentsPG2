@@ -75,6 +75,12 @@ export class CatalogBrowseController {
     return this.browse.getAcordeCounts(categoryId, attr ?? {});
   }
 
+  /** Valores distintos de los atributos de la categoría, para las opciones del filtro (ver getFilterValues). */
+  @Get("categories/:categoryId/filter-values")
+  getFilterValues(@Param("categoryId", ParseUUIDPipe) categoryId: string) {
+    return this.browse.getFilterValues(categoryId);
+  }
+
   @Get("categories/:categoryId/aggregates")
   getAggregates(@Param("categoryId", ParseUUIDPipe) categoryId: string) {
     return this.browse.getCategoryAggregates(categoryId);

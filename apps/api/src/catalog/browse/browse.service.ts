@@ -553,6 +553,29 @@ export class CatalogBrowseService {
   }
 
   /**
+   * Valores distintos de los atributos de una categoría (ella + subcategorías) para armar las opciones del filtro
+   * (opciones de variante MULTI_VALUE y atributos de texto/número/sí-no). Antes el frontend los sacaba de una tanda
+   * de 100 productos completos (~200 KB); acá solo viajan los valores distintos.
+   */
+  async getFilterValues(categoryId: string) {
+    const categoryIds = await this.categories.getDescendantIds(categoryId);
+    const product = { categoryId: { in: categoryIds } };
+    const [variantOptionValues, attributeValues] = await Promise.all([
+      this.prisma.productVariantOptionValue.findMany({
+        where: { product },
+        select: { attributeId: true, value: true },
+        distinct: ["attributeId", "value"],
+      }),
+      this.prisma.productAttributeValue.findMany({
+        where: { product, optionId: null },
+        select: { attributeId: true, valueText: true, valueNumber: true, valueBoolean: true },
+        distinct: ["attributeId", "valueText", "valueNumber", "valueBoolean"],
+      }),
+    ]);
+    return { variantOptionValues, attributeValues };
+  }
+
+  /**
    * Datos agregados del sidebar de filtros de una categoría (conteos por subcategoría, por marca,
    * de ofertas/stock, y el techo del slider de precio) — SIEMPRE sobre el total real de la
    * categoría (ella + sus subcategorías), nunca sobre una sola tanda paginada de productos. Antes el
