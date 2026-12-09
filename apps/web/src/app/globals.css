@@ -5210,6 +5210,7 @@ a {
 }
 
 .landing-product-grid--carousel .landing-product-instock-badge,
+.landing-product-grid--carousel .landing-product-pedido-badge,
 .landing-product-grid--carousel .landing-product-preventa-badge {
   padding: 4px 9px;
   font-size: 9.5px;
@@ -5409,6 +5410,7 @@ a {
 }
 
 .landing-product-grid--weekly .landing-product-instock-badge,
+.landing-product-grid--weekly .landing-product-pedido-badge,
 .landing-product-grid--weekly .landing-product-preventa-badge {
   bottom: 8px;
   padding: 3px 8px;
@@ -6123,6 +6125,7 @@ a {
 
 /* Mismo lugar/forma que "En Stock" (son mutuamente excluyentes — ver ProductCard) pero en el navy
    del sitio en vez de verde, para no confundirse con "ya hay stock listo para enviar". */
+.landing-product-pedido-badge,
 .landing-product-preventa-badge {
   position: absolute;
   left: 10px;
@@ -6137,6 +6140,12 @@ a {
   text-transform: uppercase;
   border-radius: 0;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+/* "A pedido": mismo lugar y medidas que "En Stock", en el azul del encabezado (--es-navy-900) con letra blanca.
+   Más oscuro que el de Preventa (navy-700) para distinguirlos. */
+.landing-product-pedido-badge {
+  background: var(--es-navy-900, #0d1a30);
 }
 
 /* Franja "agregar al carrito" que sube desde abajo de la imagen (adaptada de un prototipo del
@@ -12437,6 +12446,7 @@ body:has(.landing-filters-drawer) .landing-cart-fab { display: none; }
 .landing-product-image-wrap .landing-product-offer-badge,
 .landing-product-image-wrap .landing-product-new-badge,
 .landing-product-image-wrap .landing-product-instock-badge,
+.landing-product-image-wrap .landing-product-pedido-badge,
 .landing-product-image-wrap .landing-product-preventa-badge {
   box-sizing: border-box;
   display: inline-flex;
