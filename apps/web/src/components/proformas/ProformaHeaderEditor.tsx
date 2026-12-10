@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, cambiarAlmacenCompra, updateProforma } from "../../lib/api";
-import type { Almacen, Ciudad, Cliente, Empresa, Proforma, Proveedor } from "../../lib/types";
+import type { Almacen, Ciudad, Cliente, Empresa, Proforma, Proveedor, TipoPrecioProforma } from "../../lib/types";
 import { ClienteBuscador } from "./ClienteBuscador";
 import { AlmacenSelector, CiudadSelector, EmpresaSelector, ProveedorSelector } from "./selectors";
 
@@ -95,6 +95,27 @@ export function ProformaHeaderEditor({
     }
   }
 
+  /** Lista de precios de la nota: se guarda sola y el servidor recalcula el precio de las líneas de productos. */
+  async function handleTipoPrecioChange(nuevo: TipoPrecioProforma) {
+    if (nuevo === proforma.tipoPrecio) return;
+    const afectadas = proforma.detalles.filter((d) => !d.comboId && !d.presentacionVentaId).length;
+    if (
+      afectadas > 0 &&
+      !confirm(
+        `¿Pasar la nota a precio ${nuevo === "MAYORISTA" ? "Mayorista" : "Final"}?\n\nSe cambiará el precio unitario de ${afectadas} línea${afectadas === 1 ? "" : "s"} de productos al de la nueva lista (también las que editaste a mano). Los decants y los combos no cambian.`,
+      )
+    ) {
+      return;
+    }
+    setError("");
+    try {
+      await updateProforma(proforma.id, { tipoPrecio: nuevo });
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+    }
+  }
+
   async function handleSave() {
     setError("");
     setSubmitting(true);
@@ -133,6 +154,7 @@ export function ProformaHeaderEditor({
         )}
         {proforma.tipo === "VENTA" && <Field label="Ciudad de entrega" value={proforma.ciudadEntrega?.nombre ?? "—"} />}
         {proforma.tipo === "VENTA" && <Field label="Vendedor" value={proforma.creadoPor.nombre} />}
+        {proforma.tipo === "VENTA" && <Field label="Lista de precios" value={proforma.tipoPrecio === "MAYORISTA" ? "Mayorista" : "Final Bs"} />}
         {proforma.tipo === "COMPRA" && (
           <Field label="Tipo de Cambio Prof" value={proforma.tipoCambioProf ? `Bs ${proforma.tipoCambioProf}` : "—"} />
         )}
@@ -163,6 +185,19 @@ export function ProformaHeaderEditor({
           <div className="filter-field" style={{ minWidth: 160 }}>
             <label className="filter-label">Vendedor</label>
             <p style={{ margin: "9px 0 0" }}>{proforma.creadoPor.nombre}</p>
+          </div>
+        )}
+        {proforma.tipo === "VENTA" && (
+          <div className="filter-field">
+            <label className="filter-label">Lista de precios</label>
+            <div className="seg" role="group" aria-label="Lista de precios de la nota">
+              <button type="button" className={proforma.tipoPrecio === "FINAL" ? "on" : undefined} onClick={() => handleTipoPrecioChange("FINAL")}>
+                Final Bs
+              </button>
+              <button type="button" className={proforma.tipoPrecio === "MAYORISTA" ? "on" : undefined} onClick={() => handleTipoPrecioChange("MAYORISTA")}>
+                Mayorista
+              </button>
+            </div>
           </div>
         )}
         {proforma.tipo === "COMPRA" && (

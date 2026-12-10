@@ -1,11 +1,11 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { EstadoProforma, OrigenAsignacion, Prisma, Rol, TipoProforma } from "@app/database";
+import { EstadoProforma, OrigenAsignacion, Prisma, Rol, TipoPrecioProforma, TipoProforma } from "@app/database";
 import { getPagination } from "@app/shared";
 import { PrismaService } from "../../common/prisma.service";
 import { rethrowPrismaError } from "../../common/prisma-errors";
 import { SettingsService } from "../../settings/settings.service";
 import { ComboService } from "../../catalog/combo/combo.service";
-import { computeCatalogPrice, computeFinalBs } from "../../catalog/product-price";
+import { computeCatalogPrice, computeCostUsd, computeFinalBs, computeWholesaleUsd } from "../../catalog/product-price";
 import { generateUniqueEntityCode } from "../../catalog/entity-code";
 import { ProformaHistorialService } from "./proforma-historial.service";
 import { recalcularDescuentoGeneral } from "./proforma-totales.util";
@@ -224,10 +224,23 @@ export class ProformasService {
     return variante;
   }
 
-  private async computePrecioFinalBs(variante: Awaited<ReturnType<typeof this.getVarianteParaPrecio>>): Promise<number> {
-    const exchangeRate = await this.settings.getExchangeRate();
-    const priceUsd = computeCatalogPrice(variante.purchasePrice, variante.utility, variante.product.category);
-    return computeFinalBs(priceUsd, variante.discountBs, exchangeRate);
+  /**
+   * Precio unitario (Bs) y costo unitario ($) de una línea de producto según la lista de la nota. FINAL: el precio final al público
+   * (redondeado y con el descuento del producto). MAYORISTA: costos May + utilidad del catálogo, sin redondear (el precio real).
+   * El costo es el precio $ sin la utilidad; con él se calcula (y se edita) la utilidad de la línea.
+   */
+  private precioPorLista(
+    variante: Awaited<ReturnType<typeof this.getVarianteParaPrecio>>,
+    tipoPrecio: TipoPrecioProforma,
+    exchangeRate: number,
+  ) {
+    const mayorista = tipoPrecio === TipoPrecioProforma.MAYORISTA;
+    const category = variante.product.category;
+    const precioUnitario = mayorista
+      ? Math.round(computeWholesaleUsd(variante.purchasePrice, variante.utility, category) * exchangeRate * 10000) / 10000
+      : computeFinalBs(computeCatalogPrice(variante.purchasePrice, variante.utility, category), variante.discountBs, exchangeRate);
+    const costoUnitarioUsd = Math.round(computeCostUsd(variante.purchasePrice, category, mayorista) * 10000) / 10000;
+    return { precioUnitario, costoUnitarioUsd };
   }
 
   /** Código corto para mostrar/buscar en vez del id UUID — ver doc-comment de Proforma.codigo en
@@ -318,6 +331,7 @@ export class ProformasService {
       if (dto.proveedorId !== undefined) throw new BadRequestException("proveedorId no aplica a una proforma de venta.");
       if (dto.almacenId !== undefined) throw new BadRequestException("almacenId no aplica a una proforma de venta.");
     } else {
+      if (dto.tipoPrecio !== undefined) throw new BadRequestException("tipoPrecio no aplica a una proforma de compra.");
       if (dto.almacenId && !(await this.prisma.almacen.findUnique({ where: { id: dto.almacenId }, select: { id: true } }))) {
         throw new BadRequestException(`almacenId inválido: ${dto.almacenId}`);
       }
@@ -335,6 +349,26 @@ export class ProformasService {
     try {
       await this.prisma.$transaction(async (tx) => {
         await tx.proforma.update({ where: { id }, data: dto });
+        // Cambió la lista de precios: las líneas de productos pasan al precio de la nueva lista (decants y combos no: su precio
+        // sale de la presentación o del combo).
+        if (existing.tipo === TipoProforma.VENTA && dto.tipoPrecio && dto.tipoPrecio !== existing.tipoPrecio) {
+          const exchangeRate = await this.settings.getExchangeRate();
+          for (const d of existing.detalles) {
+            if (d.comboId || d.presentacionVentaId) continue;
+            const variante = await tx.productVariant.findUniqueOrThrow({ where: { id: d.varianteId }, include: { product: { include: { category: true } } } });
+            const { precioUnitario, costoUnitarioUsd } = this.precioPorLista(variante, dto.tipoPrecio, exchangeRate);
+            await tx.proformaDetalle.update({
+              where: { id: d.id },
+              data: {
+                precioUnitario,
+                costoUnitarioUsd,
+                subtotal: d.cantidad * precioUnitario,
+                descuentoUnitario: Math.min(Number(d.descuentoUnitario), precioUnitario),
+              },
+            });
+          }
+          await recalcularDescuentoGeneral(tx, id);
+        }
         // Las líneas heredan el proveedor de la nota: al cambiarlo en la cabecera se actualizan todas.
         if (existing.tipo === TipoProforma.COMPRA && dto.proveedorId) {
           await tx.proformaDetalle.updateMany({ where: { proformaId: id }, data: { proveedorId: dto.proveedorId } });
@@ -357,6 +391,7 @@ export class ProformasService {
 
     let cantidad: number;
     let precioUnitario: number;
+    let costoUnitarioUsd: number | null = null;
     let presentacionVentaId: string | null = null;
     let costoEmpaqueBs = 0;
 
@@ -381,7 +416,8 @@ export class ProformasService {
         throw new BadRequestException("cantidad es obligatoria (o presentacionVentaId + numPresentaciones).");
       }
       cantidad = dto.cantidad;
-      precioUnitario = dto.precioUnitario ?? (await this.computePrecioFinalBs(variante));
+      // El precio sale de la lista de la nota (Final o Mayorista), no del cliente.
+      ({ precioUnitario, costoUnitarioUsd } = this.precioPorLista(variante, proforma.tipoPrecio, await this.settings.getExchangeRate()));
     }
 
     // Mismo producto (y misma presentación) → se acumula en la línea existente, no se duplica la fila.
@@ -406,7 +442,7 @@ export class ProformasService {
 
     try {
       await this.prisma.proformaDetalle.create({
-        data: { proformaId: id, varianteId: dto.varianteId, presentacionVentaId, costoEmpaqueBs, cantidad, precioUnitario, subtotal },
+        data: { proformaId: id, varianteId: dto.varianteId, presentacionVentaId, costoEmpaqueBs, cantidad, precioUnitario, costoUnitarioUsd, subtotal },
       });
       return this.findOne(id);
     } catch (error) {
@@ -570,7 +606,15 @@ export class ProformasService {
     let data: Prisma.ProformaDetalleUncheckedUpdateInput;
 
     if (proforma.tipo === TipoProforma.VENTA) {
-      const precioUnitario = dto.precioUnitario ?? Number(detalle.precioUnitario);
+      let precioUnitario = dto.precioUnitario ?? Number(detalle.precioUnitario);
+      if (dto.utilidadUsd !== undefined) {
+        if (proforma.tipoPrecio !== TipoPrecioProforma.MAYORISTA || detalle.costoUnitarioUsd === null) {
+          throw new BadRequestException("La utilidad solo se edita en líneas de productos de una nota con lista Mayorista.");
+        }
+        // Precio = (costo + utilidad) × tipo de cambio. Si el precio también viene, manda la utilidad.
+        precioUnitario = Math.round((Number(detalle.costoUnitarioUsd) + dto.utilidadUsd) * (await this.settings.getExchangeRate()) * 10000) / 10000;
+        if (precioUnitario < 0) throw new BadRequestException("La utilidad deja el precio en negativo.");
+      }
       const descuentoUnitario = dto.descuentoUnitario ?? Number(detalle.descuentoUnitario);
       if (descuentoUnitario > precioUnitario) {
         throw new BadRequestException("El descuento unitario no puede superar el precio unitario.");

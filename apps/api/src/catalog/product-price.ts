@@ -60,6 +60,19 @@ export function computeWholesaleUsd(
   );
 }
 
+/**
+ * Costo unitario en $ con el que se arma el precio de una línea de venta: precio de compra + logística + envío + seguridad de la lista
+ * (los May en MAYORISTA; un May vacío usa el normal). Es el precio $ sin la utilidad.
+ */
+export function computeCostUsd(purchasePrice: Prisma.Decimal | number, category: CategoryCosts, mayorista: boolean): number {
+  return (
+    toNumber(purchasePrice) +
+    toNumber((mayorista ? category.logisticsCostMay : null) ?? category.logisticsCost) +
+    toNumber((mayorista ? category.shippingCostMay : null) ?? category.shippingCost) +
+    toNumber((mayorista ? category.securityCostMay : null) ?? category.securityCost)
+  );
+}
+
 /** Precio Final Bs siempre se redondea hacia arriba al múltiplo de 5 más cercano (ej. 147 → 150, 143 → 145). */
 function roundUpToFive(value: number): number {
   return Math.ceil(value / 5) * 5;

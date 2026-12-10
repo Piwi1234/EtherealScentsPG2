@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, Res } from "@nestjs/common";
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, Res, UseInterceptors } from "@nestjs/common";
 import type { Response } from "express";
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { Rol } from "@app/database";
@@ -6,6 +6,7 @@ import { Roles } from "../auth/decorators/roles.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/strategies/jwt.strategy";
 import { ProformasService } from "./proformas.service";
+import { OcultarCostosInterceptor } from "./ocultar-costos.interceptor";
 import { ProformaApprovalService } from "./proforma-approval.service";
 import { ProformaCompletionService } from "./proforma-completion.service";
 import { ProformaPagosService } from "./proforma-pagos.service";
@@ -34,6 +35,7 @@ import { CompletarProformaDto } from "./dto/completar-proforma.dto";
 @ApiTags("proformas")
 @ApiBearerAuth()
 @Roles(Rol.ADMIN, Rol.SELLER)
+@UseInterceptors(OcultarCostosInterceptor)
 @Controller("proformas")
 export class ProformasController {
   constructor(
@@ -133,7 +135,11 @@ export class ProformasController {
     @Param("id", ParseUUIDPipe) id: string,
     @Param("detalleId", ParseUUIDPipe) detalleId: string,
     @Body() dto: UpdateDetalleDto,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
+    if (dto.utilidadUsd !== undefined && user.rol !== Rol.ADMIN) {
+      throw new ForbiddenException("Solo un administrador puede cambiar la utilidad.");
+    }
     return this.proformas.updateDetalle(id, detalleId, dto);
   }
 

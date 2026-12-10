@@ -18,6 +18,14 @@ export class UpdateDetalleDto {
   @Min(0)
   precioUnitario?: number;
 
+  @ApiPropertyOptional({
+    description:
+      "Solo VENTA en lista MAYORISTA y solo ADMIN: utilidad unitaria en $. Fija el precio unitario en (costo + utilidad) × tipo de cambio.",
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 4 })
+  utilidadUsd?: number;
+
   @ApiPropertyOptional({ description: "Solo VENTA: descuento por unidad (Bs); no puede superar el precio unitario." })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
