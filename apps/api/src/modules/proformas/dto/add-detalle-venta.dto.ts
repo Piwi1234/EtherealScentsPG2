@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsInt, IsNumber, IsOptional, IsUUID, Min } from "class-validator";
+import { IsInt, IsOptional, IsUUID, Min } from "class-validator";
 
 export class AddDetalleVentaDto {
   @ApiProperty()
@@ -14,12 +14,6 @@ export class AddDetalleVentaDto {
   @IsInt()
   @Min(1)
   cantidad?: number;
-
-  @ApiPropertyOptional({ description: "Si se omite, nace de ProductVariant.precioFinalBs calculado en vivo." })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  precioUnitario?: number;
 
   @ApiPropertyOptional({
     description:

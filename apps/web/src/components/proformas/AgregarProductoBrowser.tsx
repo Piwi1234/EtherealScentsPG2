@@ -91,6 +91,7 @@ export function AgregarProductoBrowser({
   tipo,
   modo,
   cantidadesIniciales = {},
+  tipoPrecio = "FINAL",
   onAgregado,
 }: {
   /** Id de la proforma, o de la solicitud de stock cuando `modo` es "SOLICITUD". */
@@ -100,9 +101,12 @@ export function AgregarProductoBrowser({
   modo?: "SOLICITUD";
   /** Piezas que la proforma ya tiene por variante (varianteId → cantidad), para no duplicar líneas. */
   cantidadesIniciales?: Record<string, number>;
+  /** Lista de precios de la nota de venta: el servidor la aplica al agregar; acá solo resalta la columna que corresponde. */
+  tipoPrecio?: "FINAL" | "MAYORISTA";
   /** Se llama después de cada producto agregado (la página de ventas refresca con eso el total de la nota). */
   onAgregado?: () => void;
 }) {
+  const precioTipo = tipoPrecio === "MAYORISTA" ? "MAY" : "FINAL";
   const [categories, setCategories] = useState<Category[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [rootCategoryId, setRootCategoryId] = useState("");
@@ -131,7 +135,6 @@ export function AgregarProductoBrowser({
   const [addedFlash, setAddedFlash] = useState<Record<string, boolean>>({});
   const [rowError, setRowError] = useState<Record<string, string>>({});
   // Solo aplica a VENTA: qué precio del catálogo se manda como precioUnitario de la línea.
-  const [precioTipo, setPrecioTipo] = useState<"MAY" | "FINAL">("FINAL");
 
   const rootCategoryOptions = categories.filter((c) => c.parentId === null);
   const subCategoryOptions = categories.filter((c) => c.parentId === rootCategoryId);
@@ -360,8 +363,8 @@ export function AgregarProductoBrowser({
         await addDetalleVenta(proformaId, { varianteId: variant.id, presentacionVentaId, numPresentaciones });
       } else if (tipo === "VENTA") {
         const cantidad = cantidadByProduct[rowKey] ?? 1;
-        const precioUnitario = precioTipo === "MAY" ? variant.wholesalePriceBs : variant.finalPriceBs;
-        await addDetalleVenta(proformaId, { varianteId: variant.id, cantidad, precioUnitario });
+        // El precio (Final o Mayorista) lo pone el servidor según la lista de la nota.
+        await addDetalleVenta(proformaId, { varianteId: variant.id, cantidad });
         setEnProforma((prev) => ({ ...prev, [variant.id]: (prev[variant.id] ?? 0) + cantidad }));
       } else {
         // Sin proveedor acá a propósito — se elige después, directo en la proforma ya creada (ver
@@ -428,18 +431,10 @@ export function AgregarProductoBrowser({
             <option key={b.id} value={b.id}>{b.name}</option>
           ))}
         </Selector>
-        {tipo === "VENTA" && (
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <span className="cell-muted" style={{ fontSize: 12.5 }}>Precio a la nota</span>
-            <div className="seg" role="group" aria-label="Precio a enviar a la proforma">
-              <button type="button" className={precioTipo === "FINAL" ? "on" : undefined} onClick={() => setPrecioTipo("FINAL")}>
-                Final Bs
-              </button>
-              <button type="button" className={precioTipo === "MAY" ? "on" : undefined} onClick={() => setPrecioTipo("MAY")}>
-                May Bs
-              </button>
-            </div>
-          </div>
+        {tipo === "VENTA" && modo !== "SOLICITUD" && (
+          <span className="cell-muted" style={{ fontSize: 12.5 }}>
+            Precio de esta nota: <strong>{precioTipo === "MAY" ? "Mayorista" : "Final Bs"}</strong> (se cambia en la nota)
+          </span>
         )}
       </div>
 

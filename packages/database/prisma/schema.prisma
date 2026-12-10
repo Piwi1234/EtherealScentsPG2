@@ -735,6 +735,15 @@ enum TipoProforma {
   @@map("tipo_proforma")
 }
 
+/// Lista de precios de una nota de VENTA: FINAL = precio final al público (redondeado, con el descuento del producto);
+/// MAYORISTA = precio mayorista del catálogo (costos May + utilidad, sin redondear). Fija el precio de todas sus líneas de productos.
+enum TipoPrecioProforma {
+  FINAL
+  MAYORISTA
+
+  @@map("tipo_precio_proforma")
+}
+
 /// BORRADOR: recién creada, todo editable, o se elimina directamente. APROBADA: motor de
 /// reparto/reserva ya corrió contra el único almacén elegido (VENTA) o lista para completar (COMPRA).
 /// COMPLETADA: terminal, efectos de stock/lotes ya aplicados. ANULADA: alcanzable solo desde APROBADA
@@ -1184,6 +1193,9 @@ model Proforma {
   creadoPorId String  @map("creado_por_id") @db.Uuid
   creadoPor   Usuario @relation("ProformaCreadaPor", fields: [creadoPorId], references: [id])
 
+  // Solo VENTA: lista de precios de la nota (ver TipoPrecioProforma). Se cambia en BORRADOR y recalcula los precios de las líneas.
+  tipoPrecio TipoPrecioProforma @default(FINAL) @map("tipo_precio")
+
   // Aplica sobre el total del documento, no por línea (no se mezcla con el descuento de catálogo,
   // que ya está incorporado en precioFinalBs de cada línea de venta).
   descuentoGeneral   Decimal  @default(0) @map("descuento_general") @db.Decimal(12, 2)
@@ -1240,6 +1252,11 @@ model ProformaDetalle {
   // después.
   // 4 decimales: en decants el precio y el descuento son POR ML (ej. 100 Bs / 30 ml = 3.3333).
   precioUnitario Decimal? @map("precio_unitario") @db.Decimal(12, 4)
+
+  // VENTA de productos (no decants ni combos): costo unitario en $ con el que se armó el precio de la línea (compra + logística,
+  // envío y seguridad de la lista de la nota — May en MAYORISTA), copiado al agregarla/recalcularla. La utilidad de la línea es
+  // precioUnitario / tipo de cambio − costo; solo la ve y la edita un ADMIN. Null en líneas viejas, de decants y de combos.
+  costoUnitarioUsd Decimal? @map("costo_unitario_usd") @db.Decimal(12, 4)
 
   // VENTA: descuento por unidad (Bs). El descuento total de la nota (Proforma.descuentoGeneral) es la suma de
   // cantidad × descuentoUnitario de sus líneas y lo calcula el servidor. `subtotal` sigue siendo bruto.

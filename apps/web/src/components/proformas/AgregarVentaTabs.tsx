@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getCombos } from "../../lib/api";
-import type { Combo, TipoProforma } from "../../lib/types";
+import type { Combo, TipoPrecioProforma, TipoProforma } from "../../lib/types";
 import { AgregarComboPanel } from "./AgregarComboPanel";
 import { AgregarProductoBrowser } from "./AgregarProductoBrowser";
 
@@ -18,12 +18,14 @@ export function AgregarVentaTabs({
   proformaId,
   tipo,
   cantidadesIniciales,
+  tipoPrecio,
   lineas,
   total,
 }: {
   proformaId: string;
   tipo: TipoProforma;
   cantidadesIniciales: Record<string, number>;
+  tipoPrecio: TipoPrecioProforma;
   lineas: number;
   total: number;
 }) {
@@ -67,7 +69,7 @@ export function AgregarVentaTabs({
       )}
 
       <div hidden={activa !== "productos"}>
-        <AgregarProductoBrowser proformaId={proformaId} tipo={tipo} cantidadesIniciales={cantidadesIniciales} onAgregado={() => router.refresh()} />
+        <AgregarProductoBrowser proformaId={proformaId} tipo={tipo} cantidadesIniciales={cantidadesIniciales} tipoPrecio={tipoPrecio} onAgregado={() => router.refresh()} />
       </div>
       {hayCombos && (
         <div hidden={activa !== "combos"}>

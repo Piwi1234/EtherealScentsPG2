@@ -31,6 +31,12 @@ export default async function ProformaDetallePage({ params }: { params: Promise<
   const editableDetalle = proforma.estado === "BORRADOR";
   const mostrarAsignaciones = proforma.tipo === "VENTA" && (proforma.estado === "APROBADA" || proforma.estado === "COMPLETADA");
 
+  // Tipo de cambio del sistema: con él un ADMIN ve la utilidad en $ de las notas de venta Mayorista.
+  const tipoCambio =
+    proforma.tipo === "VENTA" && proforma.tipoPrecio === "MAYORISTA"
+      ? await apiGetServer<{ exchangeRate: number }>("/settings/exchange-rate").then((r) => Number(r.exchangeRate)).catch(() => undefined)
+      : undefined;
+
   const [empresasPage, almacenesPage, ciudadesPage, proveedoresPage, carterasBs] = await Promise.all([
     apiGetServer<Page<Empresa>>("/empresas?pageSize=100"),
     apiGetServer<Page<Almacen>>("/almacenes?pageSize=200"),
@@ -85,10 +91,10 @@ export default async function ProformaDetallePage({ params }: { params: Promise<
           </Link>
         )}
       </div>
-      <ProformaDetalleTable proforma={proforma} editable={editableDetalle} proveedores={proveedoresPage.items} />
+      <ProformaDetalleTable proforma={proforma} editable={editableDetalle} proveedores={proveedoresPage.items} tipoCambio={tipoCambio} />
 
       <div style={{ marginTop: 16 }}>
-        <ProformaTotales proforma={proforma} editable={editableHeader} />
+        <ProformaTotales proforma={proforma} editable={editableHeader} tipoCambio={tipoCambio} />
       </div>
 
       {mostrarAsignaciones && (

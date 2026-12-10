@@ -42,7 +42,7 @@ export default async function AgregarProductoPage({ params }: { params: Promise<
         </Link>
       </div>
       {proforma.tipo === "VENTA" ? (
-        <AgregarVentaTabs proformaId={id} tipo={proforma.tipo} cantidadesIniciales={cantidadesIniciales} lineas={proforma.detalles.length} total={totalNota} />
+        <AgregarVentaTabs proformaId={id} tipo={proforma.tipo} cantidadesIniciales={cantidadesIniciales} tipoPrecio={proforma.tipoPrecio} lineas={proforma.detalles.length} total={totalNota} />
       ) : (
         <AgregarProductoBrowser proformaId={id} tipo={proforma.tipo} cantidadesIniciales={cantidadesIniciales} />
       )}

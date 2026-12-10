@@ -966,7 +966,8 @@ export type ProformaDetalleVariante = {
   id: string;
   variantCode: string;
   purchasePrice: string;
-  utility: string;
+  /** Utilidad $ del catálogo: solo la recibe un ADMIN (para comparar con la de la línea). */
+  utility?: string;
   discountBs: string;
   isDefault: boolean;
   unidad: UnidadVariante;
@@ -997,8 +998,10 @@ export type ProformaDetalle = {
   comboId?: string | null;
   comboNombre?: string | null;
   comboUnidades?: number | null;
-  /** VENTA: nace de precioFinalBs, editable. */
+  /** VENTA: nace de la lista de precios de la nota (Final o Mayorista), editable. */
   precioUnitario: string | null;
+  /** VENTA de productos: costo unitario $ con el que se armó el precio (solo lo recibe un ADMIN; null en decants, combos y notas viejas). */
+  costoUnitarioUsd?: string | null;
   /** VENTA: descuento por unidad (Bs). El descuento total de la nota es la suma de cantidad × este valor. */
   descuentoUnitario: string;
   /** COMPRA: capturados por línea, no heredados del catálogo. */
@@ -1041,6 +1044,8 @@ export type EntregarVentaInput = {
   nota?: string;
 };
 
+export type TipoPrecioProforma = "FINAL" | "MAYORISTA";
+
 export type Proforma = {
   id: string;
   /** Solo compras: proveedor de la nota (null en compras viejas que mezclaban proveedores línea por línea). */
@@ -1060,6 +1065,8 @@ export type Proforma = {
   almacen: Almacen | null;
   ciudadEntregaId: string | null;
   ciudadEntrega: Ciudad | null;
+  /** Solo VENTA: lista de precios de la nota. */
+  tipoPrecio: TipoPrecioProforma;
   /** Solo COMPRA: el tipo de cambio propio de ESTA compra puntual, para valorar en Bs sin depender
    * del tipo de cambio del sistema — único para todo el documento (no por línea). Null en VENTA.
    * El proveedor y el país de procedencia ya no son del documento: son por línea, ver
@@ -1171,6 +1178,7 @@ export type ProformaInput = {
   ciudadEntregaId?: string;
   tipoCambioProf?: number;
   adelantoPorcentaje?: number;
+  tipoPrecio?: TipoPrecioProforma;
 };
 
 // cantidad/precioUnitario son obligatorios salvo que se venda por presentacionVentaId (variante
@@ -1178,7 +1186,6 @@ export type ProformaInput = {
 export type DetalleVentaInput = {
   varianteId: string;
   cantidad?: number;
-  precioUnitario?: number;
   presentacionVentaId?: string;
   numPresentaciones?: number;
 };
@@ -1196,6 +1203,8 @@ export type DetalleCompraInput = {
 export type UpdateDetalleInput = {
   cantidad?: number;
   precioUnitario?: number;
+  /** Solo ADMIN, venta Mayorista: utilidad unitaria en $; fija el precio unitario. */
+  utilidadUsd?: number;
   descuentoUnitario?: number;
   precioCompra?: number;
   costoEnvio?: number;

@@ -21,6 +21,7 @@ import { Modal } from "../Modal";
 import { formatAtributosVisibles } from "./AtributosVisibles";
 import { ProveedorSelector } from "./selectors";
 import { mlPorPresentacion, porUnidadLinea, unidadesLinea } from "../../lib/linea-venta";
+import { getAuthUser } from "../../lib/auth";
 
 /** Qué distingue a esta variante puntual (ej. "Tamaño: 50 ML") + los atributos heredados de la
  * categoría marcados para mostrarse en proforma +, si es una venta fraccionada (unidad=ML), qué
@@ -244,6 +245,57 @@ function LigarNotasModal({ detalle, onClose, onChanged }: { detalle: ProformaDet
   );
 }
 
+/**
+ * Solo ADMIN, nota Mayorista: costo unitario ($) de la línea y su utilidad ($ = precio ÷ tipo de cambio − costo), editable —
+ * al cambiarla el servidor fija el precio unitario en (costo + utilidad) × tipo de cambio. Debajo: el % sobre el costo y cuánto se
+ * aparta de la utilidad del catálogo. Decants, combos y líneas viejas no tienen costo guardado: salen con guion.
+ */
+function CeldasUtilidad({
+  detalle,
+  tipoCambio,
+  editable,
+  onCommit,
+}: {
+  detalle: ProformaDetalle;
+  tipoCambio: number;
+  editable: boolean;
+  onCommit: (utilidadUsd: number) => void;
+}) {
+  const fondo = { background: "rgba(201, 169, 110, 0.12)" };
+  if (detalle.costoUnitarioUsd == null || detalle.precioUnitario == null) {
+    return (
+      <>
+        <td className="num cell-muted" style={fondo}>—</td>
+        <td className="num cell-muted" style={fondo}>—</td>
+      </>
+    );
+  }
+  const costo = Number(detalle.costoUnitarioUsd);
+  const utilidad = Number(detalle.precioUnitario) / tipoCambio - costo;
+  const utilidadRedondeada = Math.round(utilidad * 100) / 100;
+  const delta = detalle.variante.utility != null ? utilidad - Number(detalle.variante.utility) : 0;
+  return (
+    <>
+      <td className="num" style={fondo}>{money(detalle.costoUnitarioUsd, "$")}</td>
+      <td className="num" style={fondo}>
+        {editable ? (
+          <EditableNumber value={utilidadRedondeada} min={-100000} onCommit={onCommit} />
+        ) : (
+          money(String(utilidadRedondeada), "$")
+        )}
+        <div className="cell-muted" style={{ fontSize: 11.5, marginTop: 3 }}>
+          {costo > 0 ? `${((utilidad / costo) * 100).toFixed(1)} % s/costo` : ""}
+          {Math.abs(delta) >= 0.005 && (
+            <span style={{ color: delta > 0 ? "var(--color-success, #14733c)" : "var(--color-danger, #b3261e)", marginLeft: 6 }}>
+              {delta > 0 ? "+" : "−"}${Math.abs(delta).toFixed(2)} vs catálogo
+            </span>
+          )}
+        </div>
+      </td>
+    </>
+  );
+}
+
 function DetalleRow({
   proformaId,
   detalle,
@@ -254,6 +306,7 @@ function DetalleRow({
   mostrarProveedor,
   puedeLigar,
   mostrarRecogido,
+  tipoCambio,
 }: {
   proformaId: string;
   detalle: ProformaDetalle;
@@ -267,12 +320,14 @@ function DetalleRow({
   puedeLigar: boolean;
   /** Compra aprobada o completada: se muestra cuánto de la línea ya se recogió. */
   mostrarRecogido: boolean;
+  /** Nota Mayorista vista por un ADMIN: se agregan las columnas Costo y Utilidad (con el tipo de cambio del sistema, para pasar Bs a $). */
+  tipoCambio?: number;
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [removing, setRemoving] = useState(false);
   const [ligando, setLigando] = useState(false);
-  const colSpan = (tipo === "VENTA" ? 7 : (mostrarProveedor ? 13 : 12) + (mostrarRecogido ? 1 : 0)) + (editable ? 1 : 0);
+  const colSpan = (tipo === "VENTA" ? 7 + (tipoCambio ? 2 : 0) : (mostrarProveedor ? 13 : 12) + (mostrarRecogido ? 1 : 0)) + (editable ? 1 : 0);
   const recogidas = (detalle.recojoLineas ?? []).reduce((n, r) => n + r.cantidad, 0);
   const ligadas = (detalle.asignacionesCubiertas ?? []).reduce((n, a) => n + a.cantidad, 0);
   const solicitadas = (detalle.solicitudesCubiertas ?? []).reduce((n, a) => n + a.cantidad, 0);
@@ -365,6 +420,7 @@ function DetalleRow({
         )}
         {tipo === "VENTA" ? (
           <>
+            {tipoCambio ? <CeldasUtilidad detalle={detalle} tipoCambio={tipoCambio} editable={editable && !enCombo} onCommit={(utilidadUsd) => commit({ utilidadUsd })} /> : null}
             <td className="num">
               {editable ? (
                 <EditableNumber value={porUnidadLinea(detalle, detalle.precioUnitario)} onCommit={(v) => commit({ precioUnitario: v / factor })} />
@@ -531,12 +587,19 @@ export function ProformaDetalleTable({
   proforma,
   editable,
   proveedores = [],
+  tipoCambio,
 }: {
   proforma: Proforma;
   editable: boolean;
   proveedores?: Proveedor[];
+  /** Tipo de cambio del sistema (solo ventas): con él, un ADMIN ve la utilidad en $ de las notas Mayorista. */
+  tipoCambio?: number;
 }) {
   const { tipo, detalles } = proforma;
+  const [esAdmin, setEsAdmin] = useState(false);
+  useEffect(() => setEsAdmin(getAuthUser()?.rol === "ADMIN"), []);
+  // Columnas Costo y Utilidad: solo ADMIN y solo en una nota de venta con lista Mayorista (el servidor tampoco manda el costo a los demás).
+  const utilidadTc = tipo === "VENTA" && proforma.tipoPrecio === "MAYORISTA" && esAdmin && tipoCambio ? tipoCambio : undefined;
   // Una nota de compra es de un proveedor; solo las viejas (sin proveedor de cabecera) lo llevan por línea.
   const mostrarProveedor = tipo === "COMPRA" && !proforma.proveedorId;
   const mostrarRecogido = tipo === "COMPRA" && (proforma.estado === "APROBADA" || proforma.estado === "COMPLETADA");
@@ -548,7 +611,7 @@ export function ProformaDetalleTable({
   // Mismo cálculo de cantidad de columnas que usa DetalleRow para la fila de error — así la fila de
   // total de unidades, al final de la tabla, siempre calza sin importar tipo/editable.
   const colsEtiqueta = tipo === "COMPRA" ? 4 + (mostrarProveedor ? 1 : 0) : 3;
-  const totalCols = (tipo === "VENTA" ? 7 : (mostrarProveedor ? 13 : 12) + (mostrarRecogido ? 1 : 0)) + (editable ? 1 : 0);
+  const totalCols = (tipo === "VENTA" ? 7 + (utilidadTc ? 2 : 0) : (mostrarProveedor ? 13 : 12) + (mostrarRecogido ? 1 : 0)) + (editable ? 1 : 0);
   // Un decant cuenta por presentación (1 decant de 5 ml = 1 unidad), no por ml.
   const totalCantidad = detalles.reduce((sum, d) => sum + (tipo === "VENTA" ? unidadesLinea(d) : d.cantidad), 0);
 
@@ -566,6 +629,12 @@ export function ProformaDetalleTable({
             {mostrarRecogido && <th className="num">Recogido</th>}
             {tipo === "VENTA" ? (
               <>
+                {utilidadTc && (
+                  <>
+                    <th className="num" style={{ background: "rgba(201, 169, 110, 0.12)" }} title="Solo lo ves tú (administrador)">Costo unit. $</th>
+                    <th className="num" style={{ background: "rgba(201, 169, 110, 0.12)" }} title="Solo lo ves tú (administrador). Cámbiala para subir o bajar el precio.">Utilidad unit. $</th>
+                  </>
+                )}
                 <th className="num">Precio unitario</th>
                 <th className="num">Desc. unitario</th>
               </>
@@ -605,6 +674,7 @@ export function ProformaDetalleTable({
                 mostrarProveedor={mostrarProveedor}
                 puedeLigar={proforma.estado === "BORRADOR" || proforma.estado === "APROBADA"}
                 mostrarRecogido={mostrarRecogido}
+                tipoCambio={utilidadTc}
               />
             </Fragment>
           ))}
