@@ -33,8 +33,15 @@ const variantKey = (k, w) => k.replace(/\.webp$/i, `-w${w}.webp`);
 let variantsMade = 0;
 let cacheSet = 0;
 let errors = 0;
+let revisadas = 0;
+
+console.log(`${dry ? "[DRY] " : ""}${keys.length} objetos en el bucket. Revisando…`);
 
 for (const key of keys) {
+  revisadas++;
+  if (revisadas % 25 === 0 || revisadas === keys.length) {
+    console.log(`  ${revisadas} / ${keys.length} revisados · variantes ${dry ? "por crear" : "creadas"}: ${variantsMade} · errores: ${errors}`);
+  }
   try {
     const head = await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
     const contentType = head.ContentType ?? "application/octet-stream";
