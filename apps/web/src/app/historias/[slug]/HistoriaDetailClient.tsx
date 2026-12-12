@@ -7,6 +7,7 @@ import type { HistoriaDetalle, HistoriaResumen } from "../../../lib/types";
 import { LandingNavbar } from "../../../components/landing/LandingNavbar";
 import { LandingFooter } from "../../../components/landing/LandingFooter";
 import { HistoriaCuerpo } from "./HistoriaCuerpo";
+import { HistoriaRelacionadas } from "./HistoriaRelacionadas";
 import { HistoriaSugerenciaSection } from "./HistoriaSugerenciaSection";
 
 // Iría bueno importar SITE_ORIGIN de layout.tsx (como hace page.tsx, el server component de al
@@ -69,36 +70,7 @@ export function HistoriaDetailClient({
 
       <HistoriaSugerenciaSection historia={historia} />
 
-      {relacionadas.length > 0 && (
-        <section className="landing-historia-related" style={{ background: "var(--es-bg)" }}>
-          <div className="landing-container">
-            <p className="landing-eyebrow">Sigue explorando</p>
-            <h2 className="landing-section-title">Historias relacionadas</h2>
-            <div className="landing-historia-related-grid" style={{ marginTop: 32 }}>
-              {relacionadas.map((rel) => (
-                <Link key={rel.id} href={`/historias/${rel.slug}`} className="landing-historia-related-card">
-                  <div className="landing-historia-card-image-wrap">
-                    {historiaImageSrc(rel.bloques[0]?.imageUrl ?? null) && (
-                      <img
-                        className="landing-historia-card-image"
-                        src={historiaImageSrc(rel.bloques[0]?.imageUrl ?? null)!}
-                        alt={slugTitulo(rel)}
-                      />
-                    )}
-                  </div>
-                  <p className="landing-historia-related-category">
-                    {rel.categorias.map((c) => HISTORIA_CATEGORIA_LABELS[c.categoria]).join(" · ")}
-                  </p>
-                  <p className="landing-historia-card-title">{slugTitulo(rel)}</p>
-                </Link>
-              ))}
-            </div>
-            <Link href="/historias" className="landing-historia-text-link">
-              Ver todas las historias →
-            </Link>
-          </div>
-        </section>
-      )}
+      <HistoriaRelacionadas relacionadas={relacionadas} />
 
       <section className="landing-historia-nav">
         <div className="landing-container landing-historia-nav-inner">

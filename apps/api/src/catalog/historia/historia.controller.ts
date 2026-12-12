@@ -126,6 +126,11 @@ export class HistoriaController {
     return this.historias.addBloque(id, dto);
   }
 
+  @Post(":id/bloques/:bloqueId/duplicate")
+  duplicateBloque(@Param("id", ParseUUIDPipe) id: string, @Param("bloqueId", ParseUUIDPipe) bloqueId: string) {
+    return this.historias.duplicateBloque(id, bloqueId);
+  }
+
   @Patch(":id/bloques/:bloqueId")
   updateBloque(
     @Param("id", ParseUUIDPipe) id: string,

@@ -1,6 +1,7 @@
-import { readFile, unlink } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { copyFile, readFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, DeleteObjectCommand, CopyObjectCommand } from "@aws-sdk/client-s3";
 import { UPLOADS_ROOT } from "./uploads-root";
 
 // Utilidad standalone (sin DI), mismo criterio que uploads-root.ts: lee todo de process.env directo
@@ -104,5 +105,46 @@ export async function deleteFromR2(imageUrl: string): Promise<void> {
           .catch(() => {}),
       ),
     );
+  }
+}
+
+/** Nombre nuevo para la copia de una imagen: mismo prefijo y extensión, sufijo aleatorio. */
+function claveDeCopia(key: string): string {
+  return key.replace(/(\.webp)$/i, `-c${randomBytes(4).toString("hex")}$1`);
+}
+
+/**
+ * Copia una imagen ya guardada (original y variantes reducidas) a un archivo nuevo y devuelve su URL. Cada copia es independiente:
+ * borrar o reemplazar la imagen de un bloque nunca toca la de otro. Devuelve null si la URL no es de nuestro almacenamiento o
+ * si la copia falla (el que llama decide si eso es grave).
+ */
+export async function copyImageInR2(imageUrl: string): Promise<string | null> {
+  try {
+    if (!r2Configured()) {
+      if (!imageUrl.startsWith("/uploads/")) return null;
+      const rel = imageUrl.slice("/uploads/".length);
+      const nueva = claveDeCopia(rel);
+      await copyFile(join(UPLOADS_ROOT, rel), join(UPLOADS_ROOT, nueva));
+      if (/\.webp$/i.test(rel)) {
+        await Promise.all(
+          IMAGE_VARIANT_WIDTHS.map((w) => copyFile(join(UPLOADS_ROOT, variantKey(rel, w)), join(UPLOADS_ROOT, variantKey(nueva, w))).catch(() => {})),
+        );
+      }
+      return `/uploads/${nueva}`;
+    }
+    const prefix = `${getPublicUrlBase()}/`;
+    if (!imageUrl.startsWith(prefix)) return null;
+    const key = imageUrl.slice(prefix.length);
+    const nueva = claveDeCopia(key);
+    const copiar = (de: string, a: string) =>
+      getClient().send(new CopyObjectCommand({ Bucket: process.env.R2_BUCKET, CopySource: `${process.env.R2_BUCKET}/${de}`, Key: a, CacheControl: IMAGE_CACHE_CONTROL, MetadataDirective: "REPLACE", ContentType: "image/webp" }));
+    await copiar(key, nueva);
+    if (/\.webp$/i.test(key)) {
+      // Variantes: no todas existen (solo las menores que el original); las que falten se ignoran.
+      await Promise.all(IMAGE_VARIANT_WIDTHS.map((w) => copiar(variantKey(key, w), variantKey(nueva, w)).catch(() => {})));
+    }
+    return `${prefix}${nueva}`;
+  } catch {
+    return null;
   }
 }
