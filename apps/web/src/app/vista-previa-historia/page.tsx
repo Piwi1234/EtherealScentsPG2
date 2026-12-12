@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { HistoriaDetalle } from "../../lib/types";
 import { HistoriaCuerpo } from "../historias/[slug]/HistoriaCuerpo";
+import { HistoriaRelacionadas } from "../historias/[slug]/HistoriaRelacionadas";
+import { HistoriaSugerenciaSection } from "../historias/[slug]/HistoriaSugerenciaSection";
 
 /**
  * Vista previa de una historia dentro de un iframe (Gestión → Historias → editor). No pide nada a la API: recibe la historia por
@@ -23,11 +25,26 @@ export default function VistaPreviaHistoriaPage() {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
+  // La sugerencia pide productos a la API cada vez que cambia su historia: se le pasa un objeto estable mientras no cambie la
+  // propia sugerencia, para no repetir esos pedidos con cada letra que se escribe.
+  const claveSugerencia = historia
+    ? JSON.stringify([
+        historia.sugerenciaTipo,
+        historia.sugerenciaBrand?.id,
+        historia.sugerenciaAttributeOption?.id,
+        historia.sugerenciaProductos.map((sp) => [sp.productId, sp.orden]),
+      ])
+    : "";
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const historiaSugerencia = useMemo(() => historia, [claveSugerencia]);
+
   return (
     <div className="landing-page" style={{ minHeight: "100vh" }}>
       {/* El aviso de cookies y el botón del carrito del layout general no tienen sentido dentro de la vista previa. */}
       <style>{".landing-cookie-banner, .landing-cart-fab { display: none !important; }"}</style>
       {historia && <HistoriaCuerpo historia={historia} />}
+      {historiaSugerencia && <HistoriaSugerenciaSection historia={historiaSugerencia} />}
+      {historia && <HistoriaRelacionadas relacionadas={historia.relacionadas.map((r) => r.historiaB)} />}
     </div>
   );
 }

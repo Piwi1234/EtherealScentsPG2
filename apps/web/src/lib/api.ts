@@ -788,6 +788,10 @@ export function addHistoriaBloque(historiaId: string, data: HistoriaBloqueTextos
   return apiPost<HistoriaBloque>(`/historias/${historiaId}/bloques`, data);
 }
 
+export function duplicateHistoriaBloque(historiaId: string, bloqueId: string) {
+  return apiPost<HistoriaBloque>(`/historias/${historiaId}/bloques/${bloqueId}/duplicate`, {});
+}
+
 export function updateHistoriaBloque(historiaId: string, bloqueId: string, data: HistoriaBloqueTextos) {
   return apiPatch<HistoriaBloque>(`/historias/${historiaId}/bloques/${bloqueId}`, data);
 }

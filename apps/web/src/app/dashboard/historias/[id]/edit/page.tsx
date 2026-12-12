@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   addHistoriaBloque,
+  duplicateHistoriaBloque,
   addHistoriaRelacionada,
   ApiError,
   getHistoria,
@@ -258,18 +259,12 @@ function HistoriaEditor({ historia, onChanged }: { historia: HistoriaDetalle; on
   }
 
   /** Copia los textos del bloque en uno nuevo, justo debajo del original. Las imágenes no se copian. */
-  async function handleDuplicarBloque(bloque: HistoriaBloque, posicion: number) {
+  async function handleDuplicarBloque(bloque: HistoriaBloque) {
     let nuevoId: string | null = null;
     const ok = await run(async () => {
-      const nuevo = await addHistoriaBloque(historia.id, {
-        texto1: bloque.texto1 ?? undefined,
-        texto2: bloque.texto2 ?? undefined,
-        texto3: bloque.texto3 ?? undefined,
-        texto4: bloque.texto4 ?? undefined,
-      });
+      // La API lo crea justo después del original, con textos e imágenes propias.
+      const nuevo = await duplicateHistoriaBloque(historia.id, bloque.id);
       nuevoId = nuevo.id;
-      // Se crea al final: se sube hasta quedar justo después del original.
-      await moverBloque(nuevo.id, "up", extraBloques.length - (posicion + 1));
     });
     if (ok) {
       onChanged();
@@ -399,7 +394,7 @@ function HistoriaEditor({ historia, onChanged }: { historia: HistoriaDetalle; on
                 canMoveDown={indice < extraBloques.length - 1}
                 onChanged={onChanged}
                 onDraft={handleDraft}
-                onDuplicate={() => void handleDuplicarBloque(bloqueActual, indice)}
+                onDuplicate={() => void handleDuplicarBloque(bloqueActual)}
                 onRemove={() => handleRemoveBloque(bloqueActual.id)}
                 onMove={(direction) => handleMoveBloque(bloqueActual.id, direction)}
               />

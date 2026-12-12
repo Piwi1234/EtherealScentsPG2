@@ -4,7 +4,7 @@ import { slugify } from "@app/shared";
 import { PrismaService } from "../../common/prisma.service";
 import { normalizarBusqueda } from "../../common/busqueda";
 import { rethrowPrismaError } from "../../common/prisma-errors";
-import { deleteFromR2 } from "../../common/r2-storage";
+import { copyImageInR2, deleteFromR2 } from "../../common/r2-storage";
 import { CreateHistoriaDto } from "./dto/create-historia.dto";
 import { UpdateHistoriaDto } from "./dto/update-historia.dto";
 import { UpdateHistoriaBloqueDto } from "./dto/update-historia-bloque.dto";
@@ -220,6 +220,33 @@ export class HistoriaService {
     return this.prisma.historiaBloque.create({
       data: { historiaId, orden: (last?.orden ?? 0) + 1, ...dto },
     });
+  }
+
+  /** Copia un bloque justo después del original: textos y también las imágenes (archivos propios, no compartidos). */
+  async duplicateBloque(historiaId: string, bloqueId: string) {
+    const origen = await this.findBloque(historiaId, bloqueId);
+    if (origen.orden === 0) {
+      throw new BadRequestException("La página principal no se puede duplicar.");
+    }
+    const imageUrl = origen.imageUrl ? await copyImageInR2(origen.imageUrl) : null;
+    const mobileImageUrl = origen.mobileImageUrl ? await copyImageInR2(origen.mobileImageUrl) : null;
+
+    const [, nuevo] = await this.prisma.$transaction([
+      this.prisma.historiaBloque.updateMany({ where: { historiaId, orden: { gt: origen.orden } }, data: { orden: { increment: 1 } } }),
+      this.prisma.historiaBloque.create({
+        data: {
+          historiaId,
+          orden: origen.orden + 1,
+          texto1: origen.texto1,
+          texto2: origen.texto2,
+          texto3: origen.texto3,
+          texto4: origen.texto4,
+          imageUrl,
+          mobileImageUrl,
+        },
+      }),
+    ]);
+    return nuevo;
   }
 
   private async findBloque(historiaId: string, bloqueId: string) {
