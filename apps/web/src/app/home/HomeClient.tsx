@@ -187,7 +187,7 @@ export function HomeClient({
   }, [rootCategories, categoryFilter]);
 
   useEffect(() => {
-    getCasaMatrizLogo().then(setEmpresa).catch(() => {});
+    if (!empresa) getCasaMatrizLogo().then(setEmpresa).catch(() => {});
     // Las 3 líneas de abajo (categorías, flash, preventa) ya vinieron del servidor junto con el
     // primer page de productos del bloque "Descuento y Ofertas" (ver el comentario de InitialOffers
     // más arriba) — pedirlas de nuevo acá sería un round-trip redundante. Si por algo no vinieron (ver

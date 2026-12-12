@@ -181,8 +181,20 @@ async function apiRequest<T>(path: string, init: RequestInit): Promise<T> {
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
+// Lecturas públicas idénticas que salen a la vez desde el navegador (el navbar y el pie de página piden las mismas
+// categorías al montar) comparten un solo pedido en vez de repetirlo. Solo sin sesión y sin opciones propias, y solo
+// mientras el pedido está en vuelo: nunca sirve datos viejos. Cada quien recibe su propia copia del resultado.
+const lecturasEnVuelo = new Map<string, Promise<unknown>>();
+
 export function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
-  return apiRequest<T>(path, { ...init, method: "GET" });
+  const compartible = typeof window !== "undefined" && !init && !localStorage.getItem("app_token");
+  if (!compartible) return apiRequest<T>(path, { ...init, method: "GET" });
+  let enVuelo = lecturasEnVuelo.get(path) as Promise<T> | undefined;
+  if (!enVuelo) {
+    enVuelo = apiRequest<T>(path, { method: "GET" }).finally(() => lecturasEnVuelo.delete(path));
+    lecturasEnVuelo.set(path, enVuelo);
+  }
+  return enVuelo.then((datos) => (datos === undefined ? datos : structuredClone(datos)));
 }
 
 export function apiPost<T>(path: string, data: unknown): Promise<T> {
