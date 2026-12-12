@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   API_ORIGIN,
   removeHistoriaBloqueMobileImage,
@@ -26,6 +26,7 @@ export function HistoriaBloqueEditor({
   onChanged,
   onRemove,
   onMove,
+  onDraft,
 }: {
   historiaId: string;
   bloque: HistoriaBloque;
@@ -36,6 +37,8 @@ export function HistoriaBloqueEditor({
   onChanged: () => void;
   onRemove: () => void;
   onMove: (direction: "up" | "down") => void;
+  /** Avisa los textos que se están escribiendo (aunque no estén guardados) para la vista previa en vivo. */
+  onDraft?: (bloqueId: string, textos: Pick<HistoriaBloque, "texto1" | "texto2" | "texto3" | "texto4">) => void;
 }) {
   const [texto1, setTexto1] = useState(bloque.texto1 ?? "");
   const [texto2, setTexto2] = useState(bloque.texto2 ?? "");
@@ -43,6 +46,11 @@ export function HistoriaBloqueEditor({
   const [texto4, setTexto4] = useState(bloque.texto4 ?? "");
   const [busyImage, setBusyImage] = useState(false);
   const { run } = useGuardado();
+
+  useEffect(() => {
+    onDraft?.(bloque.id, { texto1, texto2, texto3, texto4 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [texto1, texto2, texto3, texto4, bloque.id]);
 
   /** Guarda los textos al salir de un campo (solo si cambió algo respecto de lo ya guardado). */
   async function handleGuardarTextos() {

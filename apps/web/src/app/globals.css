@@ -16046,3 +16046,9 @@ input.field--sin-flechas::-webkit-inner-spin-button {
   background: var(--color-divider, #2f3246);
   margin: 8px 0;
 }
+
+.historia-ed-preview {
+  flex: 0 0 500px;
+  position: sticky;
+  top: 16px;
+}

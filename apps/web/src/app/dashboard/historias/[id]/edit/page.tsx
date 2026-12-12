@@ -1,7 +1,7 @@
 "use client";
 import { contieneBusqueda } from "../../../../../lib/busqueda";
 
-import { use, useEffect, useMemo, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -19,6 +19,7 @@ import type { HistoriaBloque, HistoriaCategoria, HistoriaDetalle, HistoriaResume
 import { HistoriaBloqueEditor } from "../../HistoriaBloqueEditor";
 import { HistoriaHomeImageEditor } from "../../HistoriaHomeImageEditor";
 import { HistoriaSugerenciaEditor } from "../../HistoriaSugerenciaEditor";
+import { HistoriaVistaPrevia } from "../../HistoriaVistaPrevia";
 import { EstadoGuardadoLabel, GuardadoProvider, useGuardado } from "../../historiaGuardado";
 
 const CATEGORIAS: { value: HistoriaCategoria; label: string }[] = [
@@ -111,6 +112,19 @@ function HistoriaEditor({ historia, onChanged }: { historia: HistoriaDetalle; on
 
   const [seccion, setSeccion] = useState<Seccion>("portada");
   const [addingBloque, setAddingBloque] = useState(false);
+  // Textos que se están escribiendo en los bloques (aún sin guardar): se superponen a lo guardado solo para la vista previa.
+  const [borradores, setBorradores] = useState<Record<string, Pick<HistoriaBloque, "texto1" | "texto2" | "texto3" | "texto4">>>({});
+  const handleDraft = useCallback((bloqueId: string, textos: Pick<HistoriaBloque, "texto1" | "texto2" | "texto3" | "texto4">) => {
+    setBorradores((prev) => {
+      const a = prev[bloqueId];
+      if (a && a.texto1 === textos.texto1 && a.texto2 === textos.texto2 && a.texto3 === textos.texto3 && a.texto4 === textos.texto4) return prev;
+      return { ...prev, [bloqueId]: textos };
+    });
+  }, []);
+  const historiaVistaPrevia = useMemo<HistoriaDetalle>(
+    () => ({ ...historia, bloques: historia.bloques.map((b) => (borradores[b.id] ? { ...b, ...borradores[b.id] } : b)) }),
+    [historia, borradores],
+  );
 
   const portada = historia.bloques.find((b) => b.orden === 0) ?? historia.bloques[0];
   const extraBloques = historia.bloques.filter((b) => b.orden !== 0).sort((a, b) => a.orden - b.orden);
@@ -223,6 +237,7 @@ function HistoriaEditor({ historia, onChanged }: { historia: HistoriaDetalle; on
                 canMoveUp={false}
                 canMoveDown={false}
                 onChanged={onChanged}
+                onDraft={handleDraft}
                 onRemove={() => {}}
                 onMove={() => {}}
               />
@@ -244,6 +259,7 @@ function HistoriaEditor({ historia, onChanged }: { historia: HistoriaDetalle; on
                 canMoveUp={indice > 0}
                 canMoveDown={indice < extraBloques.length - 1}
                 onChanged={onChanged}
+                onDraft={handleDraft}
                 onRemove={() => handleRemoveBloque(bloqueActual.id)}
                 onMove={(direction) => handleMoveBloque(bloqueActual.id, direction)}
               />
@@ -253,6 +269,10 @@ function HistoriaEditor({ historia, onChanged }: { historia: HistoriaDetalle; on
           {seccionActual === "home" && <HistoriaHomeImageEditor historia={historia} onChanged={onChanged} />}
           {seccionActual === "sugerencia" && <HistoriaSugerenciaEditor historia={historia} onChanged={onChanged} />}
           {seccionActual === "relacionadas" && <RelacionadasPanel historia={historia} onChanged={onChanged} />}
+        </div>
+
+        <div className="historia-ed-preview">
+          <HistoriaVistaPrevia historia={historiaVistaPrevia} />
         </div>
       </div>
     </div>
