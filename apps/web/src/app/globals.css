@@ -15942,3 +15942,107 @@ input.field--sin-flechas::-webkit-inner-spin-button {
   background: var(--es-gold, #c9a24b);
   color: #0f1b33;
 }
+
+/* Gestión → Historias → editor: lista de secciones a la izquierda y panel de edición al centro. */
+.historia-ed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.historia-ed-side {
+  flex: 0 0 250px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  position: sticky;
+  top: 16px;
+}
+
+.historia-ed-main {
+  flex: 1 1 520px;
+  min-width: 0;
+}
+
+.historia-ed-side-title {
+  margin: 2px 8px 8px;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.historia-ed-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.historia-ed-item:hover {
+  background: rgba(145, 132, 217, 0.1);
+}
+
+.historia-ed-item.is-active {
+  background: rgba(145, 132, 217, 0.2);
+  border-color: var(--color-accent, #9184d9);
+  font-weight: 600;
+}
+
+.historia-ed-item-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.historia-ed-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #7fd8a6;
+  display: inline-block;
+}
+
+.historia-ed-dot-warn {
+  background: #e8b866;
+}
+
+.historia-ed-dot-off {
+  background: #6b6e82;
+}
+
+.historia-ed-add {
+  margin-top: 2px;
+  padding: 9px 10px;
+  border: 1px dashed #4a4e68;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-accent, #9184d9);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.historia-ed-add:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.historia-ed-sep {
+  height: 1px;
+  background: var(--color-divider, #2f3246);
+  margin: 8px 0;
+}

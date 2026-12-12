@@ -3,21 +3,17 @@
 import { useState } from "react";
 import {
   API_ORIGIN,
-  ApiError,
   removeHistoriaBloqueMobileImage,
   setHistoriaBloqueImage,
   setHistoriaBloqueMobileImage,
   updateHistoriaBloque,
 } from "../../../lib/api";
 import type { HistoriaBloque } from "../../../lib/types";
+import { useGuardado } from "./historiaGuardado";
 
 function imgSrc(url: string | null): string | null {
   if (!url) return null;
   return url.startsWith("http") ? url : `${API_ORIGIN}${url}`;
-}
-
-function reportError(e: unknown) {
-  alert(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
 }
 
 export function HistoriaBloqueEditor({
@@ -45,56 +41,32 @@ export function HistoriaBloqueEditor({
   const [texto2, setTexto2] = useState(bloque.texto2 ?? "");
   const [texto3, setTexto3] = useState(bloque.texto3 ?? "");
   const [texto4, setTexto4] = useState(bloque.texto4 ?? "");
-  const [savingTextos, setSavingTextos] = useState(false);
   const [busyImage, setBusyImage] = useState(false);
+  const { run } = useGuardado();
 
-  async function handleSaveTextos() {
-    setSavingTextos(true);
-    try {
-      await updateHistoriaBloque(historiaId, bloque.id, { texto1, texto2, texto3, texto4 });
-      onChanged();
-    } catch (e) {
-      reportError(e);
-    } finally {
-      setSavingTextos(false);
-    }
+  /** Guarda los textos al salir de un campo (solo si cambió algo respecto de lo ya guardado). */
+  async function handleGuardarTextos() {
+    const cambio =
+      texto1 !== (bloque.texto1 ?? "") ||
+      texto2 !== (bloque.texto2 ?? "") ||
+      texto3 !== (bloque.texto3 ?? "") ||
+      texto4 !== (bloque.texto4 ?? "");
+    if (!cambio) return;
+    if (await run(() => updateHistoriaBloque(historiaId, bloque.id, { texto1, texto2, texto3, texto4 }))) onChanged();
   }
 
-  async function handleSetImage(file: File) {
+  async function conImagen(fn: () => Promise<unknown>) {
     setBusyImage(true);
     try {
-      await setHistoriaBloqueImage(historiaId, bloque.id, file);
-      onChanged();
-    } catch (e) {
-      reportError(e);
+      if (await run(fn)) onChanged();
     } finally {
       setBusyImage(false);
     }
   }
 
-  async function handleSetMobileImage(file: File) {
-    setBusyImage(true);
-    try {
-      await setHistoriaBloqueMobileImage(historiaId, bloque.id, file);
-      onChanged();
-    } catch (e) {
-      reportError(e);
-    } finally {
-      setBusyImage(false);
-    }
-  }
-
-  async function handleRemoveMobileImage() {
-    setBusyImage(true);
-    try {
-      await removeHistoriaBloqueMobileImage(historiaId, bloque.id);
-      onChanged();
-    } catch (e) {
-      reportError(e);
-    } finally {
-      setBusyImage(false);
-    }
-  }
+  const handleSetImage = (file: File) => conImagen(() => setHistoriaBloqueImage(historiaId, bloque.id, file));
+  const handleSetMobileImage = (file: File) => conImagen(() => setHistoriaBloqueMobileImage(historiaId, bloque.id, file));
+  const handleRemoveMobileImage = () => conImagen(() => removeHistoriaBloqueMobileImage(historiaId, bloque.id));
 
   const desktopSrc = imgSrc(bloque.imageUrl);
   const mobileInputId = `historia-bloque-mobile-${bloque.id}`;
@@ -123,28 +95,25 @@ export function HistoriaBloqueEditor({
         <div style={{ flex: "1 1 320px", minWidth: 280 }}>
           <div style={{ marginBottom: 10 }}>
             <label style={{ fontSize: 12, color: "var(--muted)" }}>Título</label>
-            <input className="field" value={texto1} onChange={(e) => setTexto1(e.target.value)} placeholder="Ej: El hombre detrás de las leyendas" />
+            <input className="field" value={texto1} onChange={(e) => setTexto1(e.target.value)} onBlur={handleGuardarTextos} placeholder="Ej: El hombre detrás de las leyendas" />
           </div>
           <div style={{ marginBottom: 10 }}>
             <label style={{ fontSize: 12, color: "var(--muted)" }}>Nombre destacado (dorado)</label>
-            <input className="field" value={texto2} onChange={(e) => setTexto2(e.target.value)} placeholder="Ej: MIZENSIR" />
+            <input className="field" value={texto2} onChange={(e) => setTexto2(e.target.value)} onBlur={handleGuardarTextos} placeholder="Ej: MIZENSIR" />
           </div>
           <div style={{ marginBottom: 10 }}>
             <label style={{ fontSize: 12, color: "var(--muted)" }}>Subtítulo (cursiva)</label>
-            <input className="field" value={texto3} onChange={(e) => setTexto3(e.target.value)} placeholder="Ej: El lado más personal de un maestro perfumista." />
+            <input className="field" value={texto3} onChange={(e) => setTexto3(e.target.value)} onBlur={handleGuardarTextos} placeholder="Ej: El lado más personal de un maestro perfumista." />
           </div>
           <div style={{ marginBottom: 10 }}>
             <label style={{ fontSize: 12, color: "var(--muted)" }}>
               Texto / cuerpo{" "}
               <span className="cell-muted">
-                (dejá una línea en blanco entre párrafos — rodeá una palabra con **así** para ponerla en negrilla)
+                (dejá una línea en blanco entre párrafos — rodeá una palabra con **así** para ponerla en negrilla — se guarda al salir del campo)
               </span>
             </label>
-            <textarea className="field" rows={5} value={texto4} onChange={(e) => setTexto4(e.target.value)} />
+            <textarea className="field" rows={5} value={texto4} onChange={(e) => setTexto4(e.target.value)} onBlur={handleGuardarTextos} />
           </div>
-          <button type="button" className="action-btn" disabled={savingTextos} onClick={handleSaveTextos}>
-            {savingTextos ? "Guardando..." : "Guardar textos"}
-          </button>
         </div>
 
         <div style={{ flex: "0 0 240px", display: "flex", gap: 12 }}>

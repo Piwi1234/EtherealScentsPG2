@@ -4,18 +4,14 @@ import { useEffect, useState } from "react";
 import {
   addHistoriaSugerenciaProducto,
   apiGet,
-  ApiError,
   getBrands,
   getProducts,
   moveHistoriaSugerenciaProducto,
   removeHistoriaSugerenciaProducto,
   setHistoriaSugerencia,
 } from "../../../lib/api";
+import { useGuardado } from "./historiaGuardado";
 import type { Attribute, Brand, Category, HistoriaDetalle, HistoriaSugerenciaTipo, Product } from "../../../lib/types";
-
-function reportError(e: unknown) {
-  alert(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
-}
 
 const TIPOS: { value: HistoriaSugerenciaTipo | ""; label: string }[] = [
   { value: "", label: "Ninguna" },
@@ -35,8 +31,7 @@ export function HistoriaSugerenciaEditor({ historia, onChanged }: { historia: Hi
   const [attributeOptionId, setAttributeOptionId] = useState(historia.sugerenciaAttributeOption?.id ?? "");
   const [brands, setBrands] = useState<Brand[] | null>(null);
   const [acordeOptions, setAcordeOptions] = useState<Attribute["options"] | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const { run } = useGuardado();
 
   const [productSearch, setProductSearch] = useState("");
   const [searchResults, setSearchResults] = useState<Product[]>([]);
@@ -89,61 +84,48 @@ export function HistoriaSugerenciaEditor({ historia, onChanged }: { historia: Hi
     return () => clearTimeout(handle);
   }, [productSearch, tipo]);
 
-  async function handleSaveTipo() {
-    setError("");
-    if (tipo === "CASA" && !brandId) {
-      setError("Elegí una marca.");
-      return;
-    }
-    if (tipo === "INGREDIENTE" && !attributeOptionId) {
-      setError("Elegí un acorde.");
-      return;
-    }
-    setSaving(true);
-    try {
-      await setHistoriaSugerencia(historia.id, {
-        tipo: tipo || null,
-        brandId: tipo === "CASA" ? brandId : undefined,
-        attributeOptionId: tipo === "INGREDIENTE" ? attributeOptionId : undefined,
-      });
-      onChanged();
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
-    } finally {
-      setSaving(false);
+  async function guardarSugerencia(t: HistoriaSugerenciaTipo | "", brand: string, acorde: string) {
+    const ok = await run(() =>
+      setHistoriaSugerencia(historia.id, {
+        tipo: t || null,
+        brandId: t === "CASA" ? brand : undefined,
+        attributeOptionId: t === "INGREDIENTE" ? acorde : undefined,
+      }),
+    );
+    if (ok) onChanged();
+  }
+
+  // El tipo se guarda al elegirlo. Casa e Ingrediente necesitan además la marca / el acorde: se guarda en cuanto se elige.
+  function elegirTipo(t: HistoriaSugerenciaTipo | "") {
+    setTipo(t);
+    if (t === "CASA") {
+      if (brandId) void guardarSugerencia(t, brandId, "");
+    } else if (t === "INGREDIENTE") {
+      if (attributeOptionId) void guardarSugerencia(t, "", attributeOptionId);
+    } else {
+      void guardarSugerencia(t, "", "");
     }
   }
 
   async function handleAddProducto(productId: string) {
     setAddingProductId(productId);
     try {
-      await addHistoriaSugerenciaProducto(historia.id, productId);
-      setProductSearch("");
-      setSearchResults([]);
-      onChanged();
-    } catch (e) {
-      reportError(e);
+      if (await run(() => addHistoriaSugerenciaProducto(historia.id, productId))) {
+        setProductSearch("");
+        setSearchResults([]);
+        onChanged();
+      }
     } finally {
       setAddingProductId(null);
     }
   }
 
   async function handleRemoveProducto(productId: string) {
-    try {
-      await removeHistoriaSugerenciaProducto(historia.id, productId);
-      onChanged();
-    } catch (e) {
-      reportError(e);
-    }
+    if (await run(() => removeHistoriaSugerenciaProducto(historia.id, productId))) onChanged();
   }
 
   async function handleMoveProducto(productId: string, direction: "up" | "down") {
-    try {
-      await moveHistoriaSugerenciaProducto(historia.id, productId, direction);
-      onChanged();
-    } catch (e) {
-      reportError(e);
-    }
+    if (await run(() => moveHistoriaSugerenciaProducto(historia.id, productId, direction))) onChanged();
   }
 
   const sortedProductos = [...historia.sugerenciaProductos].sort((a, b) => a.orden - b.orden);
@@ -165,7 +147,7 @@ export function HistoriaSugerenciaEditor({ historia, onChanged }: { historia: Hi
               type="radio"
               name="sugerencia-tipo"
               checked={tipo === t.value}
-              onChange={() => setTipo(t.value)}
+              onChange={() => elegirTipo(t.value)}
             />
             {t.label}
           </label>
@@ -175,7 +157,10 @@ export function HistoriaSugerenciaEditor({ historia, onChanged }: { historia: Hi
       {tipo === "CASA" && (
         <div style={{ marginBottom: 16, maxWidth: 360 }}>
           <label style={{ fontSize: 12, color: "var(--muted)" }}>Marca</label>
-          <select className="field" value={brandId} onChange={(e) => setBrandId(e.target.value)}>
+          <select className="field" value={brandId} onChange={(e) => {
+              setBrandId(e.target.value);
+              if (e.target.value) void guardarSugerencia("CASA", e.target.value, "");
+            }}>
             <option value="">— Elegí una marca —</option>
             {brands?.map((b) => (
               <option key={b.id} value={b.id}>{b.name}</option>
@@ -187,7 +172,10 @@ export function HistoriaSugerenciaEditor({ historia, onChanged }: { historia: Hi
       {tipo === "INGREDIENTE" && (
         <div style={{ marginBottom: 16, maxWidth: 360 }}>
           <label style={{ fontSize: 12, color: "var(--muted)" }}>Acorde</label>
-          <select className="field" value={attributeOptionId} onChange={(e) => setAttributeOptionId(e.target.value)}>
+          <select className="field" value={attributeOptionId} onChange={(e) => {
+              setAttributeOptionId(e.target.value);
+              if (e.target.value) void guardarSugerencia("INGREDIENTE", "", e.target.value);
+            }}>
             <option value="">— Elegí un acorde —</option>
             {acordeOptions?.map((o) => (
               <option key={o.id} value={o.id}>{o.value}</option>
@@ -196,26 +184,8 @@ export function HistoriaSugerenciaEditor({ historia, onChanged }: { historia: Hi
         </div>
       )}
 
-      {!TIPOS_CON_PRODUCTOS_MANUALES.includes(tipo) && (
-        <>
-          {error && <p className="error-text">{error}</p>}
-          <div className="form-actions" style={{ justifyContent: "flex-start" }}>
-            <button type="button" className="button" disabled={saving} onClick={handleSaveTipo}>
-              {saving ? "Guardando..." : "Guardar"}
-            </button>
-          </div>
-        </>
-      )}
-
       {TIPOS_CON_PRODUCTOS_MANUALES.includes(tipo) && (
         <div>
-          {error && <p className="error-text">{error}</p>}
-          <div className="form-actions" style={{ justifyContent: "flex-start", marginBottom: 16 }}>
-            <button type="button" className="button" disabled={saving} onClick={handleSaveTipo}>
-              {saving ? "Guardando..." : "Guardar tipo"}
-            </button>
-          </div>
-
           {sortedProductos.length > 0 && (
             <div style={{ marginBottom: 16 }}>
               {sortedProductos.map((sp, i) => {

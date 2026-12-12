@@ -1,16 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { API_ORIGIN, ApiError, removeHistoriaHomeMobileImage, setHistoriaHomeImage, setHistoriaHomeMobileImage } from "../../../lib/api";
+import { API_ORIGIN, removeHistoriaHomeMobileImage, setHistoriaHomeImage, setHistoriaHomeMobileImage } from "../../../lib/api";
 import type { HistoriaDetalle } from "../../../lib/types";
+import { useGuardado } from "./historiaGuardado";
 
 function imgSrc(url: string | null): string | null {
   if (!url) return null;
   return url.startsWith("http") ? url : `${API_ORIGIN}${url}`;
-}
-
-function reportError(e: unknown) {
-  alert(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
 }
 
 /** Imagen propia del bloque "Última historia" del home — independiente de la imagen de la portada
@@ -19,42 +16,20 @@ function reportError(e: unknown) {
  * vez. Sin cargar nada acá, el home sigue cayendo a la imagen de la portada, como antes. */
 export function HistoriaHomeImageEditor({ historia, onChanged }: { historia: HistoriaDetalle; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
+  const { run } = useGuardado();
 
-  async function handleSetImage(file: File) {
+  async function conImagen(fn: () => Promise<unknown>) {
     setBusy(true);
     try {
-      await setHistoriaHomeImage(historia.id, file);
-      onChanged();
-    } catch (e) {
-      reportError(e);
+      if (await run(fn)) onChanged();
     } finally {
       setBusy(false);
     }
   }
 
-  async function handleSetMobileImage(file: File) {
-    setBusy(true);
-    try {
-      await setHistoriaHomeMobileImage(historia.id, file);
-      onChanged();
-    } catch (e) {
-      reportError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleRemoveMobileImage() {
-    setBusy(true);
-    try {
-      await removeHistoriaHomeMobileImage(historia.id);
-      onChanged();
-    } catch (e) {
-      reportError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const handleSetImage = (file: File) => conImagen(() => setHistoriaHomeImage(historia.id, file));
+  const handleSetMobileImage = (file: File) => conImagen(() => setHistoriaHomeMobileImage(historia.id, file));
+  const handleRemoveMobileImage = () => conImagen(() => removeHistoriaHomeMobileImage(historia.id));
 
   const desktopSrc = imgSrc(historia.homeImageUrl);
   const desktopInputId = `historia-home-desktop-${historia.id}`;
