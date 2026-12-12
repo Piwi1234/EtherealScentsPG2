@@ -25,8 +25,8 @@ export default function VistaPreviaHistoriaPage() {
 
   return (
     <div className="landing-page" style={{ minHeight: "100vh" }}>
-      {/* El aviso de cookies del layout general no tiene sentido dentro de la vista previa. */}
-      <style>{".landing-cookie-banner { display: none !important; }"}</style>
+      {/* El aviso de cookies y el botón del carrito del layout general no tienen sentido dentro de la vista previa. */}
+      <style>{".landing-cookie-banner, .landing-cart-fab { display: none !important; }"}</style>
       {historia && <HistoriaCuerpo historia={historia} />}
     </div>
   );

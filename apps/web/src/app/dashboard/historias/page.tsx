@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { contieneBusqueda } from "../../../lib/busqueda";
 import Link from "next/link";
 import {
   API_ORIGIN,
@@ -11,6 +12,7 @@ import {
   getHistoriasAdmin,
   moveHistoria,
   setHistoriaDestacada,
+  updateHistoria,
 } from "../../../lib/api";
 import type { HistoriaResumen } from "../../../lib/types";
 
@@ -31,6 +33,8 @@ export default function HistoriasPage() {
   const [historias, setHistorias] = useState<HistoriaResumen[] | null>(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busqueda, setBusqueda] = useState("");
+  const [filtroEstado, setFiltroEstado] = useState<"todas" | "publicadas" | "borradores">("todas");
   // Null = ninguna marcada a mano (ambas pantallas públicas caen a la más reciente publicada) — no
   // hay forma de leerlo desde /historias/admin, así que se pide aparte a /historias/destacada.
   const [destacadaId, setDestacadaId] = useState<string | null | undefined>(undefined);
@@ -54,7 +58,20 @@ export default function HistoriasPage() {
       await deleteHistoria(historia.id);
       load();
     } catch (e) {
-      alert(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
+      setError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleTogglePublicada(historia: HistoriaResumen) {
+    setBusyId(historia.id);
+    setError("");
+    try {
+      await updateHistoria(historia.id, { publicada: !historia.publicada });
+      load();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
     } finally {
       setBusyId(null);
     }
@@ -66,7 +83,7 @@ export default function HistoriasPage() {
       await moveHistoria(historia.id, direction);
       load();
     } catch (e) {
-      alert(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
+      setError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
     } finally {
       setBusyId(null);
     }
@@ -82,11 +99,22 @@ export default function HistoriasPage() {
       }
       load();
     } catch (e) {
-      alert(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
+      setError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
     } finally {
       setBusyId(null);
     }
   }
+
+  // Con búsqueda o filtro activo el orden manual no se puede tocar: las flechas moverían respecto de una lista parcial.
+  const filtrando = busqueda.trim() !== "" || filtroEstado !== "todas";
+  const visibles = useMemo(() => {
+    if (!historias) return [];
+    return historias.filter(
+      (h) =>
+        (filtroEstado === "todas" || (filtroEstado === "publicadas" ? h.publicada : !h.publicada)) &&
+        (busqueda.trim() === "" || contieneBusqueda(h.titulo, busqueda.trim().toLowerCase())),
+    );
+  }, [historias, busqueda, filtroEstado]);
 
   return (
     <div className="card">
@@ -103,11 +131,48 @@ export default function HistoriasPage() {
         </Link>
       </div>
 
-      {error && <p className="error-text">{error}</p>}
+      {error && <p className="error-text" role="alert">{error}</p>}
       {!historias && !error && <p>Cargando...</p>}
       {historias && historias.length === 0 && <p>No hay historias todavía.</p>}
 
       {historias && historias.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", marginBottom: 14 }}>
+          <input
+            className="field"
+            style={{ maxWidth: 280 }}
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar por título..."
+            aria-label="Buscar historia por título"
+          />
+          <div role="group" aria-label="Filtrar por estado" style={{ display: "inline-flex", border: "1px solid var(--line, #3a3e55)", borderRadius: 8, overflow: "hidden" }}>
+            {(["todas", "publicadas", "borradores"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={filtroEstado === f}
+                onClick={() => setFiltroEstado(f)}
+                style={{
+                  padding: "7px 12px",
+                  fontSize: 12.5,
+                  fontFamily: "inherit",
+                  border: "none",
+                  cursor: "pointer",
+                  color: filtroEstado === f ? "#13112a" : "inherit",
+                  background: filtroEstado === f ? "var(--color-accent, #9184d9)" : "transparent",
+                  fontWeight: filtroEstado === f ? 600 : 400,
+                }}
+              >
+                {f === "todas" ? "Todas" : f === "publicadas" ? "Publicadas" : "Borradores"}
+              </button>
+            ))}
+          </div>
+          {filtrando && <span className="cell-muted" style={{ fontSize: 12.5 }}>{visibles.length} de {historias.length} · el orden se cambia sin filtros</span>}
+        </div>
+      )}
+      {historias && historias.length > 0 && visibles.length === 0 && <p className="cell-muted">Ninguna historia coincide.</p>}
+
+      {historias && visibles.length > 0 && (
         <table className="table table-minimal table-compact">
           <thead>
             <tr>
@@ -119,7 +184,7 @@ export default function HistoriasPage() {
             </tr>
           </thead>
           <tbody>
-            {historias.map((historia, index) => {
+            {visibles.map((historia, index) => {
               const portada = historia.bloques[0];
               const src = imgSrc(portada?.imageUrl ?? null);
               const busy = busyId === historia.id;
@@ -157,7 +222,7 @@ export default function HistoriasPage() {
                       <button
                         type="button"
                         className="action-btn"
-                        disabled={busy || index === 0}
+                        disabled={busy || filtrando || index === 0}
                         onClick={() => handleMove(historia, "up")}
                         aria-label="Mover antes"
                         title="Mover antes"
@@ -167,7 +232,7 @@ export default function HistoriasPage() {
                       <button
                         type="button"
                         className="action-btn"
-                        disabled={busy || index === historias.length - 1}
+                        disabled={busy || filtrando || index === historias.length - 1}
                         onClick={() => handleMove(historia, "down")}
                         aria-label="Mover después"
                         title="Mover después"
@@ -182,6 +247,9 @@ export default function HistoriasPage() {
                         title={destacadaId === historia.id ? "Quitar como destacada" : "Marcar como destacada"}
                       >
                         {destacadaId === historia.id ? "★" : "☆"}
+                      </button>
+                      <button type="button" className="action-btn" disabled={busy} onClick={() => handleTogglePublicada(historia)}>
+                        {historia.publicada ? "Pasar a borrador" : "Publicar"}
                       </button>
                       <Link href={`/dashboard/historias/${historia.id}/edit`} className="action-btn">
                         Editar

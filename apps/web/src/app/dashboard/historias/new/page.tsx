@@ -1,9 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError, createHistoria } from "../../../../lib/api";
-import type { HistoriaCategoria } from "../../../../lib/types";
+import {
+  addHistoriaBloque,
+  ApiError,
+  createHistoria,
+  getHistoria,
+  getHistoriasAdmin,
+  updateHistoriaBloque,
+} from "../../../../lib/api";
+import type { HistoriaCategoria, HistoriaResumen } from "../../../../lib/types";
+
+/** Cómo arranca la historia nueva: cuántos bloques adicionales trae (la portada siempre existe). "duplicar" copia los textos de otra. */
+type Plantilla = "blanco" | "perfumista" | "casa" | "duplicar";
+
+const PLANTILLAS: { value: Plantilla; titulo: string; detalle: string; bloques: number }[] = [
+  { value: "blanco", titulo: "En blanco", detalle: "Solo la portada, vacía.", bloques: 0 },
+  { value: "perfumista", titulo: "Perfumista", detalle: "Portada + 2 bloques listos para completar.", bloques: 2 },
+  { value: "casa", titulo: "Casa o marca", detalle: "Portada + 3 bloques listos para completar.", bloques: 3 },
+  { value: "duplicar", titulo: "Duplicar otra", detalle: "Copia los textos y la estructura de una historia existente (sin imágenes).", bloques: 0 },
+];
 
 const CATEGORIAS: { value: HistoriaCategoria; label: string }[] = [
   { value: "CASAS", label: "Casas" },
@@ -34,8 +51,15 @@ export default function NewHistoriaPage() {
   const [categorias, setCategorias] = useState<HistoriaCategoria[]>([]);
   // `slugManual` null = la dirección se genera sola a partir del título; con valor = el usuario la editó.
   const [slugManual, setSlugManual] = useState<string | null>(null);
+  const [plantilla, setPlantilla] = useState<Plantilla>("blanco");
+  const [existentes, setExistentes] = useState<HistoriaResumen[]>([]);
+  const [origenId, setOrigenId] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    getHistoriasAdmin().then(setExistentes).catch(() => setExistentes([]));
+  }, []);
 
   const slug = slugManual ?? slugDeTitulo(titulo);
   const editandoSlug = slugManual !== null;
@@ -55,14 +79,53 @@ export default function NewHistoriaPage() {
       setError("La dirección solo puede tener letras minúsculas, números y guiones (ej: mi-historia).");
       return;
     }
+    if (plantilla === "duplicar" && !origenId) {
+      setError("Elegí la historia que querés duplicar.");
+      return;
+    }
     setSubmitting(true);
     try {
       const historia = await createHistoria({ titulo, slug, categorias });
+      try {
+        await aplicarPlantilla(historia.id);
+      } catch (e) {
+        // La historia ya existe: se sigue al editor, donde se puede completar lo que falte.
+        alert(`La historia se creó, pero no se pudo armar la plantilla: ${e instanceof Error ? e.message : String(e)}`);
+      }
       router.push(`/dashboard/historias/${historia.id}/edit`);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
       setSubmitting(false);
     }
+  }
+
+  /** Arma los bloques de la plantilla elegida sobre la historia recién creada. */
+  async function aplicarPlantilla(historiaId: string) {
+    if (plantilla === "duplicar") {
+      const origen = await getHistoria(origenId);
+      const portadaOrigen = origen.bloques.find((b) => b.orden === 0) ?? origen.bloques[0];
+      const nueva = await getHistoria(historiaId);
+      const portadaNueva = nueva.bloques.find((b) => b.orden === 0) ?? nueva.bloques[0];
+      if (portadaOrigen && portadaNueva) {
+        await updateHistoriaBloque(historiaId, portadaNueva.id, {
+          texto1: portadaOrigen.texto1 ?? undefined,
+          texto2: portadaOrigen.texto2 ?? undefined,
+          texto3: portadaOrigen.texto3 ?? undefined,
+          texto4: portadaOrigen.texto4 ?? undefined,
+        });
+      }
+      for (const b of origen.bloques.filter((x) => x.orden !== 0).sort((a, c) => a.orden - c.orden)) {
+        await addHistoriaBloque(historiaId, {
+          texto1: b.texto1 ?? undefined,
+          texto2: b.texto2 ?? undefined,
+          texto3: b.texto3 ?? undefined,
+          texto4: b.texto4 ?? undefined,
+        });
+      }
+      return;
+    }
+    const cantidad = PLANTILLAS.find((p) => p.value === plantilla)?.bloques ?? 0;
+    for (let i = 0; i < cantidad; i++) await addHistoriaBloque(historiaId);
   }
 
   const etiquetas = CATEGORIAS.filter((c) => categorias.includes(c.value)).map((c) => c.label);
@@ -145,6 +208,45 @@ export default function NewHistoriaPage() {
                 );
               })}
             </div>
+          </div>
+
+          <div>
+            <label>Empezar desde</label>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 4 }}>
+              {PLANTILLAS.map((p) => {
+                const activa = plantilla === p.value;
+                return (
+                  <button
+                    key={p.value}
+                    type="button"
+                    aria-pressed={activa}
+                    onClick={() => setPlantilla(p.value)}
+                    style={{
+                      flex: "1 1 150px",
+                      textAlign: "left",
+                      padding: 12,
+                      borderRadius: 10,
+                      cursor: "pointer",
+                      fontFamily: "inherit",
+                      color: "inherit",
+                      border: `1px solid ${activa ? "var(--color-accent, #9184d9)" : "var(--line, #3a3e55)"}`,
+                      background: activa ? "color-mix(in srgb, var(--color-accent, #9184d9) 14%, transparent)" : "transparent",
+                    }}
+                  >
+                    <div style={{ fontWeight: 600, fontSize: 13.5 }}>{p.titulo}</div>
+                    <div className="cell-muted" style={{ fontSize: 12, marginTop: 4 }}>{p.detalle}</div>
+                  </button>
+                );
+              })}
+            </div>
+            {plantilla === "duplicar" && (
+              <select className="field" style={{ marginTop: 10, maxWidth: 360 }} value={origenId} onChange={(e) => setOrigenId(e.target.value)} aria-label="Historia a duplicar">
+                <option value="">— Elegí una historia —</option>
+                {existentes.map((h) => (
+                  <option key={h.id} value={h.id}>{h.titulo}</option>
+                ))}
+              </select>
+            )}
           </div>
 
           {error && <p className="error-text">{error}</p>}

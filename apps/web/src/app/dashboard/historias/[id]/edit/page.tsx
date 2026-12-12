@@ -1,7 +1,7 @@
 "use client";
 import { contieneBusqueda } from "../../../../../lib/busqueda";
 
-import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -84,25 +84,102 @@ function estadoBloque(b: HistoriaBloque | undefined): Estado {
   return tieneTexto && b.imageUrl ? "ok" : "warn";
 }
 
+type Arrastre = {
+  encima: boolean;
+  onStart: () => void;
+  onOver: () => void;
+  onDrop: () => void;
+  onEnd: () => void;
+};
+
 function ItemLista({
   activo,
   estado,
   onClick,
   children,
-  extra,
+  arrastre,
 }: {
   activo: boolean;
   estado: Estado;
   onClick: () => void;
   children: React.ReactNode;
-  extra?: React.ReactNode;
+  /** Si viene, el ítem se puede arrastrar para cambiar el orden. */
+  arrastre?: Arrastre;
 }) {
-  return (
+  const boton = (
     <button type="button" className={`historia-ed-item${activo ? " is-active" : ""}`} aria-current={activo ? "true" : undefined} onClick={onClick}>
+      {arrastre && <span className="historia-ed-handle" aria-hidden="true">⋮⋮</span>}
       <span className={`historia-ed-dot historia-ed-dot-${estado}`} aria-hidden="true" />
       <span className="historia-ed-item-label">{children}</span>
-      {extra}
     </button>
+  );
+  if (!arrastre) return boton;
+  return (
+    <div
+      className={`historia-ed-row${arrastre.encima ? " is-over" : ""}`}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", "bloque");
+        arrastre.onStart();
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        arrastre.onOver();
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        arrastre.onDrop();
+      }}
+      onDragEnd={arrastre.onEnd}
+    >
+      {boton}
+    </div>
+  );
+}
+
+/** Lo que conviene revisar antes de publicar. Son avisos: no impiden publicar. */
+function Checklist({ historia, onIr }: { historia: HistoriaDetalle; onIr: (s: Seccion) => void }) {
+  const portada = historia.bloques.find((b) => b.orden === 0) ?? historia.bloques[0];
+  const extra = historia.bloques.filter((b) => b.orden !== 0).sort((a, b) => a.orden - b.orden);
+  const items: { ok: boolean; texto: string; ir?: Seccion }[] = [
+    { ok: true, texto: "Título y categorías" },
+    { ok: Boolean((portada?.texto1 ?? "").trim() || (portada?.texto4 ?? "").trim()), texto: "Portada con texto", ir: "portada" },
+    { ok: Boolean(portada?.imageUrl), texto: "Portada con imagen", ir: "portada" },
+    ...extra.map((b, i) => ({ ok: estadoBloque(b) === "ok", texto: `Bloque ${i + 1} con texto e imagen`, ir: `bloque:${b.id}` as Seccion })),
+    { ok: Boolean(historia.homeImageUrl), texto: "Imagen propia para el Home (opcional)", ir: "home" },
+  ];
+  const listos = items.filter((i) => i.ok).length;
+
+  return (
+    <div className="card" style={{ padding: 14 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+        <h2 style={{ margin: 0, fontSize: 14 }}>Antes de publicar</h2>
+        <span className={`badge${listos === items.length ? "" : " badge-muted"}`}>
+          {listos} de {items.length}
+        </span>
+      </div>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8, fontSize: 12.5 }}>
+        {items.map((it, i) => (
+          <li key={i} style={{ display: "flex", gap: 8 }}>
+            <span aria-hidden="true" style={{ color: it.ok ? "#7fd8a6" : "#e8b866", width: 12 }}>{it.ok ? "✓" : "!"}</span>
+            <span>
+              <span className="sr-only">{it.ok ? "Listo: " : "Falta: "}</span>
+              {it.texto}
+              {!it.ok && it.ir && (
+                <>
+                  {" "}
+                  <button type="button" className="link-button" style={{ fontSize: 12.5 }} onClick={() => onIr(it.ir!)}>
+                    Ir
+                  </button>
+                </>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="cell-muted" style={{ fontSize: 11.5, margin: "10px 0 0" }}>Son avisos, no impiden publicar.</p>
+    </div>
   );
 }
 
@@ -112,6 +189,9 @@ function HistoriaEditor({ historia, onChanged }: { historia: HistoriaDetalle; on
 
   const [seccion, setSeccion] = useState<Seccion>("portada");
   const [addingBloque, setAddingBloque] = useState(false);
+  const [arrastrando, setArrastrando] = useState<string | null>(null);
+  const origenArrastre = useRef<string | null>(null);
+  const [encima, setEncima] = useState<string | null>(null);
   // Textos que se están escribiendo en los bloques (aún sin guardar): se superponen a lo guardado solo para la vista previa.
   const [borradores, setBorradores] = useState<Record<string, Pick<HistoriaBloque, "texto1" | "texto2" | "texto3" | "texto4">>>({});
   const handleDraft = useCallback((bloqueId: string, textos: Pick<HistoriaBloque, "texto1" | "texto2" | "texto3" | "texto4">) => {
@@ -159,6 +239,44 @@ function HistoriaEditor({ historia, onChanged }: { historia: HistoriaDetalle; on
     if (await run(() => moveHistoriaBloque(historia.id, bloqueId, direction))) onChanged();
   }
 
+  /** Sube o baja un bloque varias posiciones (el API mueve de a una). */
+  async function moverBloque(bloqueId: string, direction: "up" | "down", pasos: number) {
+    for (let i = 0; i < pasos; i++) await moveHistoriaBloque(historia.id, bloqueId, direction);
+  }
+
+  /** Arrastrar un bloque sobre otro lo deja en la posición de ese. */
+  async function handleSoltar(destinoId: string) {
+    const origenId = origenArrastre.current;
+    origenArrastre.current = null;
+    setArrastrando(null);
+    setEncima(null);
+    if (!origenId || origenId === destinoId) return;
+    const desde = extraBloques.findIndex((b) => b.id === origenId);
+    const hasta = extraBloques.findIndex((b) => b.id === destinoId);
+    if (desde < 0 || hasta < 0) return;
+    if (await run(() => moverBloque(origenId, hasta < desde ? "up" : "down", Math.abs(hasta - desde)))) onChanged();
+  }
+
+  /** Copia los textos del bloque en uno nuevo, justo debajo del original. Las imágenes no se copian. */
+  async function handleDuplicarBloque(bloque: HistoriaBloque, posicion: number) {
+    let nuevoId: string | null = null;
+    const ok = await run(async () => {
+      const nuevo = await addHistoriaBloque(historia.id, {
+        texto1: bloque.texto1 ?? undefined,
+        texto2: bloque.texto2 ?? undefined,
+        texto3: bloque.texto3 ?? undefined,
+        texto4: bloque.texto4 ?? undefined,
+      });
+      nuevoId = nuevo.id;
+      // Se crea al final: se sube hasta quedar justo después del original.
+      await moverBloque(nuevo.id, "up", extraBloques.length - (posicion + 1));
+    });
+    if (ok) {
+      onChanged();
+      if (nuevoId) setSeccion(`bloque:${nuevoId}`);
+    }
+  }
+
   async function handleTogglePublicada() {
     if (await run(() => updateHistoria(historia.id, { publicada: !historia.publicada }))) onChanged();
   }
@@ -190,7 +308,8 @@ function HistoriaEditor({ historia, onChanged }: { historia: HistoriaDetalle; on
       </div>
 
       <div className="historia-ed">
-        <nav className="card historia-ed-side" aria-label="Estructura de la historia">
+        <div className="historia-ed-side">
+        <nav className="card historia-ed-nav" aria-label="Estructura de la historia">
           <div className="historia-ed-side-title">Estructura</div>
           <ItemLista activo={seccionActual === "datos"} estado="ok" onClick={() => setSeccion("datos")}>
             Datos
@@ -199,7 +318,25 @@ function HistoriaEditor({ historia, onChanged }: { historia: HistoriaDetalle; on
             Portada
           </ItemLista>
           {extraBloques.map((b, i) => (
-            <ItemLista key={b.id} activo={seccionActual === `bloque:${b.id}`} estado={estadoBloque(b)} onClick={() => setSeccion(`bloque:${b.id}`)}>
+            <ItemLista
+              key={b.id}
+              activo={seccionActual === `bloque:${b.id}`}
+              estado={estadoBloque(b)}
+              onClick={() => setSeccion(`bloque:${b.id}`)}
+              arrastre={{
+                encima: encima === b.id && arrastrando !== null && arrastrando !== b.id,
+                onStart: () => {
+                  origenArrastre.current = b.id;
+                  setArrastrando(b.id);
+                },
+                onOver: () => setEncima(b.id),
+                onDrop: () => void handleSoltar(b.id),
+                onEnd: () => {
+                  setArrastrando(null);
+                  setEncima(null);
+                },
+              }}
+            >
               Bloque {i + 1}
               {b.texto1?.trim() ? <span className="cell-muted"> · {b.texto1.trim()}</span> : null}
             </ItemLista>
@@ -218,6 +355,8 @@ function HistoriaEditor({ historia, onChanged }: { historia: HistoriaDetalle; on
             Relacionadas ({historia.relacionadas.length})
           </ItemLista>
         </nav>
+        <Checklist historia={historia} onIr={setSeccion} />
+        </div>
 
         <div className="historia-ed-main">
           {seccionActual === "datos" && <DatosPanel key={historia.id} historia={historia} onChanged={onChanged} />}
@@ -260,6 +399,7 @@ function HistoriaEditor({ historia, onChanged }: { historia: HistoriaDetalle; on
                 canMoveDown={indice < extraBloques.length - 1}
                 onChanged={onChanged}
                 onDraft={handleDraft}
+                onDuplicate={() => void handleDuplicarBloque(bloqueActual, indice)}
                 onRemove={() => handleRemoveBloque(bloqueActual.id)}
                 onMove={(direction) => handleMoveBloque(bloqueActual.id, direction)}
               />

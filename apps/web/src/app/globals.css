@@ -15955,10 +15955,30 @@ input.field--sin-flechas::-webkit-inner-spin-button {
   flex: 0 0 250px;
   display: flex;
   flex-direction: column;
+  gap: 14px;
+}
+
+.historia-ed-nav {
+  display: flex;
+  flex-direction: column;
   gap: 4px;
   padding: 14px;
-  position: sticky;
-  top: 16px;
+}
+
+.historia-ed-row {
+  border-radius: 8px;
+  border-top: 2px solid transparent;
+}
+
+.historia-ed-row.is-over {
+  border-top-color: var(--color-accent, #9184d9);
+}
+
+.historia-ed-handle {
+  opacity: 0.45;
+  cursor: grab;
+  letter-spacing: -2px;
+  font-size: 12px;
 }
 
 .historia-ed-main {

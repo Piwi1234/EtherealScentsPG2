@@ -27,6 +27,7 @@ export function HistoriaBloqueEditor({
   onRemove,
   onMove,
   onDraft,
+  onDuplicate,
 }: {
   historiaId: string;
   bloque: HistoriaBloque;
@@ -37,6 +38,8 @@ export function HistoriaBloqueEditor({
   onChanged: () => void;
   onRemove: () => void;
   onMove: (direction: "up" | "down") => void;
+  /** Duplica el bloque (solo los textos; las imágenes se cargan de nuevo en la copia). */
+  onDuplicate?: () => void;
   /** Avisa los textos que se están escribiendo (aunque no estén guardados) para la vista previa en vivo. */
   onDraft?: (bloqueId: string, textos: Pick<HistoriaBloque, "texto1" | "texto2" | "texto3" | "texto4">) => void;
 }) {
@@ -92,6 +95,11 @@ export function HistoriaBloqueEditor({
             <button type="button" className="action-btn" disabled={!canMoveDown} onClick={() => onMove("down")} title="Mover después">
               ↓
             </button>
+            {onDuplicate && (
+              <button type="button" className="action-btn" onClick={onDuplicate} title="Copia los textos en un bloque nuevo, justo debajo de este">
+                Duplicar
+              </button>
+            )}
             <button type="button" className="action-btn danger" onClick={onRemove} title="Eliminar bloque">
               Eliminar
             </button>
