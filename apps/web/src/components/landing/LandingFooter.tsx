@@ -45,7 +45,7 @@ export function LandingFooter() {
   const [openMobileSections, setOpenMobileSections] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    getCasaMatrizLogo().then(setEmpresa).catch(() => {});
+    if (!empresa) getCasaMatrizLogo().then(setEmpresa).catch(() => {});
     apiGet<Category[]>("/categories").then(setCategories).catch(() => {});
     apiGet<ContactoInfo>("/settings/contacto-info").then(setContacto).catch(() => {});
     apiGet<RedSocial[]>("/redes-sociales").then(setRedes).catch(() => {});

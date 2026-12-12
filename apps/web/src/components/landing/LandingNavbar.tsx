@@ -78,7 +78,7 @@ export function LandingNavbar({
   }));
 
   useEffect(() => {
-    getCasaMatrizLogo().then(setEmpresa).catch(() => {});
+    if (!empresa) getCasaMatrizLogo().then(setEmpresa).catch(() => {});
     apiGet<Category[]>("/categories").then(setCategories).catch(() => {});
     setCustomer(getCustomerUser());
     setIsStaff(getAuthUser() !== null);
