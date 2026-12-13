@@ -16706,3 +16706,38 @@ input.field--sin-flechas::-webkit-inner-spin-button {
   font-size: 12.5px;
   color: #5fd3a0;
 }
+
+/* --- Navbar: redes sociales (solo logo) + WhatsApp con desplegable --- */
+.navbar-contacto { display: flex; align-items: center; gap: 8px; margin-right: 6px; }
+.navbar-contacto-sep { width: 1px; height: 18px; background: rgba(245, 244, 240, 0.25); margin: 0 4px; }
+.navbar-red { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(245, 244, 240, 0.28); transition: background 0.2s ease, border-color 0.2s ease; }
+.navbar-red img { width: 15px; height: 15px; object-fit: contain; }
+.navbar-red:hover { background: rgba(245, 244, 240, 0.14); border-color: rgba(245, 244, 240, 0.6); }
+.navbar-red:focus-visible, .navbar-wa-boton:focus-visible, .navbar-wa-acordeon:focus-visible { outline: 2px solid #9184d9; outline-offset: 2px; }
+.navbar-red--grande { width: 44px; height: 44px; }
+.navbar-red--grande img { width: 20px; height: 20px; }
+.navbar-wa { position: relative; }
+.navbar-wa-logo { width: 16px; height: 16px; object-fit: contain; flex-shrink: 0; }
+.navbar-wa-boton { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 9px; border-radius: 999px; border: 1px solid rgba(245, 244, 240, 0.28); background: transparent; color: var(--nav-fg, #f5f4f0); font: inherit; font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; transition: background 0.2s ease, border-color 0.2s ease; }
+.navbar-wa-boton:hover { background: rgba(245, 244, 240, 0.14); border-color: rgba(245, 244, 240, 0.6); }
+.navbar-wa-flecha { width: 12px; height: 12px; transition: transform 0.2s ease; }
+.navbar-wa-flecha--abierta { transform: rotate(180deg); }
+.navbar-wa-menu { position: absolute; top: calc(100% + 10px); right: 0; width: 290px; padding: 12px; border-radius: 12px; background: #fff; color: #141629; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35); display: flex; flex-direction: column; gap: 8px; z-index: 60; }
+.navbar-wa-menu-titulo { margin: 0 2px 2px; font-size: 12px; font-weight: 700; color: #6d708a; }
+.navbar-wa-fila { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #f1f8f4; border: 1px solid #cfe9d9; color: #141629; text-decoration: none; }
+.navbar-wa-fila:hover { background: #e4f3ea; }
+.navbar-wa-fila-icono { width: 30px; height: 30px; border-radius: 50%; background: #25d366; color: #fff; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.navbar-wa-fila-icono .navbar-wa-logo { width: 18px; height: 18px; }
+.navbar-wa-fila-numero { flex: 1; font-size: 14px; font-weight: 600; }
+.navbar-wa-fila-accion { font-size: 12px; font-weight: 700; color: #1c7a45; }
+/* Mobile: dentro del drawer */
+.navbar-contacto-mobile { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(245, 244, 240, 0.14); display: flex; flex-direction: column; gap: 10px; }
+.navbar-wa-acordeon { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 4px; background: none; border: none; color: rgba(245, 244, 240, 0.9); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.navbar-wa-acordeon span { flex: 1; }
+.navbar-wa-lista { display: flex; flex-direction: column; gap: 8px; }
+.navbar-redes-mobile { display: flex; gap: 12px; padding-top: 4px; }
+@media (max-width: 768px) {
+  .navbar-contacto { display: none; }
+}
+.navbar-wa-fila .navbar-wa-fila-numero { color: #141629; }
+.navbar-wa-fila .navbar-wa-fila-accion { color: #1c7a45; }
