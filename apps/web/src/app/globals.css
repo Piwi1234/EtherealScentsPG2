@@ -16072,3 +16072,137 @@ input.field--sin-flechas::-webkit-inner-spin-button {
   position: sticky;
   top: 16px;
 }
+
+/* Gestión → Configuración → Grid Imágenes: mapa del home a la izquierda y editor de la zona elegida a la derecha. */
+.gi-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.gi-map {
+  flex: 0 0 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  position: sticky;
+  top: 16px;
+}
+
+.gi-map-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.gi-map-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--color-bg, #161826);
+}
+
+.gi-map-bar {
+  height: 16px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--color-text, #e9e9ed) 10%, transparent);
+}
+
+.gi-map-fixed {
+  padding: 14px 8px;
+  border-radius: 6px;
+  border: 1px dashed color-mix(in srgb, var(--color-text, #e9e9ed) 16%, transparent);
+  font-size: 11px;
+  text-align: center;
+  color: color-mix(in srgb, var(--color-text, #e9e9ed) 45%, transparent);
+}
+
+.gi-zona {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 2px dashed color-mix(in srgb, var(--color-text, #e9e9ed) 20%, transparent);
+  background: color-mix(in srgb, var(--color-accent, #9184d9) 10%, var(--color-surface, #232532));
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gi-zona:hover {
+  border-color: color-mix(in srgb, var(--color-accent, #9184d9) 60%, transparent);
+}
+
+.gi-zona.is-active {
+  border-style: solid;
+  border-color: var(--color-accent, #9184d9);
+}
+
+.gi-zona-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gi-zona-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.gi-zona-sub {
+  font-size: 11.5px;
+  color: color-mix(in srgb, var(--color-text, #e9e9ed) 60%, transparent);
+}
+
+.gi-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.gi-dot--ok {
+  background: #5fd3a0;
+}
+
+.gi-dot--warn {
+  background: #e8b04a;
+}
+
+.gi-dot--off {
+  background: color-mix(in srgb, var(--color-text, #e9e9ed) 30%, transparent);
+}
+
+.gi-map-tiles {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.gi-map-tiles > span {
+  flex: 1;
+  height: 34px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--color-text, #e9e9ed) 12%, transparent);
+}
+
+.gi-editor {
+  flex: 1 1 520px;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .gi-map {
+    position: static;
+    flex-basis: 100%;
+  }
+}

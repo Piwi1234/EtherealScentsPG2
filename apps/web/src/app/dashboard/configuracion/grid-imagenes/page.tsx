@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   API_ORIGIN,
   addCategoryCarouselImage,
@@ -39,6 +39,9 @@ function imgSrc(url: string | null): string | null {
 // raíz en "Explora por categoría" del home (una sola). weekly-collection-banner: banner de "Colección de la semana"
 // del home (categoryId null, singleton).
 type SlotKind = "site-hero" | "feature" | "weekly-collection-banner";
+// Zonas del home que se editan acá (el mapa de la izquierda).
+type Zona = "hero" | "banner" | "cats" | "modal";
+const ZONAS: Zona[] = ["hero", "banner", "cats", "modal"];
 type CarouselSlot = { key: string; kind: SlotKind; title: string; hint: string; images: CarouselImage[]; categoryId: string | null };
 
 /**
@@ -53,6 +56,20 @@ export default function GridImagenesPage() {
   const [promoModal, setPromoModal] = useState<{ enabled: boolean; imageUrl: string | null; url: string | null } | null>(null);
   const [error, setError] = useState("");
   const [busySlot, setBusySlot] = useState<string | null>(null);
+  const [zona, setZona] = useState<Zona>("hero");
+
+  // La zona abierta vive en la URL (?zona=categorias...) para que recargar o volver atrás no la pierda.
+  useEffect(() => {
+    const z = new URLSearchParams(window.location.search).get("zona");
+    if (z && (ZONAS as string[]).includes(z)) setZona(z as Zona);
+  }, []);
+
+  function elegirZona(z: Zona) {
+    setZona(z);
+    const q = new URLSearchParams(window.location.search);
+    q.set("zona", z);
+    window.history.replaceState(null, "", `${window.location.pathname}?${q.toString()}`);
+  }
 
   function load() {
     apiGet<Category[]>("/categories")
@@ -245,50 +262,148 @@ export default function GridImagenesPage() {
     },
   ];
 
+  const slotDe = (key: string) => homeSlots.find((sl) => sl.key === key)!;
+  const slotProps = (slot: CarouselSlot) => ({
+    title: slot.title,
+    hint: slot.hint,
+    images: slot.images,
+    busy: busySlot === slot.key,
+    onAdd: (file: File) => handleAddCarouselImage(slot.key, slot.kind, slot.categoryId, file),
+    onRemove: (imageId: string) => handleRemoveCarouselImage(slot.key, slot.kind, slot.categoryId, imageId),
+    onMove: (imageId: string, direction: "up" | "down") => handleMoveCarouselImage(slot.key, slot.kind, slot.categoryId, imageId, direction),
+    onSetUrl: (imageId: string, url: string | null) => handleSetCarouselImageUrl(slot.key, slot.kind, slot.categoryId, imageId, url),
+    onSetMobileImage: (imageId: string, file: File) => handleSetMobileImage(slot.key, slot.kind, slot.categoryId, imageId, file),
+    onRemoveMobileImage: (imageId: string) => handleRemoveMobileImage(slot.key, slot.kind, slot.categoryId, imageId),
+  });
+  const conImagenCat = rootCategories.filter((c) => c.carouselImages.length > 0).length;
+  const estados: Record<Zona, { nivel: "ok" | "warn" | "off"; texto: string }> = {
+    hero: {
+      nivel: heroImages.length > 0 ? "ok" : "off",
+      texto: heroImages.length === 0 ? "Sin imágenes" : `${heroImages.length} ${heroImages.length === 1 ? "imagen" : "imágenes"}`,
+    },
+    banner: {
+      nivel: weeklyCollectionBannerImages.length > 0 ? "ok" : "off",
+      texto: weeklyCollectionBannerImages.length > 0 ? "Con banner" : "Sin banner",
+    },
+    cats: {
+      nivel: rootCategories.length > 0 && conImagenCat === rootCategories.length ? "ok" : conImagenCat > 0 ? "warn" : "off",
+      texto: `${conImagenCat} de ${rootCategories.length} con imagen`,
+    },
+    modal: {
+      nivel: !promoModal || !promoModal.imageUrl ? "off" : promoModal.enabled ? "ok" : "warn",
+      texto: !promoModal || !promoModal.imageUrl ? "Sin imagen" : promoModal.enabled ? "Activado" : "Desactivado",
+    },
+  };
+
   return (
-    <div className="card">
-      <h1 style={{ marginTop: 0, fontSize: 20, marginBottom: 20 }}>Grid Imágenes</h1>
+    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      <div className="card" style={{ padding: "16px 20px" }}>
+        <h1 style={{ margin: 0, fontSize: 20 }}>Grid Imágenes</h1>
+        <p className="cell-muted" style={{ margin: "4px 0 0", fontSize: 13 }}>
+          Toca una zona del home para cambiar sus imágenes. Lo que quede sin imagen muestra un degradado en el sitio.
+        </p>
+      </div>
       {error && <p className="error-text">{error}</p>}
       {!categories && !error && <p>Cargando...</p>}
 
       {categories && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-          {homeSlots.map((slot) => (
-            <CarouselSlotEditor
-              key={slot.key}
-              title={slot.title}
-              hint={slot.hint}
-              images={slot.images}
-              busy={busySlot === slot.key}
-              onAdd={(file) => handleAddCarouselImage(slot.key, slot.kind, slot.categoryId, file)}
-              onRemove={(imageId) => handleRemoveCarouselImage(slot.key, slot.kind, slot.categoryId, imageId)}
-              onMove={(imageId, direction) => handleMoveCarouselImage(slot.key, slot.kind, slot.categoryId, imageId, direction)}
-              onSetUrl={(imageId, url) => handleSetCarouselImageUrl(slot.key, slot.kind, slot.categoryId, imageId, url)}
-              onSetMobileImage={(imageId, file) => handleSetMobileImage(slot.key, slot.kind, slot.categoryId, imageId, file)}
-              onRemoveMobileImage={(imageId) => handleRemoveMobileImage(slot.key, slot.kind, slot.categoryId, imageId)}
-            />
-          ))}
+        <div className="gi-layout">
+          <MapaHome zona={zona} estados={estados} onPick={elegirZona} />
 
-          <CategoryTilesEditor
-            categories={rootCategories}
-            busySlot={busySlot}
-            onSet={(cat, file) => handleAddCarouselImage(`${cat.id}-feature`, "feature", cat.id, file)}
-            onRemove={(cat, imageId) => handleRemoveCarouselImage(`${cat.id}-feature`, "feature", cat.id, imageId)}
-          />
-
-          {promoModal && (
-            <PromoModalEditor
-              promoModal={promoModal}
-              busy={busySlot === "promo-modal"}
-              onToggle={handleTogglePromoModal}
-              onSetImage={handleSetPromoModalImage}
-              onRemoveImage={handleRemovePromoModalImage}
-              onSetUrl={handleSetPromoModalUrl}
-            />
-          )}
+          <div className="gi-editor">
+            {zona === "hero" && (
+              <CarouselSlotEditor key="hero" {...slotProps(slotDe("hero"))} />
+            )}
+            {zona === "banner" && (
+              <CarouselSlotEditor key="banner" {...slotProps(slotDe("weekly-collection-banner"))} />
+            )}
+            {zona === "cats" && (
+              <CategoryTilesEditor
+                categories={rootCategories}
+                busySlot={busySlot}
+                onSet={(cat, file) => handleAddCarouselImage(`${cat.id}-feature`, "feature", cat.id, file)}
+                onRemove={(cat, imageId) => handleRemoveCarouselImage(`${cat.id}-feature`, "feature", cat.id, imageId)}
+              />
+            )}
+            {zona === "modal" && promoModal && (
+              <PromoModalEditor
+                promoModal={promoModal}
+                busy={busySlot === "promo-modal"}
+                onToggle={handleTogglePromoModal}
+                onSetImage={handleSetPromoModalImage}
+                onRemoveImage={handleRemovePromoModalImage}
+                onSetUrl={handleSetPromoModalUrl}
+              />
+            )}
+          </div>
         </div>
       )}
     </div>
+  );
+}
+
+function BotonZona({
+  id,
+  titulo,
+  zona,
+  estado,
+  onPick,
+  children,
+}: {
+  id: Zona;
+  titulo: string;
+  zona: Zona;
+  estado: { nivel: "ok" | "warn" | "off"; texto: string };
+  onPick: (z: Zona) => void;
+  children?: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={`gi-zona${zona === id ? " is-active" : ""}`}
+      aria-pressed={zona === id}
+      aria-label={`${titulo}: ${estado.texto}`}
+      onClick={() => onPick(id)}
+    >
+      <span className="gi-zona-head">
+        <span className={`gi-dot gi-dot--${estado.nivel}`} aria-hidden="true" />
+        <span className="gi-zona-title">{titulo}</span>
+      </span>
+      <span className="gi-zona-sub">{estado.texto}</span>
+      {children}
+    </button>
+  );
+}
+
+/** Esquema del home: cada zona editable es un botón con su estado (punto verde/ámbar/gris); al tocarla se abre su editor. */
+function MapaHome({
+  zona,
+  estados,
+  onPick,
+}: {
+  zona: Zona;
+  estados: Record<Zona, { nivel: "ok" | "warn" | "off"; texto: string }>;
+  onPick: (z: Zona) => void;
+}) {
+  return (
+    <aside className="gi-map card" aria-label="Zonas del home">
+      <p className="gi-map-title">Así se ve el home</p>
+      <div className="gi-map-page">
+        <div className="gi-map-bar" aria-hidden="true" />
+        <BotonZona id="hero" titulo="Hero principal" zona={zona} estado={estados.hero} onPick={onPick} />
+        <div className="gi-map-fixed" aria-hidden="true">Descuento y Ofertas (se arma solo)</div>
+        <BotonZona id="banner" titulo="Colección de la semana" zona={zona} estado={estados.banner} onPick={onPick} />
+        <BotonZona id="cats" titulo="Explora por categoría" zona={zona} estado={estados.cats} onPick={onPick}>
+          <span className="gi-map-tiles" aria-hidden="true">
+            <span style={{ flex: 2 }} />
+            <span />
+            <span />
+          </span>
+        </BotonZona>
+        <div className="gi-map-bar" aria-hidden="true" />
+      </div>
+      <BotonZona id="modal" titulo="Modal promocional" zona={zona} estado={estados.modal} onPick={onPick} />
+    </aside>
   );
 }
 
