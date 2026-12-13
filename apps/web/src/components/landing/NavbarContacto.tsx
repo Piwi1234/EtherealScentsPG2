@@ -24,7 +24,7 @@ export function useNavbarContacto() {
   }, []);
   return {
     redes: redes.filter((r) => redLogoSrc(r.logoUrl)),
-    telefonos: contacto?.telefonos ?? [],
+    telefonos: (contacto?.telefonos ?? []).map((tel, i) => ({ tel, nombre: contacto?.telefonoNombres?.[i]?.trim() || tel })),
     whatsappLogo: productImageSrc(contacto?.whatsappLogoUrl ?? null),
   };
 }
@@ -61,13 +61,13 @@ function Redes({ redes, grande }: { redes: Datos["redes"]; grande?: boolean }) {
   );
 }
 
-function Numeros({ telefonos, logo }: { telefonos: string[]; logo: string | null }) {
+function Numeros({ telefonos, logo }: { telefonos: Datos["telefonos"]; logo: string | null }) {
   return (
     <>
-      {telefonos.map((tel) => (
+      {telefonos.map(({ tel, nombre }) => (
         <a key={tel} className="navbar-wa-fila" href={waLink(tel)} target="_blank" rel="noopener noreferrer">
           <span className="navbar-wa-fila-icono"><IconoWhatsapp logo={logo} /></span>
-          <span className="navbar-wa-fila-numero">{tel}</span>
+          <span className="navbar-wa-fila-numero">{nombre}</span>
           <span className="navbar-wa-fila-accion">Chatear →</span>
         </a>
       ))}
@@ -104,7 +104,7 @@ export function NavbarContactoDesktop({ datos }: { datos: Datos }) {
       <Redes redes={redes} />
       {redes.length > 0 && telefonos.length > 0 && <span className="navbar-contacto-sep" />}
       {telefonos.length === 1 && (
-        <a className="navbar-wa-boton" href={waLink(telefonos[0])} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${telefonos[0]}`}>
+        <a className="navbar-wa-boton" href={waLink(telefonos[0].tel)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${telefonos[0].nombre}`}>
           <IconoWhatsapp logo={whatsappLogo} />
           <span>WhatsApp</span>
         </a>
@@ -144,9 +144,9 @@ export function NavbarContactoMobile({ datos }: { datos: Datos }) {
   return (
     <div className="navbar-contacto-mobile">
       {telefonos.length === 1 && (
-        <a className="navbar-wa-fila" href={waLink(telefonos[0])} target="_blank" rel="noopener noreferrer">
+        <a className="navbar-wa-fila" href={waLink(telefonos[0].tel)} target="_blank" rel="noopener noreferrer">
           <span className="navbar-wa-fila-icono"><IconoWhatsapp logo={whatsappLogo} /></span>
-          <span className="navbar-wa-fila-numero">{telefonos[0]}</span>
+          <span className="navbar-wa-fila-numero">{telefonos[0].nombre}</span>
           <span className="navbar-wa-fila-accion">Chatear →</span>
         </a>
       )}

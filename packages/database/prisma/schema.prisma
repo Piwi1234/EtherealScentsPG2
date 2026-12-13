@@ -211,6 +211,8 @@ model SystemSetting {
   // telefonos son números individuales (antes un solo texto libre separado por líneas) — cada uno
   // se muestra en el footer con el logo de whatsappLogoUrl al lado, como link a wa.me.
   telefonos               String[]  @default([]) @map("telefonos")
+  // Nombre de cada número (mismo orden que telefonos) — el navbar muestra el nombre, no el número.
+  telefonoNombres         String[]  @default([]) @map("telefono_nombres")
   whatsappLogoUrl         String?   @map("whatsapp_logo_url")
   email                   String?   @map("email")
   ciudad                  String?   @map("ciudad")

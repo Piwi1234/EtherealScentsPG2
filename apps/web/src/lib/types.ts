@@ -461,6 +461,8 @@ export type ContactoInfo = {
   // Números individuales — cada uno se muestra en el footer con whatsappLogoUrl al lado, como link
   // a wa.me.
   telefonos: string[];
+  // Nombre de cada número (mismo orden que telefonos; "" si no tiene) — el navbar muestra el nombre.
+  telefonoNombres: string[];
   whatsappLogoUrl: string | null;
   email: string | null;
   ciudad: string | null;
