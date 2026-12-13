@@ -1,3 +1,11 @@
+import { API_ORIGIN } from "../../../../lib/api";
+
+/** Imágenes subidas antes de la migración a R2 tienen url relativo ("/uploads/..."); las nuevas ya vienen con la URL pública completa. */
+export function imgSrc(url: string | null): string | null {
+  if (!url) return null;
+  return url.startsWith("http") ? url : `${API_ORIGIN}${url}`;
+}
+
 /** Medidas recomendadas de cada imagen del home (ver los comentarios de cada zona en la página). */
 export type Medida = { w: number; h: number };
 

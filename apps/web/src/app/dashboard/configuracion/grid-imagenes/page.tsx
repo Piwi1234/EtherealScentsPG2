@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
-  API_ORIGIN,
   addCategoryCarouselImage,
   addHeroCarouselImage,
   addWeeklyCollectionBannerCarouselImage,
@@ -28,15 +27,9 @@ import {
 } from "../../../../lib/api";
 import type { CarouselImage, Category } from "../../../../lib/types";
 import { EstadoGuardadoLabel, GuardadoProvider, useGuardado } from "../../historias/historiaGuardado";
-import { MEDIDAS, textoMedida, type Medida } from "./medidas";
+import { MEDIDAS, imgSrc, textoMedida, type Medida } from "./medidas";
+import { VistaPreviaZona } from "./VistaPreviaZona";
 import { ImagenConMedida, ZonaSubida } from "./ZonaSubida";
-
-// Imágenes subidas antes de la migración a R2 tienen url relativo ("/uploads/..."); las nuevas ya
-// vienen con la URL pública completa.
-function imgSrc(url: string | null): string | null {
-  if (!url) return null;
-  return url.startsWith("http") ? url : `${API_ORIGIN}${url}`;
-}
 
 // site-hero: el Hero principal del home (categoryId null, singleton). feature: imagen de la tarjeta de cada categoría
 // raíz en "Explora por categoría" del home (una sola). weekly-collection-banner: banner de "Colección de la semana"
@@ -231,10 +224,25 @@ function GridImagenes() {
               />
             )}
           </div>
+
+          <VistaPreviaZona
+            key={zona}
+            zona={zona}
+            heroImages={heroImages}
+            bannerImages={weeklyCollectionBannerImages}
+            categories={ordenarPrincipalPrimero(rootCategories)}
+            promoModal={promoModal}
+          />
         </div>
       )}
     </div>
   );
+}
+
+/** La categoría principal (la que contiene "perfum", si no la primera) va primero: así la ve la vista previa, igual que el home. */
+function ordenarPrincipalPrimero(categories: Category[]): Category[] {
+  const principal = categories.find((c) => /perfum/i.test(`${c.slug} ${c.name}`)) ?? categories[0];
+  return principal ? [principal, ...categories.filter((c) => c.id !== principal.id)] : categories;
 }
 
 function BotonZona({
