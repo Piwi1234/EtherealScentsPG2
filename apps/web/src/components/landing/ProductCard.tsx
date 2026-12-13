@@ -90,6 +90,7 @@ export function ProductCard({
         product.variantOptionValues.filter((ov) => !product.variants.some((v) => v.unidad === "ML" && v.options.some((o) => o.optionValueId === ov.id))),
       );
   const soldOut = isSoldOut(product);
+  const soloEnDecants = !forcedVariant && soldOut && product.soloEnDecants === true;
   const preventa = forcedVariant ? forcedVariant.estado === "PREVENTA" : isPreventa(product);
   const codigo = variant && product.variants.length > 1 ? variant.variantCode : product.productCode;
   const flashUntil = forcedVariant ? flashUntilFor(product, forcedVariant) : cardFlashUntil(product);
@@ -252,11 +253,13 @@ export function ProductCard({
         )}
         {soldOut ? (
           <span className="landing-product-price-soldout">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M6 6l12 12" />
-            </svg>
-            Agotado
+            {!soloEnDecants && (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M6 6l12 12" />
+              </svg>
+            )}
+            {soloEnDecants ? "Disponible solo en decants" : "Agotado"}
           </span>
         ) : discountBs > 0 ? (
           <span className="landing-product-price landing-product-price--discounted">
