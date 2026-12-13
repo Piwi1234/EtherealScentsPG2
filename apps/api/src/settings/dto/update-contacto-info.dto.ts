@@ -8,6 +8,12 @@ export class UpdateContactoInfoDto {
   @IsString({ each: true })
   telefonos?: string[];
 
+  @ApiPropertyOptional({ example: ["Ventas", "Soporte"], description: "Nombre de cada número, mismo orden que telefonos." })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  telefonoNombres?: string[];
+
   @ApiPropertyOptional({ example: "hola@etherealscents.com" })
   @IsOptional()
   @IsString()

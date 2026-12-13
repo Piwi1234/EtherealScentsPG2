@@ -5,6 +5,11 @@ import { deleteFromR2 } from "../common/r2-storage";
 
 const SETTINGS_ID = "default";
 
+/** Un nombre por teléfono (vacío si no se cargó): así el front siempre recibe arrays del mismo largo. */
+function alinearNombres(telefonos: string[], nombres: string[]): string[] {
+  return telefonos.map((_, i) => nombres[i] ?? "");
+}
+
 @Injectable()
 export class SettingsService {
   constructor(
@@ -56,6 +61,7 @@ export class SettingsService {
     const setting = await this.prisma.systemSetting.findUnique({ where: { id: SETTINGS_ID } });
     return {
       telefonos: setting?.telefonos ?? [],
+      telefonoNombres: alinearNombres(setting?.telefonos ?? [], setting?.telefonoNombres ?? []),
       whatsappLogoUrl: setting?.whatsappLogoUrl ?? null,
       email: setting?.email ?? null,
       ciudad: setting?.ciudad ?? null,
@@ -63,13 +69,18 @@ export class SettingsService {
     };
   }
 
-  async setContactoInfo(data: { telefonos?: string[]; email?: string; ciudad?: string; canalOfertasUrl?: string }) {
-    const update = {
-      ...data,
-      // Defensa extra además de la del DTO: recorta espacios y descarta líneas vacías antes de
-      // guardar, así un número con solo espacios no queda colgando en el footer.
-      telefonos: data.telefonos?.map((t) => t.trim()).filter(Boolean),
-    };
+  async setContactoInfo(data: { telefonos?: string[]; telefonoNombres?: string[]; email?: string; ciudad?: string; canalOfertasUrl?: string }) {
+    const update: typeof data = { ...data };
+    if (data.telefonos) {
+      // Defensa extra además de la del DTO: recorta espacios y descarta números vacíos (con su
+      // nombre, que viaja en la misma posición) antes de guardar.
+      const nombres = data.telefonoNombres ?? [];
+      const pares = data.telefonos
+        .map((t, i) => ({ tel: t.trim(), nombre: (nombres[i] ?? "").trim() }))
+        .filter((p) => p.tel);
+      update.telefonos = pares.map((p) => p.tel);
+      update.telefonoNombres = pares.map((p) => p.nombre);
+    }
     const setting = await this.prisma.systemSetting.upsert({
       where: { id: SETTINGS_ID },
       update,
@@ -77,6 +88,7 @@ export class SettingsService {
     });
     return {
       telefonos: setting.telefonos,
+      telefonoNombres: alinearNombres(setting.telefonos, setting.telefonoNombres),
       whatsappLogoUrl: setting.whatsappLogoUrl,
       email: setting.email,
       ciudad: setting.ciudad,

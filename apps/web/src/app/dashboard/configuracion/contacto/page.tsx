@@ -28,6 +28,8 @@ export default function ContactoPage() {
   // lado (ver whatsappLogoUrl más abajo). Arranca con un campo vacío si todavía no hay ninguno
   // cargado, para no mostrar la lista en blanco sin ningún lugar donde escribir.
   const [telefonos, setTelefonosState] = useState<string[]>([""]);
+  // Nombre de cada número, en la misma posición — el navbar muestra el nombre, no el número.
+  const [nombresTel, setNombresTel] = useState<string[]>([""]);
   const [email, setEmail] = useState("");
   const [ciudad, setCiudad] = useState("");
   const [canalOfertasUrl, setCanalOfertasUrl] = useState("");
@@ -55,6 +57,7 @@ export default function ContactoPage() {
     apiGet<ContactoInfo>("/settings/contacto-info")
       .then((data) => {
         setTelefonosState(data.telefonos.length > 0 ? data.telefonos : [""]);
+        setNombresTel(data.telefonos.length > 0 ? data.telefonos.map((_, i) => data.telefonoNombres?.[i] ?? "") : [""]);
         setWhatsappLogoUrl(data.whatsappLogoUrl);
         setEmail(data.email ?? "");
         setCiudad(data.ciudad ?? "");
@@ -75,12 +78,18 @@ export default function ContactoPage() {
     setTelefonosState((prev) => prev.map((t, i) => (i === index ? value : t)));
   }
 
+  function updateNombreTel(index: number, value: string) {
+    setNombresTel((prev) => prev.map((n, i) => (i === index ? value : n)));
+  }
+
   function addTelefono() {
     setTelefonosState((prev) => [...prev, ""]);
+    setNombresTel((prev) => [...prev, ""]);
   }
 
   function removeTelefono(index: number) {
     setTelefonosState((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== index) : [""]));
+    setNombresTel((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== index) : [""]));
   }
 
   async function handleSaveInfo(e: React.FormEvent) {
@@ -89,9 +98,11 @@ export default function ContactoPage() {
     setInfoSuccess(false);
     setSavingInfo(true);
     try {
-      const cleanTelefonos = telefonos.map((t) => t.trim()).filter(Boolean);
-      await apiPut("/settings/contacto-info", { telefonos: cleanTelefonos, email, ciudad, canalOfertasUrl });
+      const pares = telefonos.map((t, i) => ({ tel: t.trim(), nombre: (nombresTel[i] ?? "").trim() })).filter((p) => p.tel);
+      const cleanTelefonos = pares.map((p) => p.tel);
+      await apiPut("/settings/contacto-info", { telefonos: cleanTelefonos, telefonoNombres: pares.map((p) => p.nombre), email, ciudad, canalOfertasUrl });
       setTelefonosState(cleanTelefonos.length > 0 ? cleanTelefonos : [""]);
+      setNombresTel(pares.length > 0 ? pares.map((p) => p.nombre) : [""]);
       setInfoSuccess(true);
       setTimeout(() => setInfoSuccess(false), 4000);
     } catch (e) {
@@ -180,8 +191,19 @@ export default function ContactoPage() {
           <form className="form-grid" onSubmit={handleSaveInfo}>
             <div>
               <label>Números</label>
+              <p className="cell-muted" style={{ fontSize: 11.5, margin: "0 0 8px" }}>
+                El nombre es lo que se ve en el botón de WhatsApp del navbar (ej. Ventas, Soporte); el número queda
+                solo para el enlace al chat. Sin nombre, se muestra el número.
+              </p>
               {telefonos.map((tel, i) => (
                 <div key={i} style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+                  <input
+                    className="field"
+                    value={nombresTel[i] ?? ""}
+                    onChange={(e) => updateNombreTel(i, e.target.value)}
+                    placeholder="Nombre (ej: Ventas)"
+                    style={{ flex: 1 }}
+                  />
                   <input
                     className="field"
                     value={tel}
