@@ -126,6 +126,27 @@ function cheapestFinalPriceBs(item: unknown): number {
   return pool.reduce((min, v) => Math.min(min, v.finalPriceBs), pool[0].finalPriceBs);
 }
 
+/** Vista "Frascos" de una categoría con decants: la tarjeta muestra solo los frascos. Quita las variantes en ml (y sus valores de
+ * opción) y recalcula el stock con lo que queda; la ficha del producto no pasa por acá y sigue mostrando todas las presentaciones.
+ * Tipado suelto a propósito, por el mismo motivo que `cheapestFinalPriceBs`. */
+function soloFrascos<T>(item: T): T {
+  const typed = item as unknown as {
+    hasStock: boolean;
+    variants: { unidad?: string; hasStock: boolean; options: { optionValueId: string }[] }[];
+    variantOptionValues: { id: string }[];
+  };
+  const frascos = typed.variants.filter((v) => v.unidad !== UnidadVariante.ML);
+  if (frascos.length === typed.variants.length) return item;
+  const usados = new Set(frascos.flatMap((v) => v.options.map((o) => o.optionValueId)));
+  const deDecants = new Set(typed.variants.filter((v) => v.unidad === UnidadVariante.ML).flatMap((v) => v.options.map((o) => o.optionValueId)));
+  return {
+    ...item,
+    variants: frascos,
+    variantOptionValues: typed.variantOptionValues.filter((ov) => !deDecants.has(ov.id) || usados.has(ov.id)),
+    hasStock: frascos.some((v) => v.hasStock),
+  } as T;
+}
+
 export interface FindCatalogProductsQuery {
   categoryId?: string;
   /** Uno o varios ids separados por coma (mismo formato que `attr`). */
@@ -161,6 +182,9 @@ export interface FindCatalogProductsQuery {
   /** "true": página pública de decants — solo perfumes con una variante en ml con presentaciones activas. Cambia el significado de
    * `onlyInStock`, `minPriceBs`/`maxPriceBs` y `sortBy` precio: se miran las presentaciones (no los frascos). Ver `findDecants`. */
   onlyDecants?: string;
+  /** "true": vista de frascos completos — salen solo los perfumes que tienen algún frasco (no los que existen solo en decants) y la
+   * tarjeta no trae las variantes en ml. Sin efecto con `onlyDecants`. */
+  soloFrascos?: string;
   /** Con `onlyDecants`: tamaños de presentación (ml) separados por coma; el perfume entra si tiene alguno. */
   ml?: string;
   /** Rango de precio en Bs, contra el mismo precio que se muestra en la tarjeta (ver `cheapestFinalPriceBs`). */
@@ -277,6 +301,18 @@ export class CatalogBrowseService {
       andConditions.push({ variants: { some: { unidad: UnidadVariante.ML, presentaciones: { some: { activo: true } } } } });
     }
 
+    // Frascos: fuera los perfumes que solo se venden en decants (alguna variante en ml con presentaciones y ninguna que no sea en ml).
+    if (query.soloFrascos === "true" && query.onlyDecants !== "true") {
+      andConditions.push({
+        NOT: {
+          AND: [
+            { variants: { some: { unidad: UnidadVariante.ML, presentaciones: { some: { activo: true } } } } },
+            { variants: { none: { unidad: { not: UnidadVariante.ML } } } },
+          ],
+        },
+      });
+    }
+
     const where: Prisma.ProductWhereInput = andConditions.length > 0 ? { AND: andConditions } : {};
     const orderBy: Prisma.ProductOrderByWithRelationInput =
       query.sortBy === "actualizados"
@@ -294,6 +330,8 @@ export class CatalogBrowseService {
     const isPriceSort = query.sortBy === "precio-asc" || query.sortBy === "precio-desc";
     const isRelevanciaSort = query.sortBy === "relevancia";
 
+    const quitarDecantsSiCorresponde = <T,>(item: T): T => (query.soloFrascos === "true" ? soloFrascos(item) : item);
+
     if (query.onlyDecants === "true") {
       return this.findDecants(where, orderBy, query, exchangeRate, { page, pageSize, skip, take }, { minPriceBs, maxPriceBs });
     }
@@ -307,7 +345,7 @@ export class CatalogBrowseService {
         this.prisma.product.findMany({ where, orderBy, include: includeDetails }),
         isRelevanciaSort ? this.getSoldQuantitiesByProduct() : Promise.resolve(null),
       ]);
-      let finalized = all.map((item) => finalizeProduct(item, exchangeRate));
+      let finalized = all.map((item) => finalizeProduct(item, exchangeRate)).map(quitarDecantsSiCorresponde);
 
       if (query.onlyInStock === "true") {
         finalized = finalized.filter((item) => item.hasStock);
@@ -341,7 +379,7 @@ export class CatalogBrowseService {
       this.prisma.product.count({ where }),
     ]);
 
-    return { items: items.map((item) => finalizeProduct(item, exchangeRate)), total, page, pageSize };
+    return { items: items.map((item) => quitarDecantsSiCorresponde(finalizeProduct(item, exchangeRate))), total, page, pageSize };
   }
 
   /**

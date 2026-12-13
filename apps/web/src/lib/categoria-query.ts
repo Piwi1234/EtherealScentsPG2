@@ -103,6 +103,8 @@ export function buildCategoriaProductsParams(filters: {
   sortBy: SortBy;
   /** Vista de decants: el backend devuelve solo perfumes con presentaciones activas (ver findDecants). */
   onlyDecants?: boolean;
+  /** Vista de frascos en categorías con decants: sin perfumes que solo existen en decants y sin las variantes en ml en la tarjeta. */
+  soloFrascos?: boolean;
 }): URLSearchParams {
   const params = new URLSearchParams();
   params.set("categoryId", filters.categoryId);
@@ -125,6 +127,7 @@ export function buildCategoriaProductsParams(filters: {
   }
   if (filters.inStockOnly) params.set("onlyInStock", "true");
   if (filters.onlyDecants) params.set("onlyDecants", "true");
+  if (filters.soloFrascos) params.set("soloFrascos", "true");
   if (filters.brandFilters.length > 0) params.set("brandId", filters.brandFilters.join(","));
   if (filters.priceApplied) {
     params.set("minPriceBs", String(filters.priceApplied[0]));
