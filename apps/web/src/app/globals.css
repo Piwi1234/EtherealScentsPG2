@@ -16206,3 +16206,239 @@ input.field--sin-flechas::-webkit-inner-spin-button {
     flex-basis: 100%;
   }
 }
+
+/* Grid Imágenes: paneles de edición, caja de subida, filas con orden por arrastre y avisos de medida. */
+.gi-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gi-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.gi-panel-title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.gi-panel-hint {
+  margin: 6px 0 0;
+  max-width: 720px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--color-text, #e9e9ed) 60%, transparent);
+}
+
+.gi-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gi-chip {
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--color-text, #e9e9ed) 10%, transparent);
+  font-size: 12px;
+}
+
+.gi-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.gi-drop {
+  border: 2px dashed color-mix(in srgb, var(--color-text, #e9e9ed) 25%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-text, #e9e9ed) 4%, transparent);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.gi-drop.is-over {
+  border-color: var(--color-accent, #9184d9);
+  background: color-mix(in srgb, var(--color-accent, #9184d9) 14%, transparent);
+}
+
+.gi-drop-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  padding: 22px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.gi-drop-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.gi-drop--compact {
+  border-width: 1px;
+  border-radius: 8px;
+}
+
+.gi-drop--compact .gi-drop-btn {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.gi-row-media .gi-drop:not(.gi-drop--compact) .gi-drop-btn {
+  padding: 8px;
+}
+
+.gi-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gi-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--color-text, #e9e9ed) 12%, transparent);
+  border-top: 2px solid transparent;
+  background: color-mix(in srgb, var(--color-text, #e9e9ed) 3%, transparent);
+}
+
+.gi-row.is-over {
+  border-top-color: var(--color-accent, #9184d9);
+}
+
+.gi-row-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.gi-handle {
+  padding: 4px 2px;
+  font-size: 18px;
+  letter-spacing: -2px;
+  cursor: grab;
+  user-select: none;
+  color: color-mix(in srgb, var(--color-text, #e9e9ed) 50%, transparent);
+}
+
+.gi-row-num {
+  min-width: 20px;
+  padding-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.gi-row-media {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: flex-start;
+}
+
+.gi-row-label {
+  margin: 0 0 4px;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--color-text, #e9e9ed) 55%, transparent);
+}
+
+.gi-row-bottom {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.gi-row-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.gi-thumb-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gi-thumb {
+  overflow: hidden;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-text, #e9e9ed) 8%, transparent);
+  max-width: 100%;
+}
+
+.gi-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gi-thumb--vacio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  font-size: 12px;
+  text-align: center;
+  color: color-mix(in srgb, var(--color-text, #e9e9ed) 55%, transparent);
+}
+
+.gi-medida {
+  font-size: 11px;
+  color: color-mix(in srgb, var(--color-text, #e9e9ed) 55%, transparent);
+}
+
+.gi-medida--ok {
+  color: #5fd3a0;
+}
+
+.gi-medida--warn {
+  color: #e8b04a;
+}
+
+.gi-movil-vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  font-size: 11.5px;
+}
+
+.gi-movil-vacio small {
+  font-size: 10px;
+  color: color-mix(in srgb, var(--color-text, #e9e9ed) 55%, transparent);
+}
+
+.gi-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: flex-start;
+}
+
+.gi-tile-name {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
