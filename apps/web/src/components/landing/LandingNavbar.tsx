@@ -342,7 +342,6 @@ export function LandingNavbar({
           <NavbarContactoDesktop datos={contactoDatos} />
           <Link prefetch={false} href="/preventa-faq" className="landing-navbar-actions-link">FAQ</Link>
           <a className="landing-navbar-actions-link" href="#nosotros" onClick={(e) => { e.preventDefault(); goToSection("nosotros"); }}>Nosotros</a>
-          <a className="landing-navbar-actions-link" href="#contacto" onClick={(e) => { e.preventDefault(); goToSection("contacto"); }}>Contacto</a>
           <Link prefetch={false} href={customer ? "/cuenta" : "/ingresar"} className="landing-navbar-actions-link">
             {customer ? customer.nombre.split(" ")[0] : "Ingresar"}
           </Link>
@@ -613,7 +612,6 @@ export function LandingNavbar({
 
               <Link prefetch={false} className="landing-navbar-mobile-secondary-link" href="/preventa-faq" onClick={closeMobileMenu}>FAQ</Link>
               <a className="landing-navbar-mobile-secondary-link" href="#nosotros" onClick={(e) => { e.preventDefault(); goToSection("nosotros"); }}>Nosotros</a>
-              <a className="landing-navbar-mobile-secondary-link" href="#contacto" onClick={(e) => { e.preventDefault(); goToSection("contacto"); }}>Contacto</a>
               <Link prefetch={false} className="landing-navbar-mobile-secondary-link" href={customer ? "/cuenta" : "/ingresar"} onClick={closeMobileMenu}>
                 {customer ? customer.nombre.split(" ")[0] : "Ingresar"}
               </Link>
