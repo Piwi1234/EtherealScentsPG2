@@ -13,6 +13,7 @@ import { getAuthUser } from "../../lib/auth";
 import { claseTemaCampana, rangoCampana, useCampana } from "../../lib/campana";
 import { CampanaCountdown } from "./CampanaCountdown";
 import { NieveNavbar } from "./NieveCampana";
+import { NavbarContactoDesktop, NavbarContactoMobile, useNavbarContacto } from "./NavbarContacto";
 
 /** Sin tildes y en minúsculas, para reconocer el atributo "Género" aunque se escriba distinto. */
 function normalizar(texto: string): string {
@@ -68,6 +69,7 @@ export function LandingNavbar({
   const [isStaff, setIsStaff] = useState(false);
   // Menú del celular: un solo grupo abierto a la vez (abrir uno cierra el que estaba abierto).
   const [openMobileGroup, setOpenMobileGroup] = useState<string | null>(null);
+  const contactoDatos = useNavbarContacto();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -337,6 +339,7 @@ export function LandingNavbar({
         </div>
 
         <div className="landing-navbar-actions">
+          <NavbarContactoDesktop datos={contactoDatos} />
           <Link prefetch={false} href="/preventa-faq" className="landing-navbar-actions-link">FAQ</Link>
           <a className="landing-navbar-actions-link" href="#nosotros" onClick={(e) => { e.preventDefault(); goToSection("nosotros"); }}>Nosotros</a>
           <a className="landing-navbar-actions-link" href="#contacto" onClick={(e) => { e.preventDefault(); goToSection("contacto"); }}>Contacto</a>
@@ -617,6 +620,8 @@ export function LandingNavbar({
               {isStaff && (
                 <Link prefetch={false} className="landing-navbar-mobile-secondary-link" href="/dashboard" onClick={closeMobileMenu}>Gestión</Link>
               )}
+
+              <NavbarContactoMobile datos={contactoDatos} />
             </div>
           </nav>
         </div>
