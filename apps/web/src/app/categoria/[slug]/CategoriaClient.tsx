@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { apiGet, ApiError, getPublicCombos } from "../../../lib/api";
-import { getAttributeFilterOptions, type FilterValues } from "../../../lib/catalog-display";
+import { cardImageUrl, displayPrice, getAttributeFilterOptions, productImageSrc, type FilterValues } from "../../../lib/catalog-display";
+import { buildSrcSet } from "../../../lib/image-variants";
 import { buildCategoriaProductsParams, categoriaOfreceDecants, parseCategoriaFiltersFromSearchParams, resolveSubCategorySlug } from "../../../lib/categoria-query";
 import type { SortBy, PriceRange } from "../../../lib/categoria-query";
 import type { Attribute, Category, CategoryAggregates, Combo, DecantItem, Page, Product } from "../../../lib/types";
@@ -22,6 +23,10 @@ type BrandCount = { id: string; name: string; slug: string; count: number };
 // Exportada — page.tsx (Server Component) la necesita igual para pedir el mismo tamaño de página en
 // el primer fetch (ver su comentario).
 export const CARDS_PER_PAGE = 16;
+/** Cuánto vale una página pedida por adelantado (la de la otra pestaña) antes de volver a pedirla. */
+const PRECARGA_VIGENCIA_MS = 60_000;
+/** Mismo `sizes` que usan las tarjetas, para que la imagen que se calienta sea la misma que luego se pinta. */
+const IMAGEN_TARJETA_SIZES = "(max-width: 768px) 46vw, 300px";
 // Tope de valores simultáneos para un filtro "allowMultiple" (ej. Acordes) — coincide con el límite
 // que valida el backend en browse.service.ts, donde el producto debe coincidir con TODOS los
 // seleccionados (no con cualquiera).
@@ -80,6 +85,7 @@ export function CategoriaClient({
   const skipInitialCategoryFetch = useRef(Boolean(initialCategory || initialNotFound));
   const skipInitialProductsFetch = useRef(Boolean(initialProductsPage));
   const ultimaConsultaProductos = useRef("");
+  const paginasPrecargadas = useRef(new Map<string, { t: number; page: Page<Product> }>());
   // page.tsx ya resolvió el slug de ?subcategoria= (ver resolveSubCategorySlug) para el primer
   // montaje — nada que resolver de nuevo ahí, solo en un cambio real después.
   const skipInitialSubCategoryResolve = useRef(Boolean(initialCategory || initialNotFound));
@@ -303,14 +309,11 @@ export function CategoriaClient({
   // y se paginaba/ordenaba/filtraba por marca y precio en el navegador sobre esos mismos 100, así que
   // una categoría con más de 100 productos (ej. tras un import masivo) nunca mostraba el resto. Ahora
   // cada cambio de página/filtro/orden dispara un fetch nuevo con exactamente lo que hace falta.
-  useEffect(() => {
-    if (!category) return;
-    // page.tsx ya trajo exactamente este mismo page de productos para el primer montaje (mismos
-    // filtros, página 1 — ver el comentario del componente); nada que repetir. Cualquier cambio real
-    // después (de filtro, página u orden) sí dispara el fetch, como siempre.
-    const params = buildCategoriaProductsParams({
-      categoryId: subCategoryFilter || category.id,
-      page: pageNumber,
+  // Consulta de productos de una pestaña (Frascos / Decants) con los filtros de ahora.
+  function armarConsulta(decants: boolean, pagina: number): string {
+    return buildCategoriaProductsParams({
+      categoryId: subCategoryFilter || category!.id,
+      page: pagina,
       pageSize: CARDS_PER_PAGE,
       attributeFilters,
       discountOnly,
@@ -321,13 +324,20 @@ export function CategoriaClient({
       brandFilters,
       priceApplied,
       sortBy,
-      onlyDecants: vistaDecants,
-      soloFrascos: puedeDecants && !vistaDecants,
-    });
+      onlyDecants: decants,
+      soloFrascos: puedeDecants && !decants,
+    }).toString();
+  }
+
+  useEffect(() => {
+    if (!category) return;
+    // page.tsx ya trajo exactamente este mismo page de productos para el primer montaje (mismos
+    // filtros, página 1 — ver el comentario del componente); nada que repetir. Cualquier cambio real
+    // después (de filtro, página u orden) sí dispara el fetch, como siempre.
     // Se compara el CONTENIDO de la consulta, no las referencias: los efectos de arriba re-setean
     // brandFilters/attributeFilters con arreglos/objetos nuevos al montar, y eso repetía el pedido de
     // la misma página que el servidor ya había traído.
-    const consulta = params.toString();
+    const consulta = armarConsulta(vistaDecants, pageNumber);
     if (skipInitialProductsFetch.current) {
       skipInitialProductsFetch.current = false;
       ultimaConsultaProductos.current = consulta;
@@ -335,6 +345,12 @@ export function CategoriaClient({
     }
     if (consulta === ultimaConsultaProductos.current) return;
     ultimaConsultaProductos.current = consulta;
+    // Si ya se trajo hace poco (la pestaña de al lado se pide por adelantado, ver abajo), se muestra al instante.
+    const guardada = paginasPrecargadas.current.get(consulta);
+    if (guardada && Date.now() - guardada.t < PRECARGA_VIGENCIA_MS) {
+      setProductsPage(guardada.page);
+      return;
+    }
     // Si los filtros cambian antes de que llegue la respuesta, la vieja se descarta (no pisa a la nueva).
     const vigente = () => ultimaConsultaProductos.current === consulta;
     apiGet<Page<Product>>(`/catalog/products?${consulta}`)
@@ -356,6 +372,39 @@ export function CategoriaClient({
     sortBy,
     pageNumber,
   ]);
+
+  // Al cambiar de Frascos a Decants (o al revés) había que esperar el pedido y, después, la descarga de las imágenes del otro
+  // listado. Con la página ya cargada, se pide por adelantado la primera página de la pestaña de al lado (con los mismos filtros)
+  // y se calientan sus primeras imágenes, para que el cambio sea inmediato.
+  useEffect(() => {
+    if (!category || !puedeDecants || combosOnly || !productsPage) return;
+    const otraVista = !vistaDecants;
+    const consulta = armarConsulta(otraVista, 1);
+    const temporizador = window.setTimeout(() => {
+      const guardada = paginasPrecargadas.current.get(consulta);
+      if (guardada && Date.now() - guardada.t < PRECARGA_VIGENCIA_MS) return;
+      apiGet<Page<Product>>(`/catalog/products?${consulta}`)
+        .then((r) => {
+          paginasPrecargadas.current.set(consulta, { t: Date.now(), page: r });
+          for (const item of r.items.slice(0, 8)) {
+            const decant = otraVista && "decant" in item ? (item as unknown as DecantItem) : null;
+            const variante = decant ? (decant.variants.find((v) => v.id === decant.decant.varianteId) ?? null) : displayPrice(item).variant;
+            const src = productImageSrc(cardImageUrl(item, variante));
+            if (!src) continue;
+            const img = new Image();
+            const srcSet = buildSrcSet(src, [400, 800]);
+            if (srcSet) {
+              img.sizes = IMAGEN_TARJETA_SIZES;
+              img.srcset = srcSet;
+            }
+            img.src = src;
+          }
+        })
+        .catch(() => {});
+    }, 400);
+    return () => window.clearTimeout(temporizador);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productsPage, vistaDecants, puedeDecants, combosOnly]);
 
   // Combos de la categoría (o subcategoría) marcada: dan el contador del filtro "Combos" y la lista cuando está activo.
   useEffect(() => {

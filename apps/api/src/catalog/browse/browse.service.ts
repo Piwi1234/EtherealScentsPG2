@@ -132,11 +132,16 @@ function cheapestFinalPriceBs(item: unknown): number {
 function soloFrascos<T>(item: T): T {
   const typed = item as unknown as {
     hasStock: boolean;
-    variants: { unidad?: string; hasStock: boolean; options: { optionValueId: string }[] }[];
+    variants: { unidad?: string; estado: string; hasStock: boolean; options: { optionValueId: string }[] }[];
     variantOptionValues: { id: string }[];
   };
   const frascos = typed.variants.filter((v) => v.unidad !== UnidadVariante.ML);
   if (frascos.length === typed.variants.length) return item;
+  // Ningún frasco se puede comprar (todos en "No disponible") pero hay decants con ml suficientes: la tarjeta lo avisa en vez de "Agotado".
+  const soloEnDecants =
+    frascos.length > 0 &&
+    frascos.every((v) => v.estado === "NO_DISPONIBLE") &&
+    typed.variants.some((v) => v.unidad === UnidadVariante.ML && v.estado !== "NO_DISPONIBLE" && v.hasStock);
   const usados = new Set(frascos.flatMap((v) => v.options.map((o) => o.optionValueId)));
   const deDecants = new Set(typed.variants.filter((v) => v.unidad === UnidadVariante.ML).flatMap((v) => v.options.map((o) => o.optionValueId)));
   return {
@@ -144,6 +149,7 @@ function soloFrascos<T>(item: T): T {
     variants: frascos,
     variantOptionValues: typed.variantOptionValues.filter((ov) => !deDecants.has(ov.id) || usados.has(ov.id)),
     hasStock: frascos.some((v) => v.hasStock),
+    soloEnDecants,
   } as T;
 }
 
