@@ -89,8 +89,9 @@ export function ProductCard({
         // El valor de una variante de decants (ej. "DECANTS") no es un tamaño que se compre: no se lista (en la ficha salen sus presentaciones).
         product.variantOptionValues.filter((ov) => !product.variants.some((v) => v.unidad === "ML" && v.options.some((o) => o.optionValueId === ov.id))),
       );
-  const soldOut = isSoldOut(product);
-  const soloEnDecants = !forcedVariant && soldOut && product.soloEnDecants === true;
+  // Con los frascos todos en "No disponible" pero decants a la venta, la tarjeta se muestra como agotada pero lo dice (la ficha tiene las presentaciones).
+  const soloEnDecants = !forcedVariant && product.soloEnDecants === true;
+  const soldOut = isSoldOut(product) || soloEnDecants;
   const preventa = forcedVariant ? forcedVariant.estado === "PREVENTA" : isPreventa(product);
   const codigo = variant && product.variants.length > 1 ? variant.variantCode : product.productCode;
   const flashUntil = forcedVariant ? flashUntilFor(product, forcedVariant) : cardFlashUntil(product);
@@ -248,7 +249,7 @@ export function ProductCard({
         {product.brand && <span className="landing-product-brand">{product.brand.name}</span>}
         <p className="landing-product-name">{product.name}</p>
         {atributos && <p className="landing-product-attrs">{atributos}</p>}
-        {!forcedVariant && product.variants.some((v) => v.unidad === "ML" && (v.presentaciones?.length ?? 0) > 0) && (
+        {!forcedVariant && !soloEnDecants && product.variants.some((v) => v.unidad === "ML" && (v.presentaciones?.length ?? 0) > 0) && (
           <span className="landing-product-decant-tag">También en decants</span>
         )}
         {soldOut ? (

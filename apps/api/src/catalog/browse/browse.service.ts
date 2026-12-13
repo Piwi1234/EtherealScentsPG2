@@ -43,6 +43,17 @@ const includeDetails = {
 
 type RawProduct = Prisma.ProductGetPayload<{ include: typeof includeDetails }>;
 
+/** Ningún frasco se puede comprar (todos en "No disponible", y hay al menos uno) pero sí hay decants con ml suficientes: las tarjetas
+ * lo avisan ("Disponible solo en decants") en vez de decir "Agotado". Se calcula con las variantes ya procesadas (estado y hasStock). */
+function esSoloEnDecants(variants: { unidad?: string; estado: string; hasStock: boolean }[]): boolean {
+  const frascos = variants.filter((v) => v.unidad !== UnidadVariante.ML);
+  return (
+    frascos.length > 0 &&
+    frascos.every((v) => v.estado === "NO_DISPONIBLE") &&
+    variants.some((v) => v.unidad === UnidadVariante.ML && v.estado !== "NO_DISPONIBLE" && v.hasStock)
+  );
+}
+
 /** true si alguna variante (incluidas las de precio propio) tiene stock disponible (física - reservada > 0). */
 function hasAvailableStock(variants: RawProduct["variants"]): boolean {
   return variants.some((v) => {
@@ -69,11 +80,7 @@ function finalizeProduct(product: RawProduct, exchangeRate: number) {
   const valoresUsados = new Set(
     priced.variants.filter((v) => !ocultas.includes(v)).flatMap((v) => v.options.map((o) => o.optionValueId)),
   );
-  return {
-    ...priced,
-    hasStock,
-    variantOptionValues: priced.variantOptionValues.filter((ov) => !valoresOcultos.has(ov.id) || valoresUsados.has(ov.id)),
-    variants: priced.variants
+  const variants = priced.variants
       // Una variante de decants (ml) sin presentaciones activas no se puede comprar: no se muestra.
       .filter((v) => !(v.unidad === UnidadVariante.ML && v.presentaciones.length === 0))
       .map(({ stock, ...rest }) => {
@@ -97,7 +104,13 @@ function finalizeProduct(product: RawProduct, exchangeRate: number) {
             : {}),
           hasStock: esMl ? rest.presentaciones.some((p) => mlDisponibles >= p.cantidadMl) : stock.some((s) => s.cantidadFisica - s.cantidadReservada > 0),
         };
-      }),
+      });
+  return {
+    ...priced,
+    hasStock,
+    soloEnDecants: esSoloEnDecants(variants),
+    variantOptionValues: priced.variantOptionValues.filter((ov) => !valoresOcultos.has(ov.id) || valoresUsados.has(ov.id)),
+    variants,
   };
 }
 
@@ -137,11 +150,7 @@ function soloFrascos<T>(item: T): T {
   };
   const frascos = typed.variants.filter((v) => v.unidad !== UnidadVariante.ML);
   if (frascos.length === typed.variants.length) return item;
-  // Ningún frasco se puede comprar (todos en "No disponible") pero hay decants con ml suficientes: la tarjeta lo avisa en vez de "Agotado".
-  const soloEnDecants =
-    frascos.length > 0 &&
-    frascos.every((v) => v.estado === "NO_DISPONIBLE") &&
-    typed.variants.some((v) => v.unidad === UnidadVariante.ML && v.estado !== "NO_DISPONIBLE" && v.hasStock);
+  const soloEnDecants = esSoloEnDecants(typed.variants);
   const usados = new Set(frascos.flatMap((v) => v.options.map((o) => o.optionValueId)));
   const deDecants = new Set(typed.variants.filter((v) => v.unidad === UnidadVariante.ML).flatMap((v) => v.options.map((o) => o.optionValueId)));
   return {
