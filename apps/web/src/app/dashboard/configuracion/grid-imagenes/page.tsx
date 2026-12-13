@@ -184,6 +184,19 @@ function GridImagenes() {
     },
   };
 
+  // Lo que conviene revisar: cada aviso lleva a su zona. La imagen móvil es opcional (usa la de PC), pero se avisa.
+  const pendientes: { zona: Zona; texto: string }[] = [];
+  const plural = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);
+  const sinMovilHero = heroImages.filter((i) => !i.mobileImageUrl).length;
+  const sinMovilBanner = weeklyCollectionBannerImages.filter((i) => !i.mobileImageUrl).length;
+  if (heroImages.length === 0) pendientes.push({ zona: "hero", texto: "El Hero no tiene imágenes: el home muestra un degradado." });
+  else if (sinMovilHero > 0) pendientes.push({ zona: "hero", texto: `${sinMovilHero} ${plural(sinMovilHero, "imagen del Hero usa", "imágenes del Hero usan")} la de PC en el celular.` });
+  if (weeklyCollectionBannerImages.length === 0) pendientes.push({ zona: "banner", texto: "Falta el banner de la Colección de la semana." });
+  else if (sinMovilBanner > 0) pendientes.push({ zona: "banner", texto: "El banner usa la imagen de PC en el celular." });
+  const catsSinImagen = rootCategories.filter((c) => c.carouselImages.length === 0).map((c) => c.name);
+  if (catsSinImagen.length > 0) pendientes.push({ zona: "cats", texto: `Sin imagen en Explora por categoría: ${catsSinImagen.join(", ")}.` });
+  if (promoModal?.imageUrl && !promoModal.enabled) pendientes.push({ zona: "modal", texto: "El modal tiene imagen pero está desactivado." });
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div className="card" style={{ padding: "16px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
@@ -200,7 +213,7 @@ function GridImagenes() {
 
       {categories && (
         <div className="gi-layout">
-          <MapaHome zona={zona} estados={estados} onPick={elegirZona} />
+          <MapaHome zona={zona} estados={estados} pendientes={pendientes} onPick={elegirZona} />
 
           <div className="gi-editor">
             {zona === "hero" && <CarouselSlotEditor key="hero" {...slotProps(homeSlots[0])} />}
@@ -279,7 +292,17 @@ function BotonZona({
 }
 
 /** Esquema del home: cada zona editable es un botón con su estado (punto verde/ámbar/gris); al tocarla se abre su editor. */
-function MapaHome({ zona, estados, onPick }: { zona: Zona; estados: Record<Zona, EstadoZona>; onPick: (z: Zona) => void }) {
+function MapaHome({
+  zona,
+  estados,
+  pendientes,
+  onPick,
+}: {
+  zona: Zona;
+  estados: Record<Zona, EstadoZona>;
+  pendientes: { zona: Zona; texto: string }[];
+  onPick: (z: Zona) => void;
+}) {
   return (
     <aside className="gi-map card" aria-label="Zonas del home">
       <p className="gi-map-title">Así se ve el home</p>
@@ -300,6 +323,22 @@ function MapaHome({ zona, estados, onPick }: { zona: Zona; estados: Record<Zona,
         <div className="gi-map-bar" aria-hidden="true" />
       </div>
       <BotonZona id="modal" titulo="Modal promocional" zona={zona} estado={estados.modal} onPick={onPick} />
+
+      <div className="gi-pend">
+        <p className="gi-map-title">
+          Pendientes
+          {pendientes.length > 0 && <span className="gi-pend-count">{pendientes.length}</span>}
+        </p>
+        {pendientes.length === 0 ? (
+          <p className="gi-pend-ok">Todo al día ✓</p>
+        ) : (
+          pendientes.map((p, i) => (
+            <button key={i} type="button" className="gi-pend-item" onClick={() => onPick(p.zona)}>
+              {p.texto}
+            </button>
+          ))
+        )}
+      </div>
     </aside>
   );
 }
@@ -615,9 +654,8 @@ function CategoryTilesEditor({
       <div>
         <h2 className="gi-panel-title">Explora por categoría</h2>
         <p className="gi-panel-hint">
-          Una imagen por categoría para su tarjeta en el home (debajo de &quot;Descuento y Ofertas&quot;). El nombre de la categoría y sus subcategorías se
-          muestran solos sobre la imagen, abajo: deja esa franja sin detalles importantes. En el celular se recortan a los lados, así que deja el producto
-          al centro. Si subes otra imagen, reemplaza la anterior.
+          Una imagen por categoría para su tarjeta del home. El nombre se muestra solo sobre la imagen, abajo: deja esa franja libre. En el celular se
+          recortan los lados, así que deja el producto al centro. Subir otra imagen reemplaza la anterior.
         </p>
       </div>
       <div className="gi-chips">

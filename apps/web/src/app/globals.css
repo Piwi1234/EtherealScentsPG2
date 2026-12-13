@@ -16665,3 +16665,44 @@ input.field--sin-flechas::-webkit-inner-spin-button {
     flex-basis: 100%;
   }
 }
+
+/* Grid Imágenes: avisos de lo que conviene revisar, debajo del mapa. */
+.gi-pend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--color-text, #e9e9ed) 12%, transparent);
+}
+
+.gi-pend-count {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: #4a3a14;
+  color: #e8b04a;
+  font-size: 11px;
+}
+
+.gi-pend-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, #e8b04a 35%, transparent);
+  background: color-mix(in srgb, #e8b04a 8%, transparent);
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gi-pend-item:hover {
+  border-color: #e8b04a;
+}
+
+.gi-pend-ok {
+  margin: 0;
+  font-size: 12.5px;
+  color: #5fd3a0;
+}
