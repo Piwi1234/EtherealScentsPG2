@@ -272,7 +272,7 @@ export function CategoriaClient({
     const categoryId = subCategoryFilter || category.id;
     const base = `categoryId=${categoryId}&pageSize=1`;
     Promise.all([
-      apiGet<Page<Product>>(`/catalog/products?${base}`),
+      apiGet<Page<Product>>(`/catalog/products?${base}&soloFrascos=true`),
       apiGet<Page<DecantItem>>(`/catalog/products?${base}&onlyDecants=true`),
     ])
       .then(([frascos, decants]) => setViewCounts({ frascos: frascos.total, decants: decants.total }))
@@ -322,6 +322,7 @@ export function CategoriaClient({
       priceApplied,
       sortBy,
       onlyDecants: vistaDecants,
+      soloFrascos: puedeDecants && !vistaDecants,
     });
     // Se compara el CONTENIDO de la consulta, no las referencias: los efectos de arriba re-setean
     // brandFilters/attributeFilters con arreglos/objetos nuevos al montar, y eso repetía el pedido de
@@ -341,6 +342,7 @@ export function CategoriaClient({
       .catch((e) => vigente() && setError(e instanceof Error ? e.message : String(e)));
   }, [
     vistaDecants,
+    puedeDecants,
     category,
     subCategoryFilter,
     attributeFilters,
