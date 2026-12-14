@@ -42,7 +42,7 @@ export function VistaPreviaZona({
             PC
           </button>
           <button type="button" className={movil ? "is-active" : undefined} aria-pressed={movil} onClick={() => setDispositivo("movil")}>
-            Móvil
+            Celular
           </button>
         </div>
       </div>
@@ -106,7 +106,7 @@ export function VistaPreviaZona({
           ))}
         </div>
       )}
-      {usaLaDePc && <p className="gi-prev-nota">Esta imagen no tiene versión móvil: se usa la de PC, recortada a 4:3.</p>}
+      {usaLaDePc && <p className="gi-prev-nota">Esta imagen no tiene versión para celular: se usa la de PC, recortada a 4:3.</p>}
       {zona === "cats" && movil && <p className="gi-prev-nota">En el celular las tarjetas se recortan a los lados.</p>}
     </aside>
   );
