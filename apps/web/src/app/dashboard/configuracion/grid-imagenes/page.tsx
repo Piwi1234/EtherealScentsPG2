@@ -347,7 +347,7 @@ function Medidas({ pc, movil }: { pc: Medida; movil?: Medida }) {
   return (
     <div className="gi-chips">
       <span className="gi-chip">PC · {textoMedida(pc)} o más</span>
-      {movil && <span className="gi-chip">Móvil · {textoMedida(movil)} o más (opcional)</span>}
+      {movil && <span className="gi-chip">Celular · {textoMedida(movil)} o más (opcional)</span>}
     </div>
   );
 }
@@ -544,10 +544,10 @@ function CarouselSlotEditor({
                   <ImagenConMedida src={imgSrc(image.imageUrl)!} alt={`${title} ${index + 1} (PC)`} medida={pc} style={{ width: 200, aspectRatio: `${pc.w} / ${pc.h}` }} />
                 </div>
                 <div>
-                  <p className="gi-row-label">Móvil</p>
+                  <p className="gi-row-label">Celular</p>
                   {image.mobileImageUrl ? (
                     <>
-                      <ImagenConMedida src={imgSrc(image.mobileImageUrl)!} alt={`${title} ${index + 1} (móvil)`} medida={movil} style={{ width: 120, aspectRatio: `${movil.w} / ${movil.h}` }} />
+                      <ImagenConMedida src={imgSrc(image.mobileImageUrl)!} alt={`${title} ${index + 1} (celular)`} medida={movil} style={{ width: 120, aspectRatio: `${movil.w} / ${movil.h}` }} />
                       <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
                         <ZonaSubida compact disabled={busy} onFiles={(f) => onSetMobileImage(image.id, f[0])}>
                           Cambiar
@@ -560,7 +560,7 @@ function CarouselSlotEditor({
                   ) : (
                     <ZonaSubida disabled={busy} onFiles={(f) => onSetMobileImage(image.id, f[0])}>
                       <span className="gi-movil-vacio" style={{ aspectRatio: `${movil.w} / ${movil.h}` }}>
-                        + Subir móvil
+                        + Subir para celular
                         <small>Usa la de PC</small>
                       </span>
                     </ZonaSubida>

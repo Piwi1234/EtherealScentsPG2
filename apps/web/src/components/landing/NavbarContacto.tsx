@@ -126,7 +126,7 @@ export function NavbarContactoDesktop({ datos }: { datos: Datos }) {
           </button>
           {abierto && (
             <div className="navbar-wa-menu" role="menu">
-              <p className="navbar-wa-menu-titulo">Escríbenos por WhatsApp</p>
+              <p className="navbar-wa-menu-titulo">Escribinos por WhatsApp</p>
               <Numeros telefonos={telefonos} logo={whatsappLogo} />
             </div>
           )}
@@ -154,7 +154,7 @@ export function NavbarContactoMobile({ datos }: { datos: Datos }) {
         <>
           <button type="button" className="navbar-wa-acordeon" aria-expanded={abierto} onClick={() => setAbierto((v) => !v)}>
             <IconoWhatsapp logo={whatsappLogo} />
-            <span>Escríbenos por WhatsApp</span>
+            <span>Escribinos por WhatsApp</span>
             <svg className={`navbar-wa-flecha${abierto ? " navbar-wa-flecha--abierta" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m6 9 6 6 6-6" />
             </svg>
