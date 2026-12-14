@@ -13,6 +13,7 @@ import { getAuthUser } from "../../lib/auth";
 import { claseTemaCampana, rangoCampana, useCampana } from "../../lib/campana";
 import { CampanaCountdown } from "./CampanaCountdown";
 import { NieveNavbar } from "./NieveCampana";
+import { buildSrcSet } from "../../lib/image-variants";
 import { NavbarContactoDesktop, NavbarContactoMobile, useNavbarContacto } from "./NavbarContacto";
 
 /** Sin tildes y en minúsculas, para reconocer el atributo "Género" aunque se escriba distinto. */
@@ -273,7 +274,7 @@ export function LandingNavbar({
           .landing-navbar-categories), como su mega-menú separado. */}
       <div className="landing-container landing-navbar-inner">
         <Link prefetch={false} href="/home" className="landing-navbar-brand" onClick={handleLogoClick}>
-          {logoSrc ? <img className="landing-navbar-logo" src={logoSrc} alt={brandName} fetchPriority="high" decoding="async" /> : brandName}
+          {logoSrc ? <img className="landing-navbar-logo" src={logoSrc} srcSet={buildSrcSet(logoSrc, [400])} sizes="154px" alt={brandName} decoding="async" /> : brandName}
         </Link>
 
         <div className={`landing-navbar-search${mobileSearchOpen ? " landing-navbar-search--mobile-open" : ""}`}>
@@ -492,7 +493,7 @@ export function LandingNavbar({
           <div className="landing-navbar-mobile-overlay" onClick={closeMobileMenu} />
           <nav className="landing-navbar-mobile">
             <div className="landing-navbar-mobile-header">
-              {logoSrc ? <img className="landing-navbar-mobile-logo" src={logoSrc} alt={brandName} /> : <span className="landing-navbar-mobile-brand">{brandName}</span>}
+              {logoSrc ? <img className="landing-navbar-mobile-logo" src={logoSrc} srcSet={buildSrcSet(logoSrc, [400])} sizes="154px" alt={brandName} /> : <span className="landing-navbar-mobile-brand">{brandName}</span>}
               <button type="button" className="landing-navbar-mobile-close" aria-label="Cerrar menú" onClick={closeMobileMenu}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M18 6 6 18" />

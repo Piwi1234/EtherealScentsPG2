@@ -5,6 +5,7 @@ import { UPLOADS_ROOT } from "./uploads-root";
 import { IMAGE_VARIANT_WIDTHS, r2Configured, uploadBufferToR2, uploadFileToR2, variantKey } from "./r2-storage";
 
 const CONVERTIBLE_MIME_TYPES = /^image\/(png|jpeg)$/;
+const REDIMENSIONABLE_MIME_TYPES = /^image\/(png|jpeg|webp)$/;
 
 /**
  * Núcleo de WebpUploadInterceptor, extraído para poder llamarlo directamente en loops (ej. import
@@ -12,11 +13,25 @@ const CONVERTIBLE_MIME_TYPES = /^image\/(png|jpeg)$/;
  * comportamiento: convierte PNG/JPEG a WebP, sube a R2, borra el/los archivo(s) locales, y deja
  * `file.filename` apuntando a la URL pública final de R2.
  */
-export async function convertAndUploadToR2(file: Express.Multer.File): Promise<string> {
+export async function convertAndUploadToR2(file: Express.Multer.File, opciones: { maxWidth?: number } = {}): Promise<string> {
   let finalPath = file.path;
   let contentType = file.mimetype;
 
-  if (CONVERTIBLE_MIME_TYPES.test(file.mimetype)) {
+  if (opciones.maxWidth && REDIMENSIONABLE_MIME_TYPES.test(file.mimetype)) {
+    // Íconos chicos (redes sociales, WhatsApp): se achican al ancho máximo (sin agrandar) y quedan en WebP.
+    const base = basename(file.filename, extname(file.filename));
+    const newFilename = `${base}-i.webp`;
+    const newPath = join(dirname(file.path), newFilename);
+    try {
+      await sharp(file.path).resize({ width: opciones.maxWidth, withoutEnlargement: true }).webp({ quality: 85 }).toFile(newPath);
+      await unlink(file.path).catch(() => {});
+      file.filename = newFilename;
+      finalPath = newPath;
+      contentType = "image/webp";
+    } catch {
+      // Falla: sigue con el original.
+    }
+  } else if (CONVERTIBLE_MIME_TYPES.test(file.mimetype)) {
     const newFilename = `${basename(file.filename, extname(file.filename))}.webp`;
     const newPath = join(dirname(file.path), newFilename);
 

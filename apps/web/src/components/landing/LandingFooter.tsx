@@ -5,6 +5,7 @@ import Link from "next/link";
 import { API_ORIGIN, apiGet, getCasaMatrizLogo } from "../../lib/api";
 import { useEmpresaLogoInicial } from "./EmpresaLogoContext";
 import { productImageSrc } from "../../lib/catalog-display";
+import { buildSrcSet } from "../../lib/image-variants";
 import type { Category, ContactoInfo, RedSocial } from "../../lib/types";
 
 // Logos subidos antes de la migración a R2 tienen logoUrl relativo ("/uploads/..."); los nuevos ya
@@ -71,7 +72,7 @@ export function LandingFooter() {
         <div className="landing-footer-grid">
           <div className="landing-footer-brand-col">
             {logoSrc ? (
-              <img className="landing-footer-logo" src={logoSrc} alt={brandName} loading="lazy" decoding="async" />
+              <img className="landing-footer-logo" src={logoSrc} srcSet={buildSrcSet(logoSrc, [400])} sizes="154px" alt={brandName} loading="lazy" decoding="async" />
             ) : (
               <p className="landing-footer-brand">{brandName}</p>
             )}
