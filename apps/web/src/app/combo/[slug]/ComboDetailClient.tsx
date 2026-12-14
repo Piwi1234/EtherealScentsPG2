@@ -8,6 +8,7 @@ import type { Combo } from "../../../lib/types";
 import { LandingNavbar } from "../../../components/landing/LandingNavbar";
 import { LandingFooter } from "../../../components/landing/LandingFooter";
 import { CartIcon } from "../../../components/landing/CartWidget";
+import { ComoFuncionanPedidos } from "../../../components/landing/ComoFuncionanPedidos";
 import { resumenCombo } from "../../../components/landing/ComboCard";
 
 /** Detalle de un combo: imagen, precio con el ahorro, qué trae (cada producto enlaza a su ficha) y "Agregar al carrito". */
@@ -108,6 +109,8 @@ export function ComboDetailClient({ combo }: { combo: Combo }) {
                 </button>
               </div>
             )}
+
+            <ComoFuncionanPedidos />
 
             <div className="landing-product-detail-divider" />
             <p className="landing-product-detail-block-title">Qué trae este combo</p>

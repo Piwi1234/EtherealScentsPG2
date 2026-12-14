@@ -10,6 +10,7 @@ import { LandingFooter } from "../../../components/landing/LandingFooter";
 import { ProductCard } from "../../../components/landing/ProductCard";
 import { formatCartAtributos } from "../../../components/proformas/AtributosVisibles";
 import { CartIcon } from "../../../components/landing/CartWidget";
+import { ComoFuncionanPedidos } from "../../../components/landing/ComoFuncionanPedidos";
 import { FlashCountdown } from "../../../components/landing/FlashCountdown";
 
 // Una opción del selector: el valor de una variante con precio propio (ej. "90 ML") o, en una variante de decants (ml), una de sus
@@ -372,6 +373,8 @@ export function ProductoDetailClient({
                 </button>
               </div>
             )}
+
+            <ComoFuncionanPedidos />
 
             {acordes.length > 0 && (
               <div className="landing-product-detail-acordes">
