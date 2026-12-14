@@ -16741,3 +16741,26 @@ input.field--sin-flechas::-webkit-inner-spin-button {
 }
 .navbar-wa-fila .navbar-wa-fila-numero { color: #141629; }
 .navbar-wa-fila .navbar-wa-fila-accion { color: #1c7a45; }
+
+/* --- "¿Cómo funcionan los pedidos?" (detalle de producto) --- */
+.pedidos-ayuda-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin-top: 12px; padding: 0 14px 0 10px; border-radius: 999px; border: 1px solid rgba(11, 23, 56, 0.25); background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.pedidos-ayuda-btn svg { width: 16px; height: 16px; }
+.pedidos-ayuda-btn:hover { background: rgba(11, 23, 56, 0.06); }
+.pedidos-ayuda-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(11, 23, 56, 0.72); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.pedidos-ayuda-modal { position: relative; width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: #fff; color: #141629; border-radius: 16px; padding: 28px 30px 26px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55); }
+.pedidos-ayuda-cerrar { position: absolute; top: 8px; right: 10px; width: 44px; height: 44px; border: none; background: none; font-size: 26px; line-height: 1; color: #6d708a; cursor: pointer; }
+.pedidos-ayuda-kicker { margin: 0; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #a07f3c; font-weight: 700; }
+.pedidos-ayuda-titulo { margin: 4px 0 20px; font-size: 22px; font-weight: 700; }
+.pedidos-ayuda-pasos { list-style: none; margin: 0 0 6px; padding: 0; }
+.pedidos-ayuda-pasos li { position: relative; display: flex; gap: 16px; padding-bottom: 18px; }
+.pedidos-ayuda-pasos li:not(:last-child)::before { content: ""; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; background: #dcd7ee; }
+.pedidos-ayuda-num { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; background: #0b1738; color: #c9a96e; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.pedidos-ayuda-pasos strong { display: block; font-size: 15px; line-height: 32px; }
+.pedidos-ayuda-pasos p { margin: 0; font-size: 13.5px; line-height: 1.5; color: #4a4d68; }
+.pedidos-ayuda-ok { width: 100%; height: 46px; border: none; border-radius: 8px; background: #0b1738; color: #c9a96e; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+@media (max-width: 768px) {
+  .pedidos-ayuda-overlay { align-items: flex-end; padding: 0; }
+  .pedidos-ayuda-modal { max-width: none; border-radius: 18px 18px 0 0; padding: 22px 22px 20px; }
+  .pedidos-ayuda-btn { min-height: 44px; }
+}
+.landing-cart-drawer-footer .pedidos-ayuda-btn { margin: 0 0 10px; }

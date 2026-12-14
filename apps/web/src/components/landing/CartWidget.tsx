@@ -5,6 +5,7 @@ import Link from "next/link";
 import { apiGet, API_ORIGIN } from "../../lib/api";
 import { useCart, type CartItem } from "../../lib/cart-context";
 import type { CarritoWhatsappContacto } from "../../lib/types";
+import { ComoFuncionanPedidos } from "./ComoFuncionanPedidos";
 
 // Imágenes subidas antes de la migración a R2 tienen imagenUrl relativo ("/uploads/..."); las nuevas
 // ya vienen con la URL pública completa.
@@ -182,6 +183,7 @@ export function CartWidget() {
                   </p>
                 )}
 
+                <ComoFuncionanPedidos />
                 <p className="landing-cart-disclaimer">Los precios del catálogo pueden cambiar sin previo aviso.</p>
                 <p className="landing-cart-total">
                   Total: <strong>Bs {totalBs.toFixed(2)}</strong>
