@@ -81,12 +81,26 @@ export class CategoryService {
           comentario: dto.parentId ? undefined : dto.comentario,
           orden: dto.parentId ? undefined : dto.orden,
           permiteDecants: dto.permiteDecants,
+          ...this.kitsData(dto, Boolean(dto.parentId)),
           ...this.seoData(dto),
         },
       });
     } catch (error) {
       rethrowPrismaError(error, "Categoría");
     }
+  }
+
+  /** Herencia selectiva de atributos y pestaña propia: solo tienen sentido en subcategorías (en una raíz quedan apagados). */
+  private kitsData(
+    dto: Pick<CreateCategoryDto, "limitaAtributosHeredados" | "atributosHeredadosIds" | "pestanaPropia" | "usaDescripcion">,
+    esSubcategoria: boolean,
+  ) {
+    return {
+      limitaAtributosHeredados: esSubcategoria ? dto.limitaAtributosHeredados : false,
+      atributosHeredadosIds: esSubcategoria ? (dto.limitaAtributosHeredados === false ? [] : dto.atributosHeredadosIds) : [],
+      pestanaPropia: esSubcategoria ? dto.pestanaPropia : false,
+      usaDescripcion: dto.usaDescripcion,
+    };
   }
 
   /** Campos de contenido para buscadores: vacíos se guardan como null; las preguntas frecuentes se limpian (solo pares con texto). */
@@ -251,6 +265,7 @@ export class CategoryService {
           comentario: becomingSubcategory ? null : dto.comentario,
           orden: becomingSubcategory ? 0 : dto.orden,
           permiteDecants: dto.permiteDecants,
+          ...this.kitsData(dto, Boolean(effectiveParentId)),
           ...this.seoData(dto),
         },
       });

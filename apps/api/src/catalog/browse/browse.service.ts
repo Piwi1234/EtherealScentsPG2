@@ -237,7 +237,18 @@ export class CatalogBrowseService {
 
     if (query.categoryId) {
       // Filtrar por una categoría incluye sus subcategorías (ej: "Electrónica" trae Celulares y Laptops).
-      const categoryIds = await this.categories.getDescendantIds(query.categoryId);
+      let categoryIds = await this.categories.getDescendantIds(query.categoryId);
+      // Pestaña "Frascos": las subcategorías con pestaña propia (ej. Kits) tienen la suya, no se mezclan acá.
+      if (query.soloFrascos === "true" && query.onlyDecants !== "true") {
+        const conPestana = await this.prisma.category.findMany({
+          where: { id: { in: categoryIds }, pestanaPropia: true, NOT: { id: query.categoryId } },
+          select: { id: true },
+        });
+        if (conPestana.length > 0) {
+          const excluir = new Set((await Promise.all(conPestana.map((c) => this.categories.getDescendantIds(c.id)))).flat());
+          categoryIds = categoryIds.filter((id) => !excluir.has(id));
+        }
+      }
       andConditions.push({ categoryId: { in: categoryIds } });
     }
 

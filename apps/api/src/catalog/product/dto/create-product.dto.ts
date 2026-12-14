@@ -56,4 +56,9 @@ export class CreateProductDto {
   @IsOptional()
   @IsISO8601()
   ofertaFlashHasta?: string | null;
+
+  @ApiPropertyOptional({ description: "Descripción del producto (solo categorías con usaDescripcion, ej. Kits). Vacío = sin descripción.", nullable: true })
+  @IsOptional()
+  @IsString()
+  descripcion?: string | null;
 }

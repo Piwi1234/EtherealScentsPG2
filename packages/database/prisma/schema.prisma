@@ -275,6 +275,16 @@ model Category {
   // variantes con precio propio, las presentaciones de venta y la conversión de frascos a ml.
   permiteDecants Boolean @default(false) @map("permite_decants")
 
+  // Solo subcategorías. Por defecto una subcategoría hereda TODOS los atributos de sus ancestras; con
+  // limitaAtributosHeredados solo hereda los ids de atributosHeredadosIds (ej. Kits: solo Género).
+  limitaAtributosHeredados Boolean  @default(false) @map("limita_atributos_heredados")
+  atributosHeredadosIds    String[] @default([]) @map("atributos_heredados_ids")
+  // Solo subcategorías: se muestra como pestaña propia en la página de su categoría padre (junto a
+  // Frascos y Decants) y no mezclada en la pestaña de frascos ni en los filtros de subcategoría.
+  pestanaPropia            Boolean  @default(false) @map("pestana_propia")
+  // Los productos de esta categoría tienen un campo "Descripción" (se muestra en su página).
+  usaDescripcion           Boolean  @default(false) @map("usa_descripcion")
+
   // Contenido para buscadores (página /categoria/[slug]): título principal (h1) propio, texto descriptivo (párrafos
   // separados por línea en blanco) y preguntas frecuentes ([{ pregunta, respuesta }]). Todo opcional.
   seoTitulo String? @map("seo_titulo")
@@ -474,6 +484,8 @@ model Product {
   categoryId       String    @map("category_id") @db.Uuid
   category         Category  @relation(fields: [categoryId], references: [id])
   imageUrl         String?   @map("image_url")
+  // Texto libre opcional, solo se carga si la categoría tiene usaDescripcion (ej. Kits); se muestra en la página del producto.
+  descripcion      String?
   // Instante UTC hasta el que el producto aparece en el filtro "Ofertas Flash" del home — se guarda
   // siempre en UTC; el panel lo arma a partir de la hora que carga el admin en GMT-4 (ver
   // gmt4ToUtcIso en apps/web). Null = sin temporizador activo.

@@ -122,7 +122,7 @@ export function CategoriaClient({
   // Pestaña "Decants" (solo categorías con decants, ver `puedeDecants`): la grilla muestra los perfumes por presentaciones en ml.
   const [decantsView, setDecantsView] = useState(false);
   // Totales de cada pestaña para la categoría (o subcategoría) marcada, sin los demás filtros.
-  const [viewCounts, setViewCounts] = useState<{ frascos: number; decants: number } | null>(null);
+  const [viewCounts, setViewCounts] = useState<{ frascos: number; decants: number; kits: number | null } | null>(null);
   // priceRange: posición actual del slider (se ve en vivo). priceApplied: lo que realmente filtra
   // — se actualiza recién al tocar "Filtrar", como en el mock de referencia.
   const [priceRange, setPriceRange] = useState<PriceRange | null>(null);
@@ -254,11 +254,6 @@ export function CategoriaClient({
 
   // Separado del efecto de arriba porque necesita el id real de la categoría (recién se conoce
   // después de resolver el slug de la URL), no el slug en sí.
-  useEffect(() => {
-    if (!category) return;
-    apiGet<Attribute[]>(`/catalog/categories/${category.id}/filters`).then(setFilterableAttributes).catch(() => {});
-  }, [category?.id]);
-
   // Categoría raíz "efectiva": si `category` ya es una subcategoría, sus hermanas están bajo su
   // propio padre, no bajo ella misma. De acá salen tanto la lista de subcategorías del sidebar
   // como `basePage` (para que los contadores/rango de precio/marcas cubran todas las hermanas, no
@@ -268,22 +263,38 @@ export function CategoriaClient({
   // Decants solo en categorías que los ofrecen (Perfumes, por sus subcategorías, y ellas mismas).
   const puedeDecants = categoriaOfreceDecants(category, categories);
   const vistaDecants = decantsView && puedeDecants;
+  // Subcategoría con pestaña propia (Kits): tiene su pestaña y no sale entre los filtros de subcategoría.
+  const kitsCategory = effectiveRootId ? (categories.find((c) => c.parentId === effectiveRootId && c.pestanaPropia) ?? null) : null;
+  const enKits = Boolean(kitsCategory) && subCategoryFilter === kitsCategory!.id;
+  // Las pestañas de la categoría: Decants si la categoría raíz los ofrece (aunque se esté en la ruta de Kits) y Kits si tiene.
+  const raizCategory = effectiveRootId ? (categories.find((c) => c.id === effectiveRootId) ?? null) : null;
+  const ofreceDecantsRaiz = raizCategory ? categoriaOfreceDecants(raizCategory, categories) : puedeDecants;
+  const hayPestanas = ofreceDecantsRaiz || Boolean(kitsCategory);
 
-  // Totales de las dos pestañas (cada una cuenta lo suyo, sin los demás filtros).
+  // Filtros del sidebar: los de la categoría, o los de Kits mientras se ve esa pestaña (Kits tiene sus propios atributos).
+  const categoriaFiltrosId = enKits ? kitsCategory!.id : category?.id;
   useEffect(() => {
-    if (!category || !puedeDecants) {
+    if (!categoriaFiltrosId) return;
+    apiGet<Attribute[]>(`/catalog/categories/${categoriaFiltrosId}/filters`).then(setFilterableAttributes).catch(() => {});
+  }, [categoriaFiltrosId]);
+
+  // Totales de las pestañas (cada una cuenta lo suyo, sin los demás filtros).
+  useEffect(() => {
+    if (!category || !hayPestanas || !effectiveRootId) {
       setViewCounts(null);
       return;
     }
-    const categoryId = subCategoryFilter || category.id;
+    // Con Kits marcado, Frascos y Decants cuentan sobre la categoría raíz; si no, sobre la subcategoría marcada (si hay una).
+    const categoryId = enKits ? effectiveRootId : subCategoryFilter || category.id;
     const base = `categoryId=${categoryId}&pageSize=1`;
     Promise.all([
       apiGet<Page<Product>>(`/catalog/products?${base}&soloFrascos=true`),
-      apiGet<Page<DecantItem>>(`/catalog/products?${base}&onlyDecants=true`),
+      ofreceDecantsRaiz ? apiGet<Page<DecantItem>>(`/catalog/products?${base}&onlyDecants=true`) : Promise.resolve(null),
+      kitsCategory ? apiGet<Page<Product>>(`/catalog/products?categoryId=${kitsCategory.id}&pageSize=1`) : Promise.resolve(null),
     ])
-      .then(([frascos, decants]) => setViewCounts({ frascos: frascos.total, decants: decants.total }))
+      .then(([frascos, decants, kits]) => setViewCounts({ frascos: frascos.total, decants: decants?.total ?? 0, kits: kits ? kits.total : null }))
       .catch(() => setViewCounts(null));
-  }, [category, puedeDecants, subCategoryFilter]);
+  }, [category, hayPestanas, ofreceDecantsRaiz, kitsCategory?.id, enKits, effectiveRootId, subCategoryFilter]);
 
   useEffect(() => {
     if (!effectiveRootId) return;
@@ -377,7 +388,7 @@ export function CategoriaClient({
   // listado. Con la página ya cargada, se pide por adelantado la primera página de la pestaña de al lado (con los mismos filtros)
   // y se calientan sus primeras imágenes, para que el cambio sea inmediato.
   useEffect(() => {
-    if (!category || !puedeDecants || combosOnly || !productsPage) return;
+    if (!category || !puedeDecants || enKits || combosOnly || !productsPage) return;
     const otraVista = !vistaDecants;
     const consulta = armarConsulta(otraVista, 1);
     const temporizador = window.setTimeout(() => {
@@ -545,6 +556,12 @@ export function CategoriaClient({
   }
 
   function selectView(decants: boolean) {
+    // Desde la ruta propia de Kits (/categoria/kits) Frascos y Decants están en la categoría raíz.
+    if (category?.parentId && kitsCategory && category.id === kitsCategory.id && raizCategory) {
+      window.location.assign(`/categoria/${raizCategory.slug}${decants ? "?vista=decants" : ""}`);
+      return;
+    }
+    if (enKits) setSubCategoryFilter("");
     setDecantsView(decants);
     // Los combos son otra lista: al cambiar de pestaña se sale de ellos.
     setCombosOnly(false);
@@ -599,7 +616,7 @@ export function CategoriaClient({
   const hasActiveAttributeFilters = Object.keys(attributeFilters).length > 0;
   const hasActiveFilters =
     hasActiveAttributeFilters ||
-    subCategoryFilter !== "" ||
+    (subCategoryFilter !== "" && !enKits) ||
     discountOnly ||
     flashOnly ||
     preventaOnly ||
@@ -609,7 +626,7 @@ export function CategoriaClient({
     priceApplied !== null;
   const activeFilterCount =
     Object.keys(attributeFilters).length +
-    (subCategoryFilter ? 1 : 0) +
+    (subCategoryFilter && !enKits ? 1 : 0) +
     (discountOnly ? 1 : 0) +
     (flashOnly ? 1 : 0) +
     (preventaOnly ? 1 : 0) +
@@ -618,7 +635,7 @@ export function CategoriaClient({
     brandFilters.length +
     (priceApplied ? 1 : 0);
 
-  const subcategories = categories.filter((c) => c.parentId === effectiveRootId);
+  const subcategories = categories.filter((c) => c.parentId === effectiveRootId && !c.pestanaPropia);
 
   // Estos ya vienen calculados del backend sobre el total real de la categoría (antes se armaban
   // acá mismo contando sobre `basePage.items`, una muestra chica). subcategoryCounts es siempre a
@@ -739,7 +756,8 @@ export function CategoriaClient({
     combosOnly,
     onToggleCombosOnly: toggleCombosOnly,
     combosCount: combos.length,
-    subcategories,
+    // Con la pestaña Kits no se ofrece el filtro de subcategoría (Kits ya es su propia pestaña).
+    subcategories: enKits ? [] : subcategories,
     subCategoryFilter,
     onSelectSubcategory: selectSubcategory,
     subcategoryCounts,
@@ -822,14 +840,32 @@ export function CategoriaClient({
           )}
 
           <div className="landing-category-main">
-            {puedeDecants && viewCounts && (
+            {hayPestanas && viewCounts && (
               <div className="landing-view-tabs" role="tablist" aria-label="Tipo de presentación">
-                <button type="button" role="tab" aria-selected={!vistaDecants} className={!vistaDecants ? "is-active" : undefined} onClick={() => selectView(false)}>
-                  Frascos completos <span className="landing-view-tab-count">{viewCounts.frascos}</span>
+                <button type="button" role="tab" aria-selected={!vistaDecants && !enKits} className={!vistaDecants && !enKits ? "is-active" : undefined} onClick={() => selectView(false)}>
+                  {ofreceDecantsRaiz ? "Frascos completos" : "Todos"} <span className="landing-view-tab-count">{viewCounts.frascos}</span>
                 </button>
-                <button type="button" role="tab" aria-selected={vistaDecants} className={vistaDecants ? "is-active" : undefined} onClick={() => selectView(true)}>
-                  Decants <span className="landing-view-tab-count">{viewCounts.decants}</span>
-                </button>
+                {ofreceDecantsRaiz && (
+                  <button type="button" role="tab" aria-selected={vistaDecants && !enKits} className={vistaDecants && !enKits ? "is-active" : undefined} onClick={() => selectView(true)}>
+                    Decants <span className="landing-view-tab-count">{viewCounts.decants}</span>
+                  </button>
+                )}
+                {kitsCategory && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={enKits}
+                    className={enKits ? "is-active" : undefined}
+                    onClick={() => {
+                      setDecantsView(false);
+                      setCombosOnly(false);
+                      setSubCategoryFilter(kitsCategory.id);
+                      setPageNumber(1);
+                    }}
+                  >
+                    {kitsCategory.name} {viewCounts.kits !== null && <span className="landing-view-tab-count">{viewCounts.kits}</span>}
+                  </button>
+                )}
               </div>
             )}
             <div className="landing-toolbar">

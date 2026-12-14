@@ -31,6 +31,13 @@ export type Category = {
   orden: number;
   // Habilita decants (unidad ML, presentaciones, conversión de frascos a ml) en los productos de esta categoría y sus subcategorías.
   permiteDecants: boolean;
+  // Solo subcategorías: si limitaAtributosHeredados, hereda únicamente los atributos de atributosHeredadosIds (ej. Kits: solo Género).
+  limitaAtributosHeredados: boolean;
+  atributosHeredadosIds: string[];
+  // Solo subcategorías: se muestra como pestaña propia en la categoría padre (ej. Kits), no mezclada con los frascos.
+  pestanaPropia: boolean;
+  // Los productos de esta categoría tienen campo Descripción (se ve en la página del producto).
+  usaDescripcion: boolean;
   // Contenido para buscadores de la página pública de la categoría (ver SeoBloque): título principal (h1), texto
   // descriptivo y preguntas frecuentes. Todo opcional.
   seoTitulo: string | null;
@@ -426,6 +433,8 @@ export type Product = {
   hasStock: boolean;
   /** Solo en la vista Frascos de categorías con decants: ningún frasco se puede comprar pero sí hay decants (ver browse.service.ts). */
   soloEnDecants?: boolean;
+  // Texto libre de productos de categorías con descripción (Kits).
+  descripcion?: string | null;
   // Solo poblados por /products (panel admin) — suma de TODAS las variantes y almacenes. El catálogo
   // público (/catalog/products) no los trae, ahí solo importa hasStock (sin cantidades).
   stockDisponible: number;
