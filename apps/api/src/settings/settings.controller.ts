@@ -16,7 +16,7 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiTags } from "@nestjs/swagger";
 import { PublicCacheInterceptor } from "../common/public-cache.interceptor";
 import { Public } from "../modules/auth/decorators/public.decorator";
-import { WebpUploadInterceptor } from "../common/webp-upload.interceptor";
+import { WebpIconoUploadInterceptor, WebpUploadInterceptor } from "../common/webp-upload.interceptor";
 import { SettingsService } from "./settings.service";
 import { UpdateExchangeRateDto } from "./dto/update-exchange-rate.dto";
 import { UpdateWeeklyCollectionBrandDto } from "./dto/update-weekly-collection-brand.dto";
@@ -64,7 +64,7 @@ export class SettingsController {
   }
 
   @Post("whatsapp-logo")
-  @UseInterceptors(FileInterceptor("file", landingImageMulterOptions("whatsapp")), WebpUploadInterceptor)
+  @UseInterceptors(FileInterceptor("file", landingImageMulterOptions("whatsapp")), WebpIconoUploadInterceptor)
   uploadWhatsappLogo(@UploadedFile() file?: Express.Multer.File) {
     if (!file) {
       throw new BadRequestException("Archivo inválido: debe ser una imagen JPEG, PNG, WEBP o GIF de hasta 5MB.");

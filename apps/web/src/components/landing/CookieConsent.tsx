@@ -37,7 +37,7 @@ export function CookieConsent() {
           <p className="landing-cookie-banner-desc">
             Usamos cookies propias para que el carrito y tu sesión funcionen correctamente. Puedes conocer más en
             nuestra{" "}
-            <Link href="/politica-privacidad" className="landing-cookie-banner-link">
+            <Link prefetch={false} href="/politica-privacidad" className="landing-cookie-banner-link">
               Política de Privacidad
             </Link>
             .

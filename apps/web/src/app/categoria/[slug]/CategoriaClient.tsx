@@ -74,12 +74,14 @@ export function CategoriaClient({
   initialProductsPage,
   initialPageNumber,
   initialSubCategoryId,
+  initialHayPestanas,
 }: {
   initialCategory: Category | null;
   initialNotFound: boolean;
   initialProductsPage: Page<Product> | null;
   initialPageNumber: number;
   initialSubCategoryId: string;
+  initialHayPestanas: boolean;
 }) {
   const { slug } = useParams<{ slug: string }>();
   const skipInitialCategoryFetch = useRef(Boolean(initialCategory || initialNotFound));
@@ -840,6 +842,12 @@ export function CategoriaClient({
           )}
 
           <div className="landing-category-main">
+            {/* Mientras llegan los conteos se reserva el lugar de las pestañas, así la grilla no baja de golpe. */}
+            {initialHayPestanas && !viewCounts && (
+              <div className="landing-view-tabs" aria-hidden="true" style={{ visibility: "hidden" }}>
+                <button type="button" tabIndex={-1}>Frascos completos 00</button>
+              </div>
+            )}
             {hayPestanas && viewCounts && (
               <div className="landing-view-tabs" role="tablist" aria-label="Tipo de presentación">
                 <button type="button" role="tab" aria-selected={!vistaDecants && !enKits} className={!vistaDecants && !enKits ? "is-active" : undefined} onClick={() => selectView(false)}>

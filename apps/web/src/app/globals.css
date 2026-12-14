@@ -1,10 +1,6 @@
 /* "Nocturne" theme (.nocturne-theme, near the end of this file): a separate dark design system
    applied only to the sidebar/topbar (always) and the Dashboard + Products pages (scoped) — every
-   other page keeps the theme below untouched. Its font import has to live at the top of the file
-   (CSS requires @import before any other rule), even though the rules that use it are much later.
-   Playfair Display is for the landing page (.landing-page) only — display serif for headlines. */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap');
-
+   other page keeps the theme below untouched. Las fuentes (Inter, Manrope, Playfair Display) vienen de next/font (ver layout.tsx). */
 :root {
   --ink: #1a1a2e;
   --gold: #c9a96e;
@@ -5675,7 +5671,7 @@ a {
    pasaba antes de este fix (mismo criterio que .landing-scent-finder-title, ver su comentario). */
 .landing-page .landing-historia-title {
   margin: 0 0 18px;
-  font-family: "Playfair Display", serif;
+  font-family: var(--font-playfair-display), "Playfair Display", serif;
   font-weight: 700;
   font-style: normal;
   line-height: 1.15;
@@ -5684,7 +5680,7 @@ a {
 
 .landing-historia-name {
   margin: 0 0 14px;
-  font-family: "Playfair Display", serif;
+  font-family: var(--font-playfair-display), "Playfair Display", serif;
   font-weight: 600;
   font-size: 19px;
   letter-spacing: 0.06em;
@@ -5693,7 +5689,7 @@ a {
 
 .landing-historia-tagline {
   margin: 0 0 28px;
-  font-family: "Playfair Display", serif;
+  font-family: var(--font-playfair-display), "Playfair Display", serif;
   font-style: italic;
   font-size: 17px;
   color: var(--es-muted);
@@ -5835,7 +5831,7 @@ a {
 
 .landing-historia-card-title {
   margin: 0 0 4px;
-  font-family: "Playfair Display", serif;
+  font-family: var(--font-playfair-display), "Playfair Display", serif;
   font-size: 18px;
   color: var(--es-navy-900);
 }
@@ -5956,7 +5952,7 @@ a {
 
 .landing-historia-nav-title {
   margin: 0;
-  font-family: "Playfair Display", serif;
+  font-family: var(--font-playfair-display), "Playfair Display", serif;
   font-size: 16px;
   color: var(--es-navy-900);
 }

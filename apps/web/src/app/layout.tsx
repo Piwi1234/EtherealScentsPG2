@@ -6,6 +6,7 @@ import { CartRoot } from "../components/landing/CartRoot";
 import { EmpresaLogoProvider } from "../components/landing/EmpresaLogoContext";
 import { getCasaMatrizLogo } from "../lib/api";
 import { productImageSrc } from "../lib/catalog-display";
+import { buildSrcSet } from "../lib/image-variants";
 
 // Inter: tipografía del Dashboard interno (.nocturne-theme) — declarada por nombre en globals.css
 // pero nunca cargada de verdad hasta ahora (sin esto, el navegador caía al fallback system-ui).
@@ -15,8 +16,10 @@ import { productImageSrc } from "../lib/catalog-display";
 // autoalojada en su CDN y exclusiva de Squarespace). Manrope es la alternativa libre (Google Fonts)
 // con la estética más parecida: sans geométrica minimalista, con un peso liviano (300) para títulos
 // grandes tipo display, igual que el .text--display de Clarkson.
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-inter" });
-const manrope = Manrope({ subsets: ["latin"], weight: ["300", "400", "500", "600", "700", "800"], variable: "--font-manrope" });
+// Fuentes variables (sin lista de pesos): un solo archivo por familia y estilo en vez de uno por peso. Inter solo se usa en Gestión,
+// así que no se precarga en el sitio público.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", preload: false });
+const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
 // Serif elegante — título de "Encuentra tu aroma ideal" (ScentFinder, home) y toda la tipografía de
 // "Historias" (título/nombre/epígrafe, estilo revista). El resto del sitio sigue con Manrope (ver
 // más arriba). Antes solo se cargaba el corte itálico 600 (pensado nomás para ScentFinder) — como
@@ -25,7 +28,6 @@ const manrope = Manrope({ subsets: ["latin"], weight: ["300", "400", "500", "600
 // igual; con los 4 cortes de abajo cada uso cae en el corte que realmente le corresponde.
 const playfairDisplay = Playfair_Display({
   subsets: ["latin"],
-  weight: ["600", "700"],
   style: ["normal", "italic"],
   variable: "--font-playfair-display",
 });
@@ -66,7 +68,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Logo del navbar/pie: se trae acá (cacheado 5 min) y se precarga, para que salga con el primer HTML sin retraso.
   const empresa = await getCasaMatrizLogo({ next: { revalidate: 300 } }).catch(() => null);
   const logoSrc = productImageSrc(empresa?.logoUrl ?? null);
-  if (logoSrc) preload(logoSrc, { as: "image", fetchPriority: "high" });
+  // Precarga con la versión reducida (si el logo es WebP) y sin prioridad alta: el logo es chico y no es lo que más cuenta en la primera pantalla (el hero).
+  if (logoSrc) preload(logoSrc, { as: "image", imageSrcSet: buildSrcSet(logoSrc, [400]), imageSizes: "154px" });
 
   return (
     <html lang="es-BO" className={`${inter.variable} ${manrope.variable} ${playfairDisplay.variable}`}>

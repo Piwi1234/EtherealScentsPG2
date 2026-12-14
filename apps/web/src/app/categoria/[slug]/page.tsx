@@ -53,7 +53,11 @@ export default async function CategoriaPage({
   let initialProductsPage: Page<Product> | null = null;
   let subCategory: Category | null = null;
   // ?vista=decants solo vale en categorías con decants (Perfumes, sus subcategorías...): si no, se ignora y sale la lista normal.
-  const ofreceDecantsEnServidor = category ? categoriaOfreceDecants(category, await apiGet<Category[]>("/categories").catch(() => [])) : false;
+  const todasLasCategorias = category ? await apiGet<Category[]>("/categories").catch(() => [] as Category[]) : [];
+  const ofreceDecantsEnServidor = category ? categoriaOfreceDecants(category, todasLasCategorias) : false;
+  // ¿Esta página lleva pestañas (Frascos/Decants/Kits)? Se avisa al cliente para reservar su lugar y que la grilla no salte cuando llegan los conteos.
+  const raizId = category ? (category.parentId ?? category.id) : null;
+  const hayPestanasEnServidor = ofreceDecantsEnServidor || todasLasCategorias.some((c) => c.parentId === raizId && c.pestanaPropia);
   const decantsEnServidor = filters.decantsView && ofreceDecantsEnServidor;
   if (category) {
     subCategory = await resolveSubCategorySlug(filters.subCategorySlug);
@@ -94,6 +98,7 @@ export default async function CategoriaPage({
       initialNotFound={notFound}
       initialProductsPage={initialProductsPage}
       initialPageNumber={filters.page}
+      initialHayPestanas={hayPestanasEnServidor}
       // Si `category` en sí ya es una subcategoría (se entró directo a su propia ruta, ej.
       // /categoria/arabes, sin pasar por ?subcategoria=), esa es la que arranca marcada en el
       // sidebar — mismo criterio que el efecto de slug de CategoriaClient para esto mismo.

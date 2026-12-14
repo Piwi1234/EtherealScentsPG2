@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { getPromoModal } from "../../lib/api";
 import { productImageSrc } from "../../lib/catalog-display";
+import { buildSrcSet } from "../../lib/image-variants";
 import { markPromoModalShown, shouldShowPromoModal } from "../../lib/promo-modal";
 
 // Delay antes de mostrarse (ver la conversación sobre "poco disruptivo") — ni instantáneo (se siente
@@ -70,7 +71,8 @@ export function PromoModal() {
   if (!visible || !promo) return null;
 
   const src = productImageSrc(promo.imageUrl)!;
-  const img = <img className="landing-promo-modal-img" src={src} alt="" />;
+  // Se muestra a 480 px como máximo: con las versiones reducidas no se baja la imagen original completa (1100+ px).
+  const img = <img className="landing-promo-modal-img" src={src} srcSet={buildSrcSet(src, [800])} sizes="(max-width: 600px) 90vw, 480px" alt="" decoding="async" />;
 
   return (
     <div className="landing-promo-modal-overlay" onClick={close}>

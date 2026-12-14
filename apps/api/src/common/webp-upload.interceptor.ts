@@ -17,6 +17,16 @@ import { convertAndUploadToR2 } from "./webp-upload";
  * La lógica de conversión+subida vive en convertAndUploadToR2 (webp-upload.ts) para poder llamarla
  * también fuera de un interceptor (ej. import masivo de imágenes por código).
  */
+/** Igual que WebpUploadInterceptor, pero para íconos que se muestran muy chicos: los achica a 72 px de ancho (suficiente para pantallas retina). */
+@Injectable()
+export class WebpIconoUploadInterceptor implements NestInterceptor {
+  async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
+    const file = context.switchToHttp().getRequest<Request>().file as Express.Multer.File | undefined;
+    if (file?.path) await convertAndUploadToR2(file, { maxWidth: 72 });
+    return next.handle();
+  }
+}
+
 @Injectable()
 export class WebpUploadInterceptor implements NestInterceptor {
   async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
