@@ -98,7 +98,18 @@ export class AttributeService {
       orderBy: { name: "asc" },
     });
 
-    return attributes.map((attribute) => ({
+    // Una subcategoría puede heredar solo algunos atributos de sus ancestras (ej. Kits: solo Género).
+    const propia = includeInherited
+      ? await this.prisma.category.findUnique({
+          where: { id: categoryId },
+          select: { limitaAtributosHeredados: true, atributosHeredadosIds: true },
+        })
+      : null;
+    const visibles = propia?.limitaAtributosHeredados
+      ? attributes.filter((a) => a.categoryId === categoryId || propia.atributosHeredadosIds.includes(a.id))
+      : attributes;
+
+    return visibles.map((attribute) => ({
       ...attribute,
       inherited: attribute.categoryId !== categoryId,
     }));

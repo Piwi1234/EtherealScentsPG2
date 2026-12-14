@@ -267,6 +267,7 @@ export class ProductService {
             brandId: dto.brandId,
             categoryId: dto.categoryId,
             ofertaFlashHasta: dto.ofertaFlashHasta,
+            descripcion: dto.descripcion?.trim() || null,
             attributeValues: { create: attributeValuesData },
           },
         });
@@ -678,6 +679,7 @@ export class ProductService {
             brandId: dto.brandId,
             categoryId: dto.categoryId,
             ofertaFlashHasta: dto.ofertaFlashHasta,
+            descripcion: dto.descripcion === undefined ? undefined : dto.descripcion?.trim() || null,
           },
         });
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { apiDelete, apiGet, apiPatch, apiPost, ApiError } from "../../../lib/api";
-import type { CategoryTreeNode } from "../../../lib/types";
+import type { Attribute, CategoryTreeNode } from "../../../lib/types";
 import { Modal } from "../../../components/Modal";
 
 type FlatOption = { id: string; label: string };
@@ -87,6 +87,12 @@ export default function CategoriesPage() {
   const [comentario, setComentario] = useState("");
   const [orden, setOrden] = useState("");
   const [permiteDecants, setPermiteDecants] = useState(false);
+  const [limitaAtributos, setLimitaAtributos] = useState(false);
+  const [atributosHeredados, setAtributosHeredados] = useState<string[]>([]);
+  const [pestanaPropia, setPestanaPropia] = useState(false);
+  const [usaDescripcion, setUsaDescripcion] = useState(false);
+  // Atributos que una subcategoría podría heredar (los de su categoría padre y ancestras).
+  const [atributosPadre, setAtributosPadre] = useState<Attribute[]>([]);
   const [seoTitulo, setSeoTitulo] = useState("");
   const [seoTexto, setSeoTexto] = useState("");
   const [seoFaq, setSeoFaq] = useState("");
@@ -114,6 +120,10 @@ export default function CategoriesPage() {
     setComentario("");
     setOrden("");
     setPermiteDecants(false);
+    setLimitaAtributos(false);
+    setAtributosHeredados([]);
+    setPestanaPropia(false);
+    setUsaDescripcion(false);
     setSeoTitulo("");
     setSeoTexto("");
     setSeoFaq("");
@@ -134,6 +144,10 @@ export default function CategoriesPage() {
     setComentario(node.comentario ?? "");
     setOrden(node.parentId ? "" : String(node.orden));
     setPermiteDecants(node.permiteDecants);
+    setLimitaAtributos(node.limitaAtributosHeredados);
+    setAtributosHeredados(node.atributosHeredadosIds ?? []);
+    setPestanaPropia(node.pestanaPropia);
+    setUsaDescripcion(node.usaDescripcion);
     setSeoTitulo(node.seoTitulo ?? "");
     setSeoTexto(node.seoTexto ?? "");
     setSeoFaq((node.seoFaq ?? []).map((f) => `${f.pregunta}\n${f.respuesta}`).join("\n\n"));
@@ -182,7 +196,10 @@ export default function CategoriesPage() {
         .map(([pregunta, ...resto]) => ({ pregunta: pregunta.trim(), respuesta: resto.join(" ").trim() }))
         .filter((f) => f.pregunta && f.respuesta);
       const seoFields = { seoTitulo: seoTitulo.trim() || null, seoTexto: seoTexto.trim() || null, seoFaq: faq.length > 0 ? faq : null };
-      const payload = { name, parentId: parentId || undefined, ...costs, ...comentarioField, ...ordenField, permiteDecants, ...seoFields };
+      const kitsFields = parentId
+        ? { limitaAtributosHeredados: limitaAtributos, atributosHeredadosIds: limitaAtributos ? atributosHeredados : [], pestanaPropia, usaDescripcion }
+        : { usaDescripcion };
+      const payload = { name, parentId: parentId || undefined, ...costs, ...comentarioField, ...ordenField, permiteDecants, ...kitsFields, ...seoFields };
       if (editing) {
         await apiPatch(`/categories/${editing.id}`, { ...payload, parentId: parentId || null });
       } else {
@@ -196,6 +213,15 @@ export default function CategoriesPage() {
       setSubmitting(false);
     }
   }
+
+  // Atributos heredables de la categoría padre elegida (para "Atributos heredados").
+  useEffect(() => {
+    if (!parentId) {
+      setAtributosPadre([]);
+      return;
+    }
+    apiGet<Attribute[]>(`/categories/${parentId}/attributes`).then(setAtributosPadre).catch(() => setAtributosPadre([]));
+  }, [parentId]);
 
   function handleParentChange(value: string) {
     setParentId(value);
@@ -273,6 +299,54 @@ export default function CategoriesPage() {
                 Aplica también a las subcategorías.
               </p>
             </div>
+            <div>
+              <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input type="checkbox" checked={usaDescripcion} onChange={(e) => setUsaDescripcion(e.target.checked)} />
+                Los productos tienen descripción
+              </label>
+              <p className="cell-muted" style={{ fontSize: 12, marginTop: 4 }}>
+                Agrega un campo &quot;Descripción&quot; al cargar productos de esta categoría; se muestra solo en la página del producto.
+              </p>
+            </div>
+            {parentId && (
+              <>
+                <div>
+                  <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <input type="checkbox" checked={pestanaPropia} onChange={(e) => setPestanaPropia(e.target.checked)} />
+                    Mostrar como pestaña propia en la categoría padre
+                  </label>
+                  <p className="cell-muted" style={{ fontSize: 12, marginTop: 4 }}>
+                    Aparece como una pestaña más (junto a Frascos completos y Decants) y sus productos no se mezclan con los frascos.
+                  </p>
+                </div>
+                <div>
+                  <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <input type="checkbox" checked={limitaAtributos} onChange={(e) => setLimitaAtributos(e.target.checked)} />
+                    Heredar solo algunos atributos de la categoría padre
+                  </label>
+                  <p className="cell-muted" style={{ fontSize: 12, marginTop: 4 }}>
+                    Sin marcar, hereda todos. Los atributos propios de esta subcategoría se crean aparte en Atributos.
+                  </p>
+                  {limitaAtributos && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+                      {atributosPadre.length === 0 && <span className="cell-muted" style={{ fontSize: 12 }}>La categoría padre no tiene atributos.</span>}
+                      {atributosPadre.map((a) => (
+                        <label key={a.id} style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 400 }}>
+                          <input
+                            type="checkbox"
+                            checked={atributosHeredados.includes(a.id)}
+                            onChange={(e) =>
+                              setAtributosHeredados((prev) => (e.target.checked ? [...prev, a.id] : prev.filter((id) => id !== a.id)))
+                            }
+                          />
+                          {a.name}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
             {!parentId && (
               <div>
                 <label>Orden en el Home (opcional)</label>

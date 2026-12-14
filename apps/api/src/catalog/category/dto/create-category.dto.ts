@@ -87,4 +87,25 @@ export class CreateCategoryDto {
   @IsOptional()
   @IsBoolean()
   permiteDecants?: boolean;
+
+  @ApiPropertyOptional({ description: "Solo subcategorías: si es true solo hereda los atributos de atributosHeredadosIds." })
+  @IsOptional()
+  @IsBoolean()
+  limitaAtributosHeredados?: boolean;
+
+  @ApiPropertyOptional({ description: "Ids de los atributos de las categorías ancestras que esta subcategoría hereda (con limitaAtributosHeredados)." })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  atributosHeredadosIds?: string[];
+
+  @ApiPropertyOptional({ description: "Solo subcategorías: se muestra como pestaña propia en su categoría padre." })
+  @IsOptional()
+  @IsBoolean()
+  pestanaPropia?: boolean;
+
+  @ApiPropertyOptional({ description: "Los productos de esta categoría tienen campo Descripción." })
+  @IsOptional()
+  @IsBoolean()
+  usaDescripcion?: boolean;
 }

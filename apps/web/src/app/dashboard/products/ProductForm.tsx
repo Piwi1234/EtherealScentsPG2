@@ -164,6 +164,7 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
   const [brands, setBrands] = useState<Brand[]>([]);
 
   const [name, setName] = useState(editing?.name ?? "");
+  const [descripcion, setDescripcion] = useState(editing?.descripcion ?? "");
   const [brandId, setBrandId] = useState(editing?.brandId ?? "");
   // Selección en 2 pasos: categoría raíz y, si tiene, subcategoría. `categoryId` es la que
   // efectivamente se guarda en el producto (la subcategoría, o la raíz si no tiene hijas).
@@ -429,6 +430,8 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
         categoryId,
         attributeValues: [...regularPayload, ...multiSelectPayload],
         ofertaFlashHasta,
+        // Solo categorías con descripción (Kits): en las demás no se manda y el producto queda sin ella.
+        descripcion: categories.find((cat) => cat.id === categoryId)?.usaDescripcion ? descripcion.trim() : undefined,
       };
 
       const saved = editing
@@ -922,6 +925,13 @@ export function ProductForm({ initialProduct }: { initialProduct?: Product }) {
             <label>Nombre</label>
             <input className="field" value={name} onChange={(e) => setName(e.target.value)} required />
           </div>
+          {categories.find((cat) => cat.id === categoryId)?.usaDescripcion && (
+            <div style={{ marginTop: 14, maxWidth: "65%" }}>
+              <label>Descripción</label>
+              <textarea className="field" rows={5} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Qué trae el kit, tamaños, para quién es..." />
+              <p className="cell-muted" style={{ fontSize: 12, marginTop: 4 }}>Se muestra en la página del producto. Una línea en blanco separa los párrafos.</p>
+            </div>
+          )}
         </div>
 
         {/* 4. Atributos: propios de la categoría, múltiples, y variantes con precio propio */}
