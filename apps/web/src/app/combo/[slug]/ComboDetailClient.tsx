@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCart } from "../../../lib/cart-context";
 import { formatPriceBs, productImageSrc } from "../../../lib/catalog-display";
@@ -13,9 +13,18 @@ import { resumenCombo } from "../../../components/landing/ComboCard";
 
 /** Detalle de un combo: imagen, precio con el ahorro, qué trae (cada producto enlaza a su ficha) y "Agregar al carrito". */
 export function ComboDetailClient({ combo }: { combo: Combo }) {
-  const { addItem } = useCart();
+  const { items: itemsCarrito, addItem, open: abrirCarrito } = useCart();
   const [qty, setQty] = useState(1);
   const image = productImageSrc(combo.imageUrl);
+  // Confirmación de "agregado" que dura un momento después de tocar el botón, y aviso fijo si el combo ya está en el carrito.
+  const [recienAgregado, setRecienAgregado] = useState(false);
+  const cantidadEnCarrito = itemsCarrito.find((i) => i.key === `combo:${combo.id}`)?.qty ?? 0;
+
+  useEffect(() => {
+    if (!recienAgregado) return;
+    const t = window.setTimeout(() => setRecienAgregado(false), 1800);
+    return () => window.clearTimeout(t);
+  }, [recienAgregado]);
 
   return (
     <div className="landing-page landing-product-page">
@@ -84,8 +93,9 @@ export function ComboDetailClient({ combo }: { combo: Combo }) {
                 </div>
                 <button
                   type="button"
-                  className="landing-product-detail-add-btn"
-                  onClick={() =>
+                  className={`landing-product-detail-add-btn${recienAgregado ? " landing-product-detail-add-btn--ok" : ""}`}
+                  onClick={() => {
+                    setRecienAgregado(true);
                     addItem(
                       {
                         key: `combo:${combo.id}`,
@@ -101,14 +111,37 @@ export function ComboDetailClient({ combo }: { combo: Combo }) {
                         unitPriceBs: combo.totalBs,
                       },
                       qty,
-                    )
-                  }
+                    );
+                  }}
                 >
-                  <CartIcon />
-                  Agregar al carrito
+                  {recienAgregado ? (
+                    <>
+                      <svg className="landing-add-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="m5 12.5 4.5 4.5L19 7.5" />
+                      </svg>
+                      Agregado
+                    </>
+                  ) : (
+                    <>
+                      <CartIcon />
+                      {cantidadEnCarrito > 0 ? "Agregar otro" : "Agregar al carrito"}
+                    </>
+                  )}
                 </button>
               </div>
             )}
+
+            {/* Aviso persistente: este combo ya está en el carrito (y el lector de pantalla anuncia cuando se agrega). */}
+            <div className="landing-product-detail-incart" role="status" aria-live="polite">
+              {cantidadEnCarrito > 0 && (
+                <>
+                  <span>✓ Tenés {cantidadEnCarrito} en tu carrito</span>
+                  <button type="button" onClick={abrirCarrito}>
+                    Ver carrito
+                  </button>
+                </>
+              )}
+            </div>
 
             <ComoFuncionanPedidos />
 

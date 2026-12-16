@@ -1,7 +1,7 @@
 "use client";
 
 import { SmartImg } from "./SmartImg";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCart } from "../../lib/cart-context";
 import { FlashCountdown } from "./FlashCountdown";
@@ -30,6 +30,14 @@ export function DecantCard({ item }: { item: DecantItem }) {
   // El precio normal es `precioVentaBs`; el que se cobra es `precioFinalBs` (con el descuento vigente de la presentación, si tiene).
   const precioElegidaBs = elegida ? (elegida.precioFinalBs ?? Number(elegida.precioVentaBs)) : decant.desdeBs;
   const descuentoElegidaBs = elegida?.descuentoBs ?? 0;
+
+  // Confirmación breve ("Agregado") antes de que el botón pase a ser el contador de cantidad.
+  const [recienAgregado, setRecienAgregado] = useState(false);
+  useEffect(() => {
+    if (!recienAgregado) return;
+    const t = window.setTimeout(() => setRecienAgregado(false), 1200);
+    return () => window.clearTimeout(t);
+  }, [recienAgregado]);
 
   const cartKey = elegida ? `${item.id}:${decant.varianteId}:${elegida.id}` : "";
   const qtyInCart = elegida ? (items.find((i) => i.key === cartKey)?.qty ?? 0) : 0;
@@ -98,9 +106,17 @@ export function DecantCard({ item }: { item: DecantItem }) {
             ) : (
               <span className="landing-product-price">Bs {formatPriceBs(precioElegidaBs)}</span>
             )}
-            {qtyInCart === 0 ? (
-              <button type="button" className="landing-decant-add" disabled={!elegida} onClick={agregar}>
-                Agregar al carrito
+            {qtyInCart === 0 || recienAgregado ? (
+              <button
+                type="button"
+                className={`landing-decant-add${recienAgregado ? " landing-decant-add--ok" : ""}`}
+                disabled={!elegida}
+                onClick={() => {
+                  agregar();
+                  setRecienAgregado(true);
+                }}
+              >
+                {recienAgregado ? "✓ Agregado" : "Agregar al carrito"}
               </button>
             ) : (
               <div className="landing-decant-qty">
