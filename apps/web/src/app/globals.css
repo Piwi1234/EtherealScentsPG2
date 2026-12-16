@@ -16764,3 +16764,18 @@ input.field--sin-flechas::-webkit-inner-spin-button {
 /* Descripción del producto (Kits) en su página */
 .landing-product-detail-descripcion { margin: 14px 0 4px; max-width: 60ch; font-size: 14.5px; line-height: 1.65; opacity: 0.88; }
 .landing-product-detail-descripcion p { margin: 0 0 10px; white-space: pre-line; }
+
+/* --- Feedback al agregar al carrito (detalle de producto) --- */
+.landing-product-detail-add-btn { transition: background 0.2s ease, transform 0.12s ease; }
+.landing-product-detail-add-btn:active { transform: scale(0.98); }
+.landing-product-detail-add-btn--ok { background: #1f7a4d !important; border-bottom-color: #3fbf86 !important; animation: landing-add-pop 0.35s ease; }
+.landing-add-check { width: 18px; height: 18px; stroke-dasharray: 26; stroke-dashoffset: 26; animation: landing-add-check-draw 0.4s ease 0.05s forwards; }
+@keyframes landing-add-pop { 0% { transform: scale(0.96); } 55% { transform: scale(1.03); } 100% { transform: scale(1); } }
+@keyframes landing-add-check-draw { to { stroke-dashoffset: 0; } }
+.landing-product-detail-incart { min-height: 22px; margin-top: 8px; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: #1f7a4d; }
+.landing-product-detail-incart button { border: none; background: none; padding: 0; font: inherit; font-weight: 700; color: inherit; text-decoration: underline; cursor: pointer; }
+.landing-cart-fab-badge--pop { animation: landing-badge-pop 0.45s ease; }
+@keyframes landing-badge-pop { 0% { transform: scale(0.4); } 50% { transform: scale(1.5); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .landing-product-detail-add-btn--ok, .landing-add-check, .landing-cart-fab-badge--pop { animation: none; stroke-dashoffset: 0; }
+}

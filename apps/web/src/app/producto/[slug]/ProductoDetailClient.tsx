@@ -44,7 +44,9 @@ export function ProductoDetailClient({
    * de siempre: la variante más barata disponible. */
   initialVariantId: string | null;
 }) {
-  const { addItem } = useCart();
+  const { items: itemsCarrito, addItem, open: abrirCarrito } = useCart();
+  // Confirmación de "agregado" que dura un momento después de tocar el botón.
+  const [recienAgregado, setRecienAgregado] = useState(false);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
     () => initialVariantId ?? defaultVariantId(product),
   );
@@ -156,10 +158,21 @@ export function ProductoDetailClient({
   const nuevo = isNuevo(product.createdAt);
   const pct = discountBs > 0 ? (presentacion ? descuentoPct(priceBs, discountBs) : descuentoPct(priceBs + discountBs, discountBs)) : 0;
 
+  // La línea del carrito que corresponde a lo que está elegido ahora (producto + variante/presentación).
+  const cartKey = `${product.id}:${selectedVariant?.id ?? "base"}${presentacion ? `:${presentacion.id}` : ""}`;
+  const cantidadEnCarrito = itemsCarrito.find((i) => i.key === cartKey)?.qty ?? 0;
+
+  useEffect(() => {
+    if (!recienAgregado) return;
+    const t = window.setTimeout(() => setRecienAgregado(false), 1800);
+    return () => window.clearTimeout(t);
+  }, [recienAgregado]);
+
   function agregar() {
+    setRecienAgregado(true);
     addItem(
       {
-        key: `${product.id}:${selectedVariant?.id ?? "base"}${presentacion ? `:${presentacion.id}` : ""}`,
+        key: cartKey,
         productId: product.id,
         productSlug: product.slug,
         variantId: selectedVariant?.id ?? null,
@@ -384,12 +397,41 @@ export function ProductoDetailClient({
                     +
                   </button>
                 </div>
-                <button type="button" className="landing-product-detail-add-btn" onClick={agregar}>
-                  <CartIcon />
-                  Agregar al carrito
+                <button
+                  type="button"
+                  className={`landing-product-detail-add-btn${recienAgregado ? " landing-product-detail-add-btn--ok" : ""}`}
+                  onClick={agregar}
+                >
+                  {recienAgregado ? (
+                    <>
+                      <svg className="landing-add-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="m5 12.5 4.5 4.5L19 7.5" />
+                      </svg>
+                      Agregado
+                    </>
+                  ) : (
+                    <>
+                      <CartIcon />
+                      {cantidadEnCarrito > 0 ? "Agregar otro" : "Agregar al carrito"}
+                    </>
+                  )}
                 </button>
               </div>
             )}
+
+            {/* Aviso persistente: lo que está elegido ya está en el carrito (y el lector de pantalla anuncia cuando se agrega). */}
+            <div className="landing-product-detail-incart" role="status" aria-live="polite">
+              {cantidadEnCarrito > 0 && (
+                <>
+                  <span>
+                    ✓ Tenés {cantidadEnCarrito} en tu carrito
+                  </span>
+                  <button type="button" onClick={abrirCarrito}>
+                    Ver carrito
+                  </button>
+                </>
+              )}
+            </div>
 
             <ComoFuncionanPedidos />
 
