@@ -55,6 +55,8 @@ export async function generateMetadata(): Promise<Metadata> {
       url: SITE_ORIGIN,
       images: [{ url: ogImageUrl, width: 1200, height: 630 }],
     },
+    // Verificación del dominio en Meta Business (Seguridad de la marca → Dominios).
+    other: { "facebook-domain-verification": "ecinkwfwllu1wglii0xmubi8775aei" },
     twitter: {
       card: "summary_large_image",
       title: SITE_TITLE,
