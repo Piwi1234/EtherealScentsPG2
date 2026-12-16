@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCart } from "../../../lib/cart-context";
 import { descuentoPct, displayPrice, flashUntilFor, getAllAttributeDetails, isNuevo, productImageSrc } from "../../../lib/catalog-display";
 import type { Category, Product } from "../../../lib/types";
+import { trackMeta } from "../../../lib/meta-pixel";
 import { LandingNavbar } from "../../../components/landing/LandingNavbar";
 import { LandingFooter } from "../../../components/landing/LandingFooter";
 import { ProductCard } from "../../../components/landing/ProductCard";
@@ -122,6 +123,11 @@ export function ProductoDetailClient({
     selectedVariant?.unidad === "ML" ? (selectedVariant.presentaciones?.find((p) => p.id === selectedPresentacionId) ?? selectedVariant.presentaciones?.[0] ?? null) : null;
   // `precioVentaBs` es el precio normal de la presentación; el que se cobra es `precioFinalBs` (ya con su descuento, si tiene uno vigente).
   const priceBs = presentacion ? (presentacion.precioFinalBs ?? Number(presentacion.precioVentaBs)) : selectedVariant ? selectedVariant.finalPriceBs : product.finalPriceBs;
+  // Meta Pixel: una persona vio este producto (una vez por ficha, no cada vez que cambia la variante).
+  useEffect(() => {
+    trackMeta("ViewContent", { content_ids: [product.productCode], content_type: "product", content_name: product.name, value: priceBs, currency: "BOB" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id]);
   const discountBs = presentacion ? (presentacion.descuentoBs ?? 0) : Number(selectedVariant ? selectedVariant.discountBs : product.discountBs);
   const estado = selectedVariant ? selectedVariant.estado : "DISPONIBLE";
   // PREVENTA cuenta como disponible para comprar/mostrar precio (ver isSoldOut en catalog-display.ts):
