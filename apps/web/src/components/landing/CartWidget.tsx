@@ -84,7 +84,8 @@ export function CartWidget() {
     <>
       <button type="button" className="landing-cart-fab" aria-label="Ver carrito" onClick={open}>
         <CartIcon />
-        {totalItems > 0 && <span className="landing-cart-fab-badge">{totalItems}</span>}
+        {/* key={totalItems}: al cambiar la cantidad el elemento se vuelve a crear y reinicia la animación de "salto". */}
+        {totalItems > 0 && <span key={totalItems} className="landing-cart-fab-badge landing-cart-fab-badge--pop">{totalItems}</span>}
       </button>
 
       {rendered && (
