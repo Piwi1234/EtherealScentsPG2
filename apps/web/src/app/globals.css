@@ -16779,3 +16779,7 @@ input.field--sin-flechas::-webkit-inner-spin-button {
 @media (prefers-reduced-motion: reduce) {
   .landing-product-detail-add-btn--ok, .landing-add-check, .landing-cart-fab-badge--pop { animation: none; stroke-dashoffset: 0; }
 }
+
+/* Tarjeta de decants: confirmación "Agregado" antes del contador */
+.landing-decant-add--ok { background: #1f7a4d !important; animation: landing-add-pop 0.35s ease; }
+@media (prefers-reduced-motion: reduce) { .landing-decant-add--ok { animation: none; } }
