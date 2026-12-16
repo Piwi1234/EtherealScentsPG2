@@ -7,9 +7,8 @@ import { getCookieConsent, setCookieConsent, type CookieConsentValue } from "../
 /**
  * Banner inferior (no modal bloqueante): no tapa el resto del sitio, se puede seguir navegando con
  * el banner visible. Se muestra una sola vez por navegador hasta que se elija Aceptar o Rechazar (ver
- * getCookieConsent, localStorage). Hoy el sitio no tiene ningún script de terceros (Analytics, Pixel)
- * que dependa de este consentimiento — si se agrega alguno más adelante, ese código debe revisar
- * getCookieConsent() antes de inicializarse, en vez de cargar siempre.
+ * getCookieConsent, localStorage). El Pixel de Meta depende de este consentimiento; si se agrega algún script de terceros más, debe revisar
+ * getCookieConsent() antes de inicializarse, en vez de cargar siempre. El Pixel de Meta (MetaPixel.tsx / lib/meta-pixel.ts) ya lo hace.
  *
  * Usa solo variables --es-* (definidas en :root), nunca --lp-* — este componente se monta como
  * hermano de {children} en CartRoot.tsx, fuera de cualquier .landing-page (cada página define las

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { trackMeta } from "./meta-pixel";
 
 export type CartItem = {
   // productId + variantId (o "base" si el producto no tiene variantes con precio propio) — identifica
@@ -66,6 +67,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [items, hydrated]);
 
   const addItem = useCallback((item: Omit<CartItem, "qty">, qty = 1) => {
+    trackMeta("AddToCart", { content_ids: [item.code], content_type: "product", content_name: item.name, value: item.unitPriceBs * qty, currency: "BOB" });
     setItems((prev) => {
       const existing = prev.find((i) => i.key === item.key);
       if (existing) return prev.map((i) => (i.key === item.key ? { ...i, qty: i.qty + qty } : i));
