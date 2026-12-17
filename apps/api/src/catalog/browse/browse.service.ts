@@ -207,8 +207,8 @@ export interface FindCatalogProductsQuery {
   maxPriceBs?: string;
   /** "actualizados" (última modificación, usado por el carrusel de ofertas del home), "nombre-asc",
    * "nombre-desc" (usado por el desplegable de orden de Gestión → Productos), "precio-asc"/
-   * "precio-desc", "relevancia" (total histórico vendido, de mayor a menor — ver
-   * getSoldQuantitiesByProduct). Cualquier otro valor (u omitido, ej. "recientes") es el orden por
+   * "precio-desc", "relevancia" (vendido en los últimos 120 días, luego visitas de 30 días, luego
+   * más recientes — ver getSoldQuantitiesByProduct). Cualquier otro valor (u omitido, ej. "recientes") es el orden por
    * defecto, más reciente creado primero. */
   sortBy?: string;
 }
@@ -392,7 +392,7 @@ export class CatalogBrowseService {
         );
       }
       if (soldByProduct) {
-        // Primero lo más vendido; entre productos con las mismas ventas (típicamente 0) gana el más visitado
+        // Primero lo más vendido (120 días); entre productos con las mismas ventas (típicamente 0) gana el más visitado
         // en los últimos días. Array.sort es estable: si también empatan en visitas se mantiene el orden del
         // fetch original (createdAt desc), así los más nuevos quedan primero dentro de ese empate.
         finalized.sort(
@@ -495,16 +495,21 @@ export class CatalogBrowseService {
     };
   }
 
-  /** Total histórico de unidades vendidas por producto ("Relevancia" del catálogo público) — solo
+  /** Días que cuentan las ventas para "Relevancia". */
+  private static readonly DIAS_VENTAS = 120;
+
+  /** Unidades vendidas por producto en los últimos DIAS_VENTAS días ("Relevancia" del catálogo público) — solo
    * ventas COMPLETADA, nunca BORRADOR/APROBADA/ANULADA (una proforma aprobada todavía puede
    * anularse, y una completada es la única terminal que representa una venta real). Prisma no puede
    * agrupar ProformaDetalle por el productId de su variante (es un campo de ProductVariant, no de
    * ProformaDetalle) en un solo groupBy, así que se arma en dos pasos: sumar cantidad por variante,
    * y después mapear cada variante a su producto. */
   private async getSoldQuantitiesByProduct(): Promise<Map<string, number>> {
+    const desde = new Date();
+    desde.setDate(desde.getDate() - CatalogBrowseService.DIAS_VENTAS);
     const sumsByVariant = await this.prisma.proformaDetalle.groupBy({
       by: ["varianteId"],
-      where: { proforma: { tipo: "VENTA", estado: "COMPLETADA" } },
+      where: { proforma: { tipo: "VENTA", estado: "COMPLETADA", fecha: { gte: desde } } },
       _sum: { cantidad: true },
     });
     if (sumsByVariant.length === 0) return new Map();
