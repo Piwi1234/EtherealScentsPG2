@@ -40,6 +40,7 @@ import type {
   EmpresaInput,
   Envio,
   EnvioResumen,
+  EnviosResumenTarjetas,
   EstadoCuentaPorCobrar,
   EstadoSeguimientoProcura,
   HistoriaBloque,
@@ -1520,7 +1521,7 @@ export function cobrarCuenta(id: string, data: { monto: number; carteraId: strin
 // --- Envíos ---
 
 export function getEnvios(
-  query: { estado?: string; search?: string; proveedorId?: string; categoryId?: string; almacenId?: string; page?: number; limit?: number } = {},
+  query: { estado?: string; search?: string; proveedorId?: string; categoryId?: string; almacenId?: string; marcaId?: string; conFaltantes?: boolean; orden?: string; page?: number; limit?: number } = {},
 ) {
   const params = new URLSearchParams();
   if (query.estado) params.set("estado", query.estado);
@@ -1528,10 +1529,17 @@ export function getEnvios(
   if (query.proveedorId) params.set("proveedorId", query.proveedorId);
   if (query.categoryId) params.set("categoryId", query.categoryId);
   if (query.almacenId) params.set("almacenId", query.almacenId);
+  if (query.marcaId) params.set("marcaId", query.marcaId);
+  if (query.conFaltantes) params.set("conFaltantes", "true");
+  if (query.orden) params.set("orden", query.orden);
   if (query.page) params.set("page", String(query.page));
   if (query.limit) params.set("limit", String(query.limit));
   const qs = params.toString();
   return apiGet<Page<EnvioResumen>>(`/envios${qs ? `?${qs}` : ""}`);
+}
+
+export function getEnviosResumen() {
+  return apiGet<EnviosResumenTarjetas>("/envios/resumen");
 }
 
 export function getEnvio(id: string) {

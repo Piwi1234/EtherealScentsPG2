@@ -3,7 +3,7 @@
 import { Fragment, Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ApiError, deleteProforma, getBrands, getCategories, getEmpresas, getProducts, getProveedores, getRegistros } from "../../../lib/api";
+import { ApiError, deleteProforma, downloadProformaPdf, getBrands, getCategories, getEmpresas, getProducts, getProveedores, getRegistros } from "../../../lib/api";
 import type { Brand, Category, Empresa, EstadoPedido, Product, Proveedor, RegistroLinea, RegistroResumen, TipoProforma } from "../../../lib/types";
 import { NuevaProformaBoton } from "../../../components/proformas/NuevaProformaBoton";
 import { getAuthUser } from "../../../lib/auth";
@@ -351,6 +351,7 @@ function RegistrosPanel({
 
   const [data, setData] = useState<RegistrosData | null>(null);
   const [loading, setLoading] = useState(false);
+  const [descargandoId, setDescargandoId] = useState<string | null>(null);
   const [error, setError] = useState("");
   // Se incrementa al eliminar un borrador vacío para volver a pedir la lista.
   const [recarga, setRecarga] = useState(0);
@@ -489,6 +490,17 @@ function RegistrosPanel({
     const porId = new Map(grupos.map((g) => [g.proforma.id, g]));
     for (const v of data.proformasVacias) porId.set(v.id, { proforma: v, lineas: [] });
     grupos = data.ordenProformas.map((id) => porId.get(id)).filter((g): g is (typeof grupos)[number] => Boolean(g));
+  }
+
+  async function descargarPdf(id: string, codigo: string) {
+    setDescargandoId(id);
+    try {
+      await downloadProformaPdf(id, codigo);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+    } finally {
+      setDescargandoId(null);
+    }
   }
 
   function elegirEstado(valor: "" | "BORRADOR" | "APROBADA" | "COMPLETADA" | "ANULADA") {
@@ -821,169 +833,192 @@ function RegistrosPanel({
               {todasAbiertas ? "Contraer todo" : "Expandir todo"}
             </button>
           </div>
-          <div className="table-scroll">
-            <table className="table table-minimal table-compact">
-              <thead>
-                <tr>
-                  <th style={{ minWidth: 150 }}>Proforma / marca</th>
-                  <th style={{ minWidth: 200 }}>Producto</th>
-                  <th>Atributos</th>
-                  <th className="num">Cant.</th>
-                  <th>Estado del producto</th>
-                  <th className="num">{tipo === "COMPRA" ? "Costo unitario Bs" : "Precio unitario Bs"}</th>
-                  <th className="num">Subtotal Bs</th>
-                  {tipo === "COMPRA" && <th>Proveedor</th>}
-                  {tipo === "COMPRA" && <th>País de origen</th>}
-                  {tipo === "VENTA" && <th className="num">Pagado Bs</th>}
-                  {tipo === "VENTA" && <th className="num">Saldo Bs</th>}
-                </tr>
-              </thead>
-              <tbody>
+          <div className="reg-lista">
+            <div className="table-scroll">
+              <div className="envios-tabla reg-tabla">
+                <div className={`envios-fila envios-fila--cab reg-fila--${tipo === "VENTA" ? "venta" : "compra"}`}>
+                  <span className="envios-th">Nota</span>
+                  <span className="envios-th">Estado</span>
+                  <span className="envios-th">Unidades</span>
+                  <span className="envios-th reg-num">Total Bs</span>
+                  {tipo === "VENTA" && <span className="envios-th reg-num">Pagado Bs</span>}
+                  {tipo === "VENTA" && <span className="envios-th reg-num">Saldo Bs</span>}
+                </div>
                 {grupos.map((g) => {
                   const subtotalGrupo = sumaBs(g.lineas.map((l) => subtotalBs(l, tipo)));
+                  const abierta = abiertas.has(g.proforma.id);
+                  const unidades = g.lineas.reduce((n, l) => n + (tipo === "VENTA" ? l.cantidad / (l.presentacionVenta?.cantidadMl ?? 1) : l.cantidad), 0);
+                  const contexto = [
+                    formatDate(g.proforma.fecha),
+                    tipo === "VENTA" ? (g.proforma.cliente?.nombre ?? "Sin cliente") : null,
+                    g.proforma.almacen?.nombre ?? null,
+                    sinConcretar ? detalleSinConcretar(g.proforma) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+                  const abrirNota = () => {
+                    try {
+                      sessionStorage.setItem(FLAG_RESTAURAR, "1");
+                    } catch {
+                      // sin sessionStorage: al volver se empieza de cero
+                    }
+                  };
                   return (
                     <Fragment key={g.proforma.id}>
-                      <tr
-                        className="reg-group"
+                      <div
+                        className={`envios-fila envios-fila--envio reg-fila--${tipo === "VENTA" ? "venta" : "compra"}${abierta ? " abierto" : ""}`}
+                        aria-expanded={abierta}
                         onClick={() => alternarGrupo(g.proforma.id)}
-                        aria-expanded={abiertas.has(g.proforma.id)}
                       >
-                        <td className="reg-group-code">
-                          <span className="reg-chevron">{abiertas.has(g.proforma.id) ? "▾" : "▸"}</span>
-                          <Link
-                            href={`/dashboard/proformas/${g.proforma.id}`}
-                            className="action-btn solicitud-btn"
-                            title="Abrir la proforma"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              try {
-                                sessionStorage.setItem(FLAG_RESTAURAR, "1");
-                              } catch {
-                                // sin sessionStorage: al volver se empieza de cero
-                              }
-                            }}
-                          >
-                            {g.proforma.codigo}
-                            <span aria-hidden="true">→</span>
-                          </Link>
-                        </td>
-                        <td className="cell-muted" style={{ fontWeight: 400 }}>
-                          {g.lineas.length === 0 && <span className="badge badge-muted" style={{ marginRight: 6 }}>Sin productos</span>}
-                          {formatDate(g.proforma.fecha)}
-                          {tipo === "VENTA" && ` · ${g.proforma.cliente?.nombre ?? "Sin cliente"}`}
-                          {g.proforma.almacen && ` · ${g.proforma.almacen.nombre}`}
-                          {sinConcretar && ` · ${detalleSinConcretar(g.proforma)}`}
-                          {!abiertas.has(g.proforma.id) && g.lineas.length > 0 && ` · ${g.lineas.length} producto${g.lineas.length === 1 ? "" : "s"}`}
-                        </td>
-                        <td>
+                        <div className="envios-celda-envio">
+                          <span className="reg-chevron">{abierta ? "▾" : "▸"}</span>
+                          <div>
+                            <Link href={`/dashboard/proformas/${g.proforma.id}`} className="envios-codigo" title="Abrir la proforma" onClick={(e) => { e.stopPropagation(); abrirNota(); }}>
+                              {g.proforma.codigo}
+                            </Link>
+                            <span className="envios-sub">{contexto}</span>
+                          </div>
+                        </div>
+                        <div className="reg-estado">
                           <EstadoBadge estado={g.proforma.estado} />
+                          {g.proforma.entrega && <EntregaResumen entrega={g.proforma.entrega} />}
+                          {g.proforma.estado === "APROBADA" && g.proforma.avance && <AvanceCompra avance={g.proforma.avance} />}
                           {g.lineas.length === 0 && g.proforma.estado === "BORRADOR" && (
-                            <div style={{ marginTop: 2 }}>
-                              <button
-                                type="button"
-                                className="action-btn danger"
-                                onClick={async (e) => {
-                                  e.stopPropagation();
-                                  if (!confirm(`¿Eliminar el borrador ${g.proforma.codigo}? No tiene productos.`)) return;
-                                  try {
-                                    await deleteProforma(g.proforma.id);
-                                    setRecarga((n) => n + 1);
-                                  } catch (err) {
-                                    setError(err instanceof ApiError ? err.message : String(err));
-                                  }
-                                }}
-                              >
-                                Eliminar
-                              </button>
-                            </div>
+                            <button
+                              type="button"
+                              className="action-btn danger"
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                if (!confirm(`¿Eliminar el borrador ${g.proforma.codigo}? No tiene productos.`)) return;
+                                try {
+                                  await deleteProforma(g.proforma.id);
+                                  setRecarga((n) => n + 1);
+                                } catch (err) {
+                                  setError(err instanceof ApiError ? err.message : String(err));
+                                }
+                              }}
+                            >
+                              Eliminar
+                            </button>
                           )}
                           {g.proforma.estado === "ANULADA" && esAdmin && (
-                            <div style={{ marginTop: 2 }}>
-                              <button
-                                type="button"
-                                className="action-btn danger"
-                                title="Eliminar esta nota anulada (y todas sus líneas)"
-                                onClick={async (e) => {
-                                  e.stopPropagation();
-                                  const lineas =
-                                    g.lineas.length === 0
-                                      ? "No tiene productos."
-                                      : g.lineas.length === 1
-                                        ? "Se eliminará también su línea de producto."
-                                        : `Se eliminarán también sus ${g.lineas.length} líneas de productos.`;
-                                  if (!confirm(`¿Eliminar la nota anulada ${g.proforma.codigo}? ${lineas} Esta acción no se puede deshacer.`)) return;
-                                  try {
-                                    await deleteProforma(g.proforma.id);
-                                    setRecarga((n) => n + 1);
-                                  } catch (err) {
-                                    setError(err instanceof ApiError ? err.message : String(err));
-                                  }
-                                }}
-                              >
-                                Eliminar
-                              </button>
-                            </div>
+                            <button
+                              type="button"
+                              className="action-btn danger"
+                              title="Eliminar esta nota anulada (y todas sus líneas)"
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                const lineas =
+                                  g.lineas.length === 0
+                                    ? "No tiene productos."
+                                    : g.lineas.length === 1
+                                      ? "Se eliminará también su línea de producto."
+                                      : `Se eliminarán también sus ${g.lineas.length} líneas de productos.`;
+                                if (!confirm(`¿Eliminar la nota anulada ${g.proforma.codigo}? ${lineas} Esta acción no se puede deshacer.`)) return;
+                                try {
+                                  await deleteProforma(g.proforma.id);
+                                  setRecarga((n) => n + 1);
+                                } catch (err) {
+                                  setError(err instanceof ApiError ? err.message : String(err));
+                                }
+                              }}
+                            >
+                              Eliminar
+                            </button>
                           )}
-                          {g.proforma.entrega && (
-                            <div style={{ marginTop: 2 }}>
-                              <EntregaResumen entrega={g.proforma.entrega} />
-                            </div>
+                        </div>
+                        <div>
+                          {g.lineas.length === 0 ? (
+                            <span className="badge badge-muted">Sin productos</span>
+                          ) : (
+                            <span>
+                              <b>{unidades}</b> unidad{unidades === 1 ? "" : "es"}
+                            </span>
                           )}
-                          {g.proforma.estado === "APROBADA" && g.proforma.avance && (
-                            <div style={{ marginTop: 2 }}>
-                              <AvanceCompra avance={g.proforma.avance} />
-                            </div>
-                          )}
-                        </td>
-                        <td colSpan={3} />
-                        <td className="num">{money(subtotalGrupo)}</td>
-                        {tipo === "COMPRA" && <td colSpan={2} />}
+                        </div>
+                        <span className="reg-num">{money(subtotalGrupo)}</span>
+                        {tipo === "VENTA" && <span className="reg-num">{g.proforma.pagado !== undefined && g.proforma.estado !== "BORRADOR" ? money(g.proforma.pagado) : "—"}</span>}
                         {tipo === "VENTA" && (
-                          <>
-                            <td className="num">{g.proforma.pagado !== undefined && g.proforma.estado !== "BORRADOR" ? money(g.proforma.pagado) : "—"}</td>
-                            <td className="num">
-                              {g.proforma.total !== undefined && g.proforma.pagado !== undefined && g.proforma.estado !== "BORRADOR"
-                                ? money(Math.max(0, Math.round((g.proforma.total - g.proforma.pagado) * 100) / 100))
-                                : "—"}
-                            </td>
-                          </>
+                          <span className="reg-num">
+                            {g.proforma.total !== undefined && g.proforma.pagado !== undefined && g.proforma.estado !== "BORRADOR"
+                              ? money(Math.max(0, Math.round((g.proforma.total - g.proforma.pagado) * 100) / 100))
+                              : "—"}
+                          </span>
                         )}
-                      </tr>
-                      {abiertas.has(g.proforma.id) && g.lineas.map((linea) => {
-                        const etiqueta = atributosLabel(linea.variante);
-                        return (
-                          <tr key={linea.id}>
-                            <td className="reg-indent cell-muted">{linea.variante.product.brand?.name ?? "—"}</td>
-                            <td className="cell-primary">{linea.variante.product.name}</td>
-                            <td className="cell-muted" title={etiqueta ?? undefined}>
-                              {atributosCompactos(etiqueta)}
-                            </td>
-                            <td className="num">{tipo === "VENTA" ? linea.cantidad / (linea.presentacionVenta?.cantidadMl ?? 1) : linea.cantidad}</td>
-                            <td>
-                              <EstadoProducto linea={linea} tipo={tipo} />
-                            </td>
-                            <td className="num cell-muted">{money(unitarioBs(linea, tipo))}</td>
-                            <td className="num">{money(subtotalBs(linea, tipo))}</td>
-                            {tipo === "COMPRA" && <td className="cell-muted">{linea.proveedor?.nombre ?? "—"}</td>}
-                            {tipo === "COMPRA" && <td>{linea.proveedor?.paisProcedencia?.nombre ?? "—"}</td>}
-                            {tipo === "VENTA" && <td colSpan={2} />}
-                          </tr>
-                        );
-                      })}
+                      </div>
+                      {abierta && g.lineas.length > 0 && (
+                        <div className="envios-detalle">
+                          <div className="envios-detalle-caja">
+                            <div className="table-scroll">
+                              <table className="table table-minimal table-compact">
+                                <thead>
+                                  <tr>
+                                    <th>Marca</th>
+                                    <th style={{ minWidth: 200 }}>Producto</th>
+                                    <th>Atributos</th>
+                                    <th className="num">Cant.</th>
+                                    <th>Estado del producto</th>
+                                    <th className="num">{tipo === "COMPRA" ? "Costo unitario Bs" : "Precio unitario Bs"}</th>
+                                    <th className="num">Subtotal Bs</th>
+                                    {tipo === "COMPRA" && <th>Proveedor</th>}
+                                    {tipo === "COMPRA" && <th>País de origen</th>}
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {g.lineas.map((linea) => {
+                                    const etiqueta = atributosLabel(linea.variante);
+                                    return (
+                                      <tr key={linea.id}>
+                                        <td>{linea.variante.product.brand?.name ? <span className="envios-marca">{linea.variante.product.brand.name}</span> : <span className="cell-muted">—</span>}</td>
+                                        <td className="cell-primary">{linea.variante.product.name}</td>
+                                        <td className="cell-muted" title={etiqueta ?? undefined}>
+                                          {atributosCompactos(etiqueta)}
+                                        </td>
+                                        <td className="num">{tipo === "VENTA" ? linea.cantidad / (linea.presentacionVenta?.cantidadMl ?? 1) : linea.cantidad}</td>
+                                        <td>
+                                          <EstadoProducto linea={linea} tipo={tipo} />
+                                        </td>
+                                        <td className="num cell-muted">{money(unitarioBs(linea, tipo))}</td>
+                                        <td className="num">{money(subtotalBs(linea, tipo))}</td>
+                                        {tipo === "COMPRA" && <td className="cell-muted">{linea.proveedor?.nombre ?? "—"}</td>}
+                                        {tipo === "COMPRA" && <td>{linea.proveedor?.paisProcedencia?.nombre ?? "—"}</td>}
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                            <div className="envios-detalle-pie">
+                              <span className="cell-muted" style={{ fontSize: 12.5 }}>
+                                {unidades} unidad{unidades === 1 ? "" : "es"} · Subtotal <b>{money(subtotalGrupo)}</b>
+                              </span>
+                              <span className="envios-detalle-botones">
+                                <button type="button" className="action-btn" disabled={descargandoId === g.proforma.id} onClick={() => descargarPdf(g.proforma.id, g.proforma.codigo)}>
+                                  {descargandoId === g.proforma.id ? "Generando..." : "Descargar PDF"}
+                                </button>
+                                <Link href={`/dashboard/proformas/${g.proforma.id}`} className="action-btn" onClick={abrirNota}>
+                                  Abrir nota →
+                                </Link>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </Fragment>
                   );
                 })}
-                <tr className="reg-total">
-                  <td colSpan={3}>Total de esta página</td>
-                  <td className="num">{data.items.reduce((n, l) => n + (tipo === "VENTA" ? l.cantidad / (l.presentacionVenta?.cantidadMl ?? 1) : l.cantidad), 0)}</td>
-                  <td />
-                  <td />
-                  <td className="num">{money(sumaBs(data.items.map((l) => subtotalBs(l, tipo))))}</td>
-                  {tipo === "COMPRA" && <td colSpan={2} />}
-                  {tipo === "VENTA" && <td colSpan={2} />}
-                </tr>
-              </tbody>
-            </table>
+                <div className={`envios-fila reg-fila--${tipo === "VENTA" ? "venta" : "compra"} reg-total2`}>
+                  <span>Total de esta página</span>
+                  <span />
+                  <span>
+                    <b>{grupos.length}</b> nota{grupos.length === 1 ? "" : "s"} · {data.items.reduce((n, l) => n + (tipo === "VENTA" ? l.cantidad / (l.presentacionVenta?.cantidadMl ?? 1) : l.cantidad), 0)} unidades
+                  </span>
+                  <span className="reg-num">{money(sumaBs(data.items.map((l) => subtotalBs(l, tipo))))}</span>
+                  {tipo === "VENTA" && <span />}
+                  {tipo === "VENTA" && <span />}
+                </div>
+              </div>
+            </div>
           </div>
           {totalPages > 1 && (
             <div className="pagination">

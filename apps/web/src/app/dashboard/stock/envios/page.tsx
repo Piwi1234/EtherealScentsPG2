@@ -3,8 +3,8 @@
 import { Fragment, Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ApiError, createEnvio, downloadEnvioPdf, getAlmacenes, getCategories, getEnvios, getEnviosDisponibles, getProveedores } from "../../../../lib/api";
-import type { Almacen, Category, EnvioDisponible, EnvioResumen, EstadoEnvio, Page, Proveedor } from "../../../../lib/types";
+import { ApiError, createEnvio, downloadEnvioPdf, getAlmacenes, getBrands, getCategories, getEnvios, getEnviosDisponibles, getEnviosResumen, getProveedores } from "../../../../lib/api";
+import type { Almacen, Brand, Category, EnvioDisponible, EnviosResumenTarjetas, EnvioResumen, EstadoEnvio, Page, Proveedor } from "../../../../lib/types";
 import { Modal } from "../../../../components/Modal";
 import { AlmacenSelector, ProveedorSelector } from "../../../../components/proformas/selectors";
 import { ESTADO_ENVIO_CLASE, ESTADO_ENVIO_LABEL } from "../../../../lib/envio-estados";
@@ -16,15 +16,48 @@ function formatDate(value: string | null): string {
   return value ? new Date(value).toLocaleDateString("es-VE", { year: "numeric", month: "short", day: "numeric" }) : "—";
 }
 
+// Qué ve la lista: todos, un estado, o los que ya recibieron algo pero todavía tienen faltantes.
+type Vista = "" | EstadoEnvio | "FALTANTES";
+type Orden = "recientes" | "antiguos" | "codigo" | "faltantes" | "salida" | "recepcion";
+const ORDENES: [Orden, string][] = [
+  ["recientes", "Más recientes"],
+  ["antiguos", "Más antiguos"],
+  ["codigo", "Código de envío"],
+  ["faltantes", "Más faltantes"],
+  ["salida", "Fecha de salida"],
+  ["recepcion", "Fecha de recepción"],
+];
+
+function avanceEnvio(envio: EnvioResumen) {
+  const total = envio.items.reduce((n, i) => n + i.cantidad, 0);
+  const recibidas = envio.items.reduce((n, i) => n + i.cantidadRecibida, 0);
+  const faltan = total - recibidas;
+  const anulado = envio.estado === "ANULADO";
+  let tono = "neutro";
+  let texto = "sin salir";
+  if (envio.estado === "EN_TRANSITO") {
+    if (recibidas === 0) { tono = "azul"; texto = "en camino"; }
+    else if (faltan > 0) { tono = "ambar"; texto = `faltan ${faltan}`; }
+  }
+  if (envio.estado === "RECIBIDO") { tono = faltan > 0 ? "ambar" : "verde"; texto = faltan > 0 ? `faltaron ${faltan}` : "completo"; }
+  if (anulado) { tono = "neutro"; texto = "anulado"; }
+  return { total, recibidas, faltan, tono, texto, porcentaje: total > 0 ? Math.round((recibidas / total) * 100) : 0 };
+}
+
 function nombreVariante(v: EnvioDisponible["variante"]): string {
   const opciones = v.options.map((o) => o.optionValue.value).join(", ");
-  return `${v.product.brand?.name ? `${v.product.brand.name} · ` : ""}${v.product.name}${opciones ? ` — ${opciones}` : ""}`;
+  return `${v.product.name}${opciones ? ` — ${opciones}` : ""}`;
 }
 
 function EnviosContenido() {
   const router = useRouter();
   const params = useSearchParams();
-  const [estado, setEstado] = useState<"" | EstadoEnvio>("");
+  const [vista, setVista] = useState<Vista>("");
+  const [orden, setOrden] = useState<Orden>("recientes");
+  const [marcaId, setMarcaId] = useState("");
+  const [marcas, setMarcas] = useState<Brand[]>([]);
+  const [resumen, setResumen] = useState<EnviosResumenTarjetas | null>(null);
+  const [agrupar, setAgrupar] = useState<"envio" | "marca">("envio");
   const [categoryId, setCategoryId] = useState("");
   const [proveedorId, setProveedorId] = useState("");
   const [almacenFiltroId, setAlmacenFiltroId] = useState("");
@@ -49,7 +82,10 @@ function EnviosContenido() {
 
   useEffect(() => {
     getEnvios({
-      estado: estado || undefined,
+      estado: vista && vista !== "FALTANTES" ? vista : undefined,
+      conFaltantes: vista === "FALTANTES" || undefined,
+      marcaId: marcaId || undefined,
+      orden,
       categoryId: categoryId || undefined,
       proveedorId: proveedorId || undefined,
       almacenId: almacenFiltroId || undefined,
@@ -59,12 +95,14 @@ function EnviosContenido() {
     })
       .then(setData)
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, [estado, categoryId, proveedorId, almacenFiltroId, search, pageNum]);
+  }, [vista, orden, marcaId, categoryId, proveedorId, almacenFiltroId, search, pageNum]);
 
   useEffect(() => {
     getCategories().then((c) => setCategorias(c.filter((x) => x.parentId === null))).catch(() => {});
     getProveedores({ activo: "true", pageSize: 500 }).then((p) => setProveedores(p.items)).catch(() => {});
     getAlmacenes({ pageSize: 200 }).then((p) => setAlmacenes(p.items.filter((a) => a.activo))).catch(() => {});
+    getBrands().then(setMarcas).catch(() => {});
+    getEnviosResumen().then(setResumen).catch(() => {});
   }, []);
 
   // Búsqueda por producto o marca con debounce.
@@ -99,7 +137,8 @@ function EnviosContenido() {
   }
 
   function limpiar() {
-    setEstado("");
+    setVista("");
+    setMarcaId("");
     setCategoryId("");
     setProveedorId("");
     setAlmacenFiltroId("");
@@ -108,7 +147,7 @@ function EnviosContenido() {
     setPageNum(1);
   }
 
-  const hayFiltros = Boolean(estado || categoryId || proveedorId || almacenFiltroId || search);
+  const hayFiltros = Boolean(vista || marcaId || categoryId || proveedorId || almacenFiltroId || search);
 
   function openModal() {
     setFormError("");
@@ -160,67 +199,170 @@ function EnviosContenido() {
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const elegidas = Object.values(cantidades).reduce((n, c) => n + c, 0);
 
+  function elegirVista(v: Vista) {
+    setVista(v);
+    setPageNum(1);
+  }
+
+  // Encabezados que ordenan con un clic: cada uno alterna entre su orden y el de siempre.
+  function ordenarPor(o: Orden) {
+    setOrden((prev) => (prev === o ? "recientes" : o));
+    setPageNum(1);
+  }
+  function ordenarEnvio() {
+    setOrden((prev) => (prev === "recientes" ? "antiguos" : "recientes"));
+    setPageNum(1);
+  }
+  const flecha = (...activos: Orden[]) => (activos.includes(orden) ? (orden === "antiguos" ? " ↑" : " ↓") : " ↕");
+
+  const chipsActivos: { clave: string; texto: string; quitar: () => void }[] = [];
+  if (marcaId) chipsActivos.push({ clave: "marca", texto: `Marca: ${marcas.find((m) => m.id === marcaId)?.name ?? "…"}`, quitar: () => setMarcaId("") });
+  if (proveedorId) chipsActivos.push({ clave: "prov", texto: `Proveedor: ${proveedores.find((p) => p.id === proveedorId)?.nombre ?? "…"}`, quitar: () => setProveedorId("") });
+  if (categoryId) chipsActivos.push({ clave: "cat", texto: `Categoría: ${categorias.find((c) => c.id === categoryId)?.name ?? "…"}`, quitar: () => setCategoryId("") });
+  if (almacenFiltroId) chipsActivos.push({ clave: "alm", texto: `Almacén: ${almacenes.find((a) => a.id === almacenFiltroId)?.nombre ?? "…"}`, quitar: () => setAlmacenFiltroId("") });
+  if (search) chipsActivos.push({ clave: "q", texto: `Búsqueda: ${search}`, quitar: () => { setSearchInput(""); setSearch(""); } });
+
+  const chipsEstado: { valor: Vista; etiqueta: string; cuenta: number | null }[] = [
+    { valor: "", etiqueta: "Todos", cuenta: resumen?.total ?? null },
+    { valor: "ARMANDO", etiqueta: ESTADO_ENVIO_LABEL.ARMANDO, cuenta: resumen?.porEstado.ARMANDO ?? null },
+    { valor: "EN_TRANSITO", etiqueta: ESTADO_ENVIO_LABEL.EN_TRANSITO, cuenta: resumen?.porEstado.EN_TRANSITO ?? null },
+    { valor: "FALTANTES", etiqueta: "Con faltantes", cuenta: resumen?.conFaltantes.envios ?? null },
+    { valor: "RECIBIDO", etiqueta: ESTADO_ENVIO_LABEL.RECIBIDO, cuenta: resumen?.porEstado.RECIBIDO ?? null },
+    { valor: "ANULADO", etiqueta: ESTADO_ENVIO_LABEL.ANULADO, cuenta: resumen?.porEstado.ANULADO ?? null },
+  ];
+
+  const todosAbiertos = data ? data.items.every((e) => abiertos.has(e.id)) : false;
+
+  // Vista "Por marca": las líneas de los envíos de esta página, juntas por marca.
+  const porMarca = (() => {
+    if (!data) return [];
+    const mapa = new Map<string, { marca: string; lineas: { envio: EnvioResumen; item: EnvioResumen["items"][number] }[] }>();
+    for (const envio of data.items) {
+      for (const item of envio.items) {
+        const marca = item.compraDetalle.variante.product.brand?.name ?? "Sin marca";
+        const g = mapa.get(marca) ?? { marca, lineas: [] };
+        g.lineas.push({ envio, item });
+        mapa.set(marca, g);
+      }
+    }
+    return Array.from(mapa.values()).sort((a, b) => a.marca.localeCompare(b.marca, "es"));
+  })();
+
   return (
-    <div className="card">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, gap: 12, flexWrap: "wrap" }}>
-        <h1 style={{ margin: 0, fontSize: 20 }}>Envíos</h1>
+    <div className="envios-page">
+      <div className="envios-head">
+        <div>
+          <h1>Envíos</h1>
+          <p>
+            Un envío agrupa los productos ya recogidos (de una o varias compras y proveedores) que viajan juntos. Puede llegar por partes: lo que no
+            llegó sigue en camino y las compras se completan cuando llegó todo.
+          </p>
+        </div>
         <button type="button" className="btn-cta" onClick={openModal}>
           <span className="btn-cta-icon">+</span> Nuevo envío
         </button>
       </div>
-      <p className="cell-muted" style={{ marginTop: -8, marginBottom: 16, fontSize: 13 }}>
-        Un envío agrupa los productos ya recogidos (de una o varias compras y proveedores) que viajan juntos. Puede llegar por partes: lo que
-        no llegó sigue en camino y las compras se completan cuando llegó todo.
-      </p>
 
-      <div className="filters-bar">
-        <div className="filter-field">
-          <label className="filter-label">Categoría</label>
-          <select className="field" value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setPageNum(1); }}>
-            <option value="">Todas</option>
-            {categorias.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+      <div className="envios-tarjetas">
+        <button type="button" className={`envios-tarjeta${vista === "ARMANDO" ? " on" : ""}`} onClick={() => elegirVista(vista === "ARMANDO" ? "" : "ARMANDO")}>
+          <span className="envios-tarjeta-titulo">Armando</span>
+          <span className="envios-tarjeta-num">{resumen ? resumen.armando.envios : "—"}</span>
+          <span className="envios-tarjeta-sub">{resumen ? `${resumen.armando.unidades} unidades por enviar` : "\u00a0"}</span>
+        </button>
+        <button type="button" className={`envios-tarjeta envios-tarjeta--azul${vista === "EN_TRANSITO" ? " on" : ""}`} onClick={() => elegirVista(vista === "EN_TRANSITO" ? "" : "EN_TRANSITO")}>
+          <span className="envios-tarjeta-titulo">En camino</span>
+          <span className="envios-tarjeta-num">{resumen ? resumen.enCamino.envios : "—"}</span>
+          <span className="envios-tarjeta-sub">{resumen ? `${resumen.enCamino.unidades} unidades viajando` : "\u00a0"}</span>
+        </button>
+        <button type="button" className={`envios-tarjeta envios-tarjeta--ambar${vista === "FALTANTES" ? " on" : ""}`} onClick={() => elegirVista(vista === "FALTANTES" ? "" : "FALTANTES")}>
+          <span className="envios-tarjeta-titulo">Llegaron incompletos</span>
+          <span className="envios-tarjeta-num">{resumen ? resumen.conFaltantes.envios : "—"}</span>
+          <span className="envios-tarjeta-sub">{resumen ? `${resumen.conFaltantes.unidades} unidades todavía faltan` : "\u00a0"}</span>
+        </button>
+        <button type="button" className={`envios-tarjeta envios-tarjeta--verde${vista === "RECIBIDO" ? " on" : ""}`} onClick={() => elegirVista(vista === "RECIBIDO" ? "" : "RECIBIDO")}>
+          <span className="envios-tarjeta-titulo">Recibidos este mes</span>
+          <span className="envios-tarjeta-num">{resumen ? resumen.recibidosMes.envios : "—"}</span>
+          <span className="envios-tarjeta-sub">{resumen ? `${resumen.recibidosMes.unidades} unidades en stock` : "\u00a0"}</span>
+        </button>
+      </div>
+
+      <div className="envios-panel envios-filtros">
+        <div className="envios-chips" role="group" aria-label="Estado del envío">
+          {chipsEstado.map((c) => (
+            <button key={c.valor || "todos"} type="button" className={`envios-chip${vista === c.valor ? " on" : ""}`} onClick={() => elegirVista(c.valor)}>
+              {c.etiqueta}
+              {c.cuenta !== null && <b>{c.cuenta}</b>}
+            </button>
+          ))}
         </div>
 
-        <div className="filter-field">
-          <label className="filter-label">Estado</label>
-          <div className="seg" role="group" aria-label="Estado del envío">
-            {([["", "Todos"], ...(Object.keys(ESTADO_ENVIO_LABEL) as EstadoEnvio[]).map((k) => [k, ESTADO_ENVIO_LABEL[k]])] as [string, string][]).map(([valor, etiqueta]) => (
-              <button key={valor} type="button" className={estado === valor ? "on" : undefined} onClick={() => { setEstado(valor as "" | EstadoEnvio); setPageNum(1); }}>
-                {etiqueta}
-              </button>
-            ))}
+        <div className="envios-filtros-grid">
+          <div className="filter-field envios-filtro-buscar">
+            <label className="filter-label">Buscar producto o código</label>
+            <input className="field" type="search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Nombre, código o marca" />
+          </div>
+          <div className="filter-field">
+            <label className="filter-label">Marca</label>
+            <select className="field" value={marcaId} onChange={(e) => { setMarcaId(e.target.value); setPageNum(1); }}>
+              <option value="">Todas</option>
+              {marcas.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="filter-field">
+            <label className="filter-label">Proveedor</label>
+            <ProveedorSelector options={proveedores} value={proveedorId} placeholder="Todos" onChange={(id) => { setProveedorId(id); setPageNum(1); }} />
+          </div>
+          <div className="filter-field">
+            <label className="filter-label">Categoría</label>
+            <select className="field" value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setPageNum(1); }}>
+              <option value="">Todas</option>
+              {categorias.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="filter-field">
+            <label className="filter-label">Almacén destino</label>
+            <select className="field" value={almacenFiltroId} onChange={(e) => { setAlmacenFiltroId(e.target.value); setPageNum(1); }}>
+              <option value="">Todos</option>
+              {almacenes.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.nombre}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="filter-field">
+            <label className="filter-label">Ordenar por</label>
+            <select className="field envios-orden" value={orden} onChange={(e) => { setOrden(e.target.value as Orden); setPageNum(1); }}>
+              {ORDENES.map(([valor, etiqueta]) => (
+                <option key={valor} value={valor}>
+                  {etiqueta}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
-        <div className="filter-field" style={{ minWidth: 200 }}>
-          <label className="filter-label">Proveedor</label>
-          <ProveedorSelector options={proveedores} value={proveedorId} placeholder="Todos" onChange={(id) => { setProveedorId(id); setPageNum(1); }} />
-        </div>
-
-        <div className="filter-field" style={{ minWidth: 220, flex: 1 }}>
-          <label className="filter-label">Producto o marca</label>
-          <input className="field" type="search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Nombre, código o marca" />
-        </div>
-
-        <div className="filter-field">
-          <label className="filter-label">Almacén destino</label>
-          <select className="field" value={almacenFiltroId} onChange={(e) => { setAlmacenFiltroId(e.target.value); setPageNum(1); }}>
-            <option value="">Todos</option>
-            {almacenes.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
-
         {hayFiltros && (
-          <div style={{ display: "flex", alignItems: "flex-end" }}>
+          <div className="envios-activos">
+            <span>Filtros activos:</span>
+            {vista && (
+              <button type="button" className="envios-chip envios-chip--chico" onClick={() => elegirVista("")}>
+                Estado: {vista === "FALTANTES" ? "Con faltantes" : ESTADO_ENVIO_LABEL[vista]} <span aria-hidden="true">×</span>
+              </button>
+            )}
+            {chipsActivos.map((c) => (
+              <button key={c.clave} type="button" className="envios-chip envios-chip--chico" onClick={() => { c.quitar(); setPageNum(1); }}>
+                {c.texto} <span aria-hidden="true">×</span>
+              </button>
+            ))}
             <button type="button" className="link-button" onClick={limpiar}>
               Limpiar filtros
             </button>
@@ -230,146 +372,235 @@ function EnviosContenido() {
 
       {error && <p className="error-text">{error}</p>}
       {!data && !error && <p>Cargando...</p>}
-      {data && data.items.length === 0 && <p>No hay envíos con estos filtros.</p>}
+      {data && data.items.length === 0 && (
+        <div className="envios-panel">
+          <p style={{ margin: 0 }}>No hay envíos con estos filtros.</p>
+        </div>
+      )}
       {data && data.items.length > 0 && (
-        <>
-          <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 6 }}>
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => setAbiertos(data.items.every((e) => abiertos.has(e.id)) ? new Set() : new Set(data.items.map((e) => e.id)))}
-            >
-              {data.items.every((e) => abiertos.has(e.id)) ? "Contraer todo" : "Expandir todo"}
-            </button>
+        <div className="envios-panel envios-lista">
+          <div className="envios-lista-barra">
+            <span className="envios-lista-total">
+              <b>{data.total} {data.total === 1 ? "envío" : "envíos"}</b> · mostrando {(pageNum - 1) * data.pageSize + 1}–{(pageNum - 1) * data.pageSize + data.items.length}
+            </span>
+            <div className="envios-lista-acciones">
+              <div className="seg" role="group" aria-label="Cómo agrupar">
+                <button type="button" className={agrupar === "envio" ? "on" : undefined} onClick={() => setAgrupar("envio")}>
+                  Por envío
+                </button>
+                <button type="button" className={agrupar === "marca" ? "on" : undefined} onClick={() => setAgrupar("marca")}>
+                  Por marca
+                </button>
+              </div>
+              {agrupar === "envio" && (
+                <button type="button" className="action-btn" onClick={() => setAbiertos(todosAbiertos ? new Set() : new Set(data.items.map((e) => e.id)))}>
+                  {todosAbiertos ? "Contraer todo" : "Expandir todo"}
+                </button>
+              )}
+            </div>
           </div>
-          <div className="table-scroll">
-            <table className="table table-minimal table-compact">
-              <thead>
-                <tr>
-                  <th>Envío</th>
-                  <th>Estado</th>
-                  <th>Almacén destino</th>
-                  <th>Compras</th>
-                  <th className="num">Productos</th>
-                  <th className="num">Llegaron</th>
-                  <th>Salió</th>
-                  <th>Recibido</th>
-                </tr>
-              </thead>
-              <tbody>
+
+          {agrupar === "envio" && (
+            <div className="table-scroll">
+              <div className="envios-tabla">
+                <div className="envios-fila envios-fila--cab">
+                  <button type="button" className={`envios-th${orden === "recientes" || orden === "antiguos" ? " on" : ""}`} onClick={ordenarEnvio}>Envío{flecha("recientes", "antiguos")}</button>
+                  <span className="envios-th">Estado</span>
+                  <span className="envios-th">Destino</span>
+                  <button type="button" className={`envios-th${orden === "faltantes" ? " on" : ""}`} onClick={() => ordenarPor("faltantes")}>Llegaron{flecha("faltantes")}</button>
+                  <button type="button" className={`envios-th${orden === "salida" ? " on" : ""}`} onClick={() => ordenarPor("salida")}>Salió{flecha("salida")}</button>
+                  <button type="button" className={`envios-th${orden === "recepcion" ? " on" : ""}`} onClick={() => ordenarPor("recepcion")}>Recibido{flecha("recepcion")}</button>
+                </div>
                 {data.items.map((envio) => {
-                  const total = envio.items.reduce((n, i) => n + i.cantidad, 0);
-                  const recibidas = envio.items.reduce((n, i) => n + i.cantidadRecibida, 0);
+                  const av = avanceEnvio(envio);
                   const compras = Array.from(new Set(envio.items.map((i) => i.compraDetalle.proforma.codigo)));
+                  const marcasEnvio = new Set(envio.items.map((i) => i.compraDetalle.variante.product.brand?.name ?? "—"));
+                  const proveedoresEnvio = new Set(envio.items.map((i) => i.compraDetalle.proveedor?.nombre ?? "—"));
                   const abierto = abiertos.has(envio.id);
                   return (
                     <Fragment key={envio.id}>
-                      <tr className="reg-group" aria-expanded={abierto} onClick={() => alternar(envio.id)} style={{ cursor: "pointer" }}>
-                        <td className="reg-group-code">
+                      <div className={`envios-fila envios-fila--envio${abierto ? " abierto" : ""}`} aria-expanded={abierto} onClick={() => alternar(envio.id)}>
+                        <div className="envios-celda-envio">
                           <span className="reg-chevron">{abierto ? "▾" : "▸"}</span>
-                          <Link href={`/dashboard/stock/envios/${envio.id}`} className="action-btn solicitud-btn" title="Abrir el envío" onClick={(e) => e.stopPropagation()}>
-                            {envio.codigo}
-                            <span aria-hidden="true">→</span>
-                          </Link>
-                        </td>
-                        <td>
+                          <div>
+                            <Link href={`/dashboard/stock/envios/${envio.id}`} className="envios-codigo" title="Abrir el envío" onClick={(e) => e.stopPropagation()}>
+                              {envio.codigo}
+                            </Link>
+                            <span className="envios-sub">{compras.length > 0 ? `${compras.length === 1 ? "Compra" : "Compras"} ${compras.join(", ")}` : "Sin compras"}</span>
+                          </div>
+                        </div>
+                        <span>
                           <span className={`badge ${ESTADO_ENVIO_CLASE[envio.estado]}`}>{ESTADO_ENVIO_LABEL[envio.estado]}</span>
-                        </td>
-                        <td className="cell-muted" style={{ fontWeight: 400 }}>{envio.almacenDestino.nombre}</td>
-                        <td className="cell-muted" style={{ fontWeight: 400 }}>{compras.length > 0 ? compras.join(", ") : "—"}</td>
-                        <td className="num">{total}</td>
-                        <td className="num">
-                          {recibidas} de {total}
-                        </td>
-                        <td className="cell-muted" style={{ fontWeight: 400 }}>{formatDate(envio.fechaEnvio)}</td>
-                        <td className="cell-muted" style={{ fontWeight: 400 }}>{formatDate(envio.fechaRecepcion)}</td>
-                      </tr>
+                        </span>
+                        <span>{envio.almacenDestino.nombre}</span>
+                        <div className="envios-avance">
+                          <div className="envios-avance-texto">
+                            <span>
+                              <b>{av.recibidas}</b> de {av.total}
+                            </span>
+                            <span className={`envios-avance-estado envios-avance-estado--${av.tono}`}>{av.texto}</span>
+                          </div>
+                          <div className="envios-barra">
+                            <span className={`envios-barra-${av.tono}`} style={{ width: `${av.tono === "azul" && av.porcentaje === 0 ? 3 : av.porcentaje}%` }} />
+                          </div>
+                        </div>
+                        <span className="envios-fecha">{formatDate(envio.fechaEnvio)}</span>
+                        <span className="envios-fecha">{formatDate(envio.fechaRecepcion)}</span>
+                      </div>
                       {abierto && (
-                        <tr>
-                          <td colSpan={8} style={{ padding: "4px 12px 14px 34px" }}>
-                            <table className="table table-minimal table-compact">
-                              <thead>
-                                <tr>
-                                  <th>Marca</th>
-                                  <th style={{ minWidth: 220 }}>Producto</th>
-                                  <th>Compra</th>
-                                  <th>Proveedor</th>
-                                  <th className="num">Cant.</th>
-                                  <th className="num">Llegaron</th>
-                                  <th className="num">Faltan</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {envio.items.map((i) => {
-                                  const v = i.compraDetalle.variante;
-                                  const opciones = v.options.map((o) => o.optionValue.value).join(", ");
-                                  const falta = i.cantidad - i.cantidadRecibida;
-                                  return (
-                                    <tr key={i.id}>
-                                      <td className="cell-muted">{v.product.brand?.name ?? "—"}</td>
-                                      <td className="cell-primary">
-                                        {v.product.name}
-                                        {opciones && <span className="cell-muted" style={{ fontWeight: 400 }}> — {opciones}</span>}
-                                      </td>
-                                      <td>
-                                        <Link href={`/dashboard/proformas/${i.compraDetalle.proforma.id}`} className="link-button">
-                                          {i.compraDetalle.proforma.codigo}
-                                        </Link>
-                                      </td>
-                                      <td className="cell-muted">{i.compraDetalle.proveedor?.nombre ?? "—"}</td>
-                                      <td className="num">{i.cantidad}</td>
-                                      <td className="num">{i.cantidadRecibida}</td>
-                                      <td className="num">{falta > 0 ? <span className="badge badge-warn">{falta}</span> : <span className="cell-muted">—</span>}</td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                              <tfoot>
-                                <tr>
-                                  <td colSpan={4} className="cell-muted" style={{ textAlign: "right", fontWeight: 600 }}>
-                                    Total de unidades
-                                  </td>
-                                  <td className="num cell-primary">{total}</td>
-                                  <td className="num cell-primary">{recibidas}</td>
-                                  <td className="num cell-primary">{total - recibidas > 0 ? total - recibidas : "—"}</td>
-                                </tr>
-                              </tfoot>
-                            </table>
-                            <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", marginTop: 8 }}>
-                              {envio.nota && <span className="cell-muted" style={{ fontSize: 12.5 }}>Nota: {envio.nota}</span>}
-                              {envio.notaPie && <span className="cell-muted" style={{ fontSize: 12.5 }}>Pie del PDF: {envio.notaPie}</span>}
-                              <span style={{ marginLeft: "auto", display: "flex", gap: 10 }}>
+                        <div className="envios-detalle">
+                          <div className="envios-detalle-caja">
+                            <div className="table-scroll">
+                              <table className="table table-minimal table-compact">
+                                <thead>
+                                  <tr>
+                                    <th>Marca</th>
+                                    <th style={{ minWidth: 220 }}>Producto</th>
+                                    <th>Compra</th>
+                                    <th>Proveedor</th>
+                                    <th className="num">Cant.</th>
+                                    <th className="num">Llegaron</th>
+                                    <th className="num">Faltan</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {envio.items.map((i) => {
+                                    const v = i.compraDetalle.variante;
+                                    const opciones = v.options.map((o) => o.optionValue.value).join(", ");
+                                    const falta = i.cantidad - i.cantidadRecibida;
+                                    return (
+                                      <tr key={i.id}>
+                                        <td>{v.product.brand?.name ? <span className="envios-marca">{v.product.brand.name}</span> : <span className="cell-muted">—</span>}</td>
+                                        <td className="cell-primary">
+                                          {v.product.name}
+                                          {opciones && <span className="cell-muted" style={{ fontWeight: 400 }}> · {opciones}</span>}
+                                        </td>
+                                        <td>
+                                          <Link href={`/dashboard/proformas/${i.compraDetalle.proforma.id}`} className="link-button">
+                                            {i.compraDetalle.proforma.codigo}
+                                          </Link>
+                                        </td>
+                                        <td className="cell-muted">{i.compraDetalle.proveedor?.nombre ?? "—"}</td>
+                                        <td className="num">{i.cantidad}</td>
+                                        <td className="num">{i.cantidadRecibida}</td>
+                                        <td className="num">{falta > 0 ? <span className="badge badge-warn">{falta}</span> : <span className="cell-muted">—</span>}</td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                                <tfoot>
+                                  <tr>
+                                    <td colSpan={4} className="cell-muted" style={{ textAlign: "right", fontWeight: 600 }}>
+                                      Total de unidades
+                                    </td>
+                                    <td className="num cell-primary">{av.total}</td>
+                                    <td className="num cell-primary">{av.recibidas}</td>
+                                    <td className="num cell-primary">{av.faltan > 0 ? av.faltan : "—"}</td>
+                                  </tr>
+                                </tfoot>
+                              </table>
+                            </div>
+                            <div className="envios-detalle-pie">
+                              <span className="cell-muted" style={{ fontSize: 12.5 }}>
+                                {marcasEnvio.size} {marcasEnvio.size === 1 ? "marca" : "marcas"} · {proveedoresEnvio.size} {proveedoresEnvio.size === 1 ? "proveedor" : "proveedores"}
+                                {envio.nota ? ` · Nota: ${envio.nota}` : ""}
+                                {envio.notaPie ? ` · Pie del PDF: ${envio.notaPie}` : ""}
+                              </span>
+                              <span className="envios-detalle-botones">
                                 <button type="button" className="action-btn" disabled={descargandoId === envio.id} onClick={() => descargar(envio)}>
                                   {descargandoId === envio.id ? "Generando..." : "Descargar PDF"}
                                 </button>
                                 <Link href={`/dashboard/stock/envios/${envio.id}`} className="action-btn">
-                                  Abrir envío
+                                  Abrir envío →
                                 </Link>
                               </span>
                             </div>
-                          </td>
-                        </tr>
+                          </div>
+                        </div>
                       )}
                     </Fragment>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+              </div>
+            </div>
+          )}
 
-      {data && data.items.length > 0 && totalPages > 1 && (
-        <div className="pagination">
-          <button type="button" className={`pagination-btn${pageNum <= 1 ? " disabled" : ""}`} disabled={pageNum <= 1} onClick={() => setPageNum((p) => p - 1)}>
-            ← Anterior
-          </button>
-          <span className="pagination-info">
-            Página {pageNum} de {totalPages}
-          </span>
-          <button type="button" className={`pagination-btn${pageNum >= totalPages ? " disabled" : ""}`} disabled={pageNum >= totalPages} onClick={() => setPageNum((p) => p + 1)}>
-            Siguiente →
-          </button>
+          {agrupar === "marca" && (
+            <div className="envios-marcas">
+              <p className="cell-muted" style={{ margin: "0 0 10px", fontSize: 12.5 }}>
+                Lo que viaja en los envíos de esta página, junto por marca.
+              </p>
+              {porMarca.map((g) => {
+                const cant = g.lineas.reduce((n, l) => n + l.item.cantidad, 0);
+                const llegaron = g.lineas.reduce((n, l) => n + l.item.cantidadRecibida, 0);
+                return (
+                  <div key={g.marca} className="envios-marca-grupo">
+                    <div className="envios-marca-cab">
+                      <span className="envios-marca">{g.marca}</span>
+                      <span className="cell-muted" style={{ fontSize: 12.5 }}>
+                        {cant} unidades · llegaron {llegaron}
+                        {cant - llegaron > 0 ? ` · faltan ${cant - llegaron}` : ""}
+                      </span>
+                    </div>
+                    <div className="table-scroll">
+                      <table className="table table-minimal table-compact">
+                        <thead>
+                          <tr>
+                            <th>Envío</th>
+                            <th style={{ minWidth: 220 }}>Producto</th>
+                            <th>Compra</th>
+                            <th>Proveedor</th>
+                            <th className="num">Cant.</th>
+                            <th className="num">Llegaron</th>
+                            <th className="num">Faltan</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {g.lineas.map(({ envio, item: i }) => {
+                            const v = i.compraDetalle.variante;
+                            const opciones = v.options.map((o) => o.optionValue.value).join(", ");
+                            const falta = i.cantidad - i.cantidadRecibida;
+                            return (
+                              <tr key={i.id}>
+                                <td>
+                                  <Link href={`/dashboard/stock/envios/${envio.id}`} className="link-button">
+                                    {envio.codigo}
+                                  </Link>
+                                </td>
+                                <td className="cell-primary">
+                                  {v.product.name}
+                                  {opciones && <span className="cell-muted" style={{ fontWeight: 400 }}> · {opciones}</span>}
+                                </td>
+                                <td className="cell-muted">{i.compraDetalle.proforma.codigo}</td>
+                                <td className="cell-muted">{i.compraDetalle.proveedor?.nombre ?? "—"}</td>
+                                <td className="num">{i.cantidad}</td>
+                                <td className="num">{i.cantidadRecibida}</td>
+                                <td className="num">{falta > 0 ? <span className="badge badge-warn">{falta}</span> : <span className="cell-muted">—</span>}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {totalPages > 1 && (
+            <div className="pagination envios-paginacion">
+              <button type="button" className={`pagination-btn${pageNum <= 1 ? " disabled" : ""}`} disabled={pageNum <= 1} onClick={() => setPageNum((p) => p - 1)}>
+                ← Anterior
+              </button>
+              <span className="pagination-info">
+                Página {pageNum} de {totalPages}
+              </span>
+              <button type="button" className={`pagination-btn${pageNum >= totalPages ? " disabled" : ""}`} disabled={pageNum >= totalPages} onClick={() => setPageNum((p) => p + 1)}>
+                Siguiente →
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -401,6 +632,7 @@ function EnviosContenido() {
                       <tr>
                         <th>Compra</th>
                         <th>Proveedor</th>
+                        <th>Marca</th>
                         <th style={{ minWidth: 200 }}>Producto</th>
                         <th className="num">Recogidas sin enviar</th>
                         <th className="num">Enviar</th>
@@ -411,6 +643,7 @@ function EnviosContenido() {
                         <tr key={l.id}>
                           <td>{l.proforma.codigo}</td>
                           <td className="cell-muted">{l.proveedor?.nombre ?? l.proforma.proveedor?.nombre ?? "—"}</td>
+                          <td>{l.variante.product.brand?.name ? <span className="envios-marca">{l.variante.product.brand.name}</span> : <span className="cell-muted">—</span>}</td>
                           <td className="cell-primary">{nombreVariante(l.variante)}</td>
                           <td className="num">{l.disponible}</td>
                           <td className="num">

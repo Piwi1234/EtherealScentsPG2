@@ -78,13 +78,14 @@ export class EnviosService {
     const categoryIds = query.categoryId ? await this.categories.getDescendantIds(query.categoryId) : undefined;
     const filtroProducto: Prisma.ProductWhereInput = {
       categoryId: categoryIds ? { in: categoryIds } : undefined,
+      brandId: query.marcaId,
       ...(palabras.length > 0
         ? {
             AND: filtroProductoPorPalabras(palabras),
           }
         : {}),
     };
-    const hayFiltroDeContenido = Boolean(query.proveedorId || categoryIds || palabras.length > 0);
+    const hayFiltroDeContenido = Boolean(query.proveedorId || categoryIds || query.marcaId || palabras.length > 0);
     const where: Prisma.EnvioWhereInput = {
       estado: query.estado,
       almacenDestinoId: query.almacenId,
@@ -92,12 +93,46 @@ export class EnviosService {
         ? { items: { some: { compraDetalle: { proveedorId: query.proveedorId, variante: { product: filtroProducto } } } } }
         : {}),
     };
-    const [items, total] = await Promise.all([
-      this.prisma.envio.findMany({
-        where,
-        skip,
-        take,
+
+    // Lo que depende de sumar unidades (faltantes) no se puede pedir a la base: se calcula con las cantidades de cada envío.
+    const orden = query.orden ?? "recientes";
+    let idsOrdenados: string[] | null = null;
+    if (query.conFaltantes || orden === "faltantes") {
+      const filas = await this.prisma.envio.findMany({
+        where: { ...where, ...(query.conFaltantes ? { estado: EstadoEnvio.EN_TRANSITO } : {}) },
+        select: { id: true, estado: true, createdAt: true, items: { select: { cantidad: true, cantidadRecibida: true } } },
         orderBy: { createdAt: "desc" },
+      });
+      const calc = filas.map((f) => {
+        const total = f.items.reduce((n, i) => n + i.cantidad, 0);
+        const recibidas = f.items.reduce((n, i) => n + i.cantidadRecibida, 0);
+        return { id: f.id, estado: f.estado, faltan: total - recibidas, parcial: recibidas > 0 && recibidas < total };
+      });
+      const elegidos = query.conFaltantes ? calc.filter((c) => c.estado === EstadoEnvio.EN_TRANSITO && c.parcial) : calc;
+      // Más faltantes primero; los envíos anulados o sin faltantes quedan al final, en su orden de creación.
+      if (orden === "faltantes") elegidos.sort((a, b) => (b.estado === EstadoEnvio.ANULADO ? 0 : b.faltan) - (a.estado === EstadoEnvio.ANULADO ? 0 : a.faltan));
+      idsOrdenados = elegidos.map((c) => c.id);
+    }
+
+    const orderBy: Prisma.EnvioOrderByWithRelationInput[] =
+      orden === "antiguos"
+        ? [{ createdAt: "asc" }]
+        : orden === "codigo"
+          ? [{ codigo: "asc" }]
+          : orden === "salida"
+            ? [{ fechaEnvio: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }]
+            : orden === "recepcion"
+              ? [{ fechaRecepcion: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }]
+              : [{ createdAt: "desc" }];
+    const whereFinal: Prisma.EnvioWhereInput = idsOrdenados ? { id: { in: idsOrdenados.slice(skip, skip + take) } } : where;
+
+    const [itemsDb, totalDb] = await Promise.all([
+      this.prisma.envio.findMany({
+        where: whereFinal,
+        // Con un orden calculado la página ya viene recortada por id; si no, se pagina en la base.
+        skip: idsOrdenados ? undefined : skip,
+        take: idsOrdenados ? undefined : take,
+        orderBy,
         // Todo el contenido del envío, para mostrarlo desplegado en la lista (productos en orden alfabético).
         include: {
           almacenDestino: true,
@@ -111,9 +146,56 @@ export class EnviosService {
           },
         },
       }),
-      this.prisma.envio.count({ where }),
+      idsOrdenados ? Promise.resolve(idsOrdenados.length) : this.prisma.envio.count({ where }),
     ]);
-    return { items, total, page, pageSize };
+    const items = idsOrdenados ? [...itemsDb].sort((a, b) => idsOrdenados!.indexOf(a.id) - idsOrdenados!.indexOf(b.id)) : itemsDb;
+    return { items, total: totalDb, page, pageSize };
+  }
+
+  /** Números de las tarjetas y los contadores de la lista de envíos. */
+  async resumen() {
+    const inicioMes = new Date();
+    inicioMes.setDate(1);
+    inicioMes.setHours(0, 0, 0, 0);
+    const [porEstado, vivos, recibidosMes] = await Promise.all([
+      this.prisma.envio.groupBy({ by: ["estado"], _count: { _all: true } }),
+      this.prisma.envio.findMany({
+        where: { estado: { in: [EstadoEnvio.ARMANDO, EstadoEnvio.EN_TRANSITO] } },
+        select: { estado: true, items: { select: { cantidad: true, cantidadRecibida: true } } },
+      }),
+      this.prisma.envio.findMany({
+        where: { estado: EstadoEnvio.RECIBIDO, fechaRecepcion: { gte: inicioMes } },
+        select: { items: { select: { cantidadRecibida: true } } },
+      }),
+    ]);
+    const conteo: Record<EstadoEnvio, number> = { ARMANDO: 0, EN_TRANSITO: 0, RECIBIDO: 0, ANULADO: 0 };
+    for (const g of porEstado) conteo[g.estado] = g._count._all;
+
+    let armandoUnidades = 0;
+    let enCaminoUnidades = 0;
+    let conFaltantes = 0;
+    let faltanUnidades = 0;
+    for (const e of vivos) {
+      const total = e.items.reduce((n, i) => n + i.cantidad, 0);
+      const recibidas = e.items.reduce((n, i) => n + i.cantidadRecibida, 0);
+      if (e.estado === EstadoEnvio.ARMANDO) {
+        armandoUnidades += total;
+      } else {
+        enCaminoUnidades += total - recibidas;
+        if (recibidas > 0 && recibidas < total) {
+          conFaltantes += 1;
+          faltanUnidades += total - recibidas;
+        }
+      }
+    }
+    return {
+      porEstado: conteo,
+      total: conteo.ARMANDO + conteo.EN_TRANSITO + conteo.RECIBIDO + conteo.ANULADO,
+      armando: { envios: conteo.ARMANDO, unidades: armandoUnidades },
+      enCamino: { envios: conteo.EN_TRANSITO, unidades: enCaminoUnidades },
+      conFaltantes: { envios: conFaltantes, unidades: faltanUnidades },
+      recibidosMes: { envios: recibidosMes.length, unidades: recibidosMes.reduce((n, e) => n + e.items.reduce((m, i) => m + i.cantidadRecibida, 0), 0) },
+    };
   }
 
   async findOne(id: string) {
