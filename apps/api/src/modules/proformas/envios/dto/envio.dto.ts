@@ -1,6 +1,6 @@
 import { ApiPropertyOptional, ApiProperty } from "@nestjs/swagger";
-import { Type } from "class-transformer";
-import { ArrayMinSize, IsArray, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min, ValidateNested } from "class-validator";
+import { Transform, Type } from "class-transformer";
+import { ArrayMinSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min, ValidateNested } from "class-validator";
 import { EstadoEnvio } from "@app/database";
 
 export class EnvioItemDto {
@@ -61,6 +61,9 @@ export class UpdateEnvioItemDto {
   cantidad!: number;
 }
 
+export const ORDENES_ENVIO = ["recientes", "antiguos", "codigo", "faltantes", "salida", "recepcion"] as const;
+export type OrdenEnvio = (typeof ORDENES_ENVIO)[number];
+
 export class QueryEnvioDto {
   @ApiPropertyOptional({ enum: EstadoEnvio })
   @IsOptional()
@@ -86,6 +89,22 @@ export class QueryEnvioDto {
   @IsOptional()
   @IsUUID()
   almacenId?: string;
+
+  @ApiPropertyOptional({ description: "Envíos con productos de esta marca." })
+  @IsOptional()
+  @IsUUID()
+  marcaId?: string;
+
+  @ApiPropertyOptional({ description: "Solo envíos en camino que ya recibieron algo pero todavía les faltan unidades." })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === "true")
+  @IsBoolean()
+  conFaltantes?: boolean;
+
+  @ApiPropertyOptional({ enum: ORDENES_ENVIO, default: "recientes" })
+  @IsOptional()
+  @IsIn(ORDENES_ENVIO as unknown as string[])
+  orden?: OrdenEnvio;
 
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()

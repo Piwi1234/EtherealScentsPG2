@@ -25,6 +25,12 @@ export class EnviosController {
     return this.envios.findAll(query);
   }
 
+  @Get("resumen")
+  @ApiOperation({ summary: "Tarjetas de la lista: envíos por estado, unidades por enviar, en camino, faltantes y recibidos del mes." })
+  resumen() {
+    return this.envios.resumen();
+  }
+
   // Ruta estática antes de ":id" — si no, Express la matchea como un id.
   @Get("disponibles")
   @ApiOperation({ summary: "Productos ya recogidos que todavía no están (del todo) en ningún envío." })

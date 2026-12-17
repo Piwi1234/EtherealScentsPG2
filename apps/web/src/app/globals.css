@@ -16783,3 +16783,86 @@ input.field--sin-flechas::-webkit-inner-spin-button {
 /* Tarjeta de decants: confirmación "Agregado" antes del contador */
 .landing-decant-add--ok { background: #1f7a4d !important; animation: landing-add-pop 0.35s ease; }
 @media (prefers-reduced-motion: reduce) { .landing-decant-add--ok { animation: none; } }
+
+/* Gestión · Envíos: tarjetas de resumen, filtros, avance y detalle */
+.envios-page {
+  --e-surface: var(--color-surface, #fff);
+  --e-line: var(--color-divider, #e8e0d0);
+  --e-text: var(--color-text, #2e2e36);
+  --e-muted: color-mix(in srgb, var(--e-text) 62%, transparent);
+  --e-soft: color-mix(in srgb, var(--e-text) 6%, transparent);
+  --e-navy: var(--color-accent, #1c3561);
+  --e-azul: #1d4fb8; --e-ambar: #a15c00; --e-verde: #1a6b43;
+  display: flex; flex-direction: column; gap: 18px;
+}
+.nocturne-theme .envios-page { --e-azul: #8fb0ff; --e-ambar: #f0b44a; --e-verde: #5fd09a; --e-navy: #7f72d0; }
+.envios-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.envios-head h1 { margin: 0 0 4px; font-size: 24px; }
+.envios-head p { margin: 0; max-width: 720px; font-size: 13.5px; line-height: 1.5; color: var(--e-muted); }
+.envios-tarjetas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.envios-tarjeta { display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; color: var(--e-text); background: var(--e-surface); border: 1px solid var(--e-line); border-radius: 12px; padding: 16px 18px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+.envios-tarjeta:hover { border-color: var(--e-muted); }
+.envios-tarjeta.on { border-color: var(--e-navy); box-shadow: 0 0 0 2px color-mix(in srgb, var(--e-navy) 35%, transparent); }
+.envios-tarjeta-titulo { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--e-muted); }
+.envios-tarjeta-num { font-size: 28px; font-weight: 700; line-height: 1.25; margin-top: 4px; }
+.envios-tarjeta--azul .envios-tarjeta-num { color: var(--e-azul); }
+.envios-tarjeta--ambar .envios-tarjeta-num { color: var(--e-ambar); }
+.envios-tarjeta--verde .envios-tarjeta-num { color: var(--e-verde); }
+.envios-tarjeta-sub { font-size: 12.5px; color: var(--e-muted); }
+.envios-panel { background: var(--e-surface); border: 1px solid var(--e-line); border-radius: 12px; }
+.envios-filtros { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+.envios-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.envios-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--e-line); background: var(--e-surface); font: inherit; font-size: 13px; font-weight: 500; color: var(--e-text); cursor: pointer; }
+.envios-chip b { font-weight: 600; font-size: 12px; color: var(--e-muted); }
+.envios-chip.on { background: var(--e-navy); border-color: var(--e-navy); color: #fff; }
+.envios-chip.on b { color: rgba(255, 255, 255, 0.8); }
+.envios-chip--chico { height: 26px; font-size: 12px; }
+.envios-filtros-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.1fr); gap: 12px; align-items: end; }
+.envios-orden { border-color: var(--e-navy); font-weight: 600; }
+.envios-activos { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--e-muted); }
+.envios-lista-barra { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 18px; border-bottom: 1px solid var(--e-line); }
+.envios-lista-total { font-size: 13px; color: var(--e-muted); }
+.envios-lista-total b { color: var(--e-text); }
+.envios-lista-acciones { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.envios-tabla { min-width: 860px; }
+.envios-fila { display: grid; grid-template-columns: minmax(150px, 1.3fr) 118px minmax(130px, 1fr) minmax(170px, 1.3fr) 110px 110px; gap: 0 16px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--e-line); font-size: 13.5px; }
+.envios-fila--cab { padding: 10px 18px; background: var(--e-soft); }
+.envios-th { font: inherit; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--e-muted); background: none; border: 0; padding: 0; text-align: left; cursor: default; }
+button.envios-th { cursor: pointer; }
+button.envios-th:hover, .envios-th.on { color: var(--e-navy); }
+.envios-fila--envio { cursor: pointer; }
+.envios-fila--envio:hover, .envios-fila--envio.abierto { background: var(--e-soft); }
+.envios-celda-envio { display: flex; align-items: flex-start; gap: 6px; }
+.envios-codigo { font-weight: 700; font-size: 14.5px; color: var(--e-navy); text-decoration: none; }
+.envios-codigo:hover { text-decoration: underline; }
+.envios-sub { display: block; font-size: 12px; color: var(--e-muted); margin-top: 2px; }
+.envios-fecha { font-size: 13px; color: var(--e-muted); }
+.envios-avance { display: flex; flex-direction: column; gap: 5px; }
+.envios-avance-texto { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.envios-avance-estado { font-weight: 600; color: var(--e-muted); }
+.envios-avance-estado--azul { color: var(--e-azul); }
+.envios-avance-estado--ambar { color: var(--e-ambar); }
+.envios-avance-estado--verde { color: var(--e-verde); }
+.envios-barra { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--e-text) 16%, transparent); overflow: hidden; }
+.envios-barra span { display: block; height: 100%; border-radius: 4px; }
+.envios-barra-azul { background: var(--e-azul); }
+.envios-barra-ambar { background: var(--e-ambar); }
+.envios-barra-verde { background: var(--e-verde); }
+.envios-barra-neutro { background: #7b8496; }
+.envios-detalle { padding: 4px 18px 16px 32px; border-bottom: 1px solid var(--e-line); background: var(--e-soft); }
+.envios-detalle-caja { background: var(--e-surface); border: 1px solid var(--e-line); border-radius: 10px; padding: 4px 0 0; overflow: hidden; }
+.envios-detalle-pie { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 11px 16px; border-top: 1px solid var(--e-line); background: var(--e-soft); }
+.envios-detalle-botones { display: flex; gap: 8px; }
+.envios-marca { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 6px; background: color-mix(in srgb, var(--e-navy) 18%, transparent); color: var(--e-text); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.envios-marcas { padding: 14px 18px; display: flex; flex-direction: column; gap: 14px; }
+.envios-marca-grupo { border: 1px solid var(--e-line); border-radius: 10px; overflow: hidden; }
+.envios-marca-cab { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--e-soft); border-bottom: 1px solid var(--e-line); }
+.envios-paginacion { padding: 12px 18px; border-top: 1px solid var(--e-line); }
+@media (max-width: 1100px) {
+  .envios-tarjetas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .envios-filtros-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .envios-tarjetas { grid-template-columns: minmax(0, 1fr); }
+  .envios-filtros-grid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1610,6 +1610,16 @@ export type Envio = {
 /** Fila del listado: el envío con todos sus productos (en orden alfabético), para verlo desplegado. */
 export type EnvioResumen = Omit<Envio, "recepciones">;
 
+/** Números de las tarjetas y de los contadores de la lista de envíos. */
+export type EnviosResumenTarjetas = {
+  porEstado: Record<EstadoEnvio, number>;
+  total: number;
+  armando: { envios: number; unidades: number };
+  enCamino: { envios: number; unidades: number };
+  conFaltantes: { envios: number; unidades: number };
+  recibidosMes: { envios: number; unidades: number };
+};
+
 /** Línea de compra con unidades ya recogidas que todavía se pueden sumar a un envío. */
 export type EnvioDisponible = {
   id: string;
