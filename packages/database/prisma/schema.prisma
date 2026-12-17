@@ -494,6 +494,7 @@ model Product {
   attributeValues     ProductAttributeValue[]
   variantOptionValues ProductVariantOptionValue[]
   variants            ProductVariant[]
+  vistasDia           ProductoVistaDia[]
   // Historias que eligieron este producto a mano para su sugerencia final (sugerenciaTipo PERFUMES)
   // — ver HistoriaSugerenciaProducto.
   historiaSugerencias HistoriaSugerenciaProducto[]
@@ -1406,6 +1407,18 @@ model Envio {
 
   @@index([estado])
   @@map("envios")
+}
+
+/// Visitas a la ficha de un producto, sumadas por día (sin datos de la persona). Desempatan "Relevancia" en el catálogo público.
+model ProductoVistaDia {
+  productId String   @map("product_id") @db.Uuid
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  fecha     DateTime @db.Date
+  vistas    Int      @default(0)
+
+  @@id([productId, fecha])
+  @@index([fecha])
+  @@map("producto_vistas_dia")
 }
 
 /// Cuánto de una línea de compra (ya recogida) viaja en este envío.

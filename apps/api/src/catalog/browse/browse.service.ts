@@ -371,6 +371,8 @@ export class CatalogBrowseService {
         this.prisma.product.findMany({ where, orderBy, include: includeDetails }),
         isRelevanciaSort ? this.getSoldQuantitiesByProduct() : Promise.resolve(null),
       ]);
+      // Desempate de "Relevancia": visitas de los últimos días a la ficha del producto.
+      const vistasPorProducto = isRelevanciaSort ? await this.getVistasRecientesPorProducto() : null;
       let finalized = all.map((item) => finalizeProduct(item, exchangeRate)).map(quitarDecantsSiCorresponde);
 
       if (query.onlyInStock === "true") {
@@ -390,10 +392,14 @@ export class CatalogBrowseService {
         );
       }
       if (soldByProduct) {
-        // Array.sort es estable: entre productos con el mismo total vendido (típicamente 0, sin
-        // ninguna venta completada todavía) se mantiene el orden del fetch original (createdAt
-        // desc) — los más nuevos quedan primero dentro de ese empate, en vez de un orden arbitrario.
-        finalized.sort((a, b) => (soldByProduct.get(b.id) ?? 0) - (soldByProduct.get(a.id) ?? 0));
+        // Primero lo más vendido; entre productos con las mismas ventas (típicamente 0) gana el más visitado
+        // en los últimos días. Array.sort es estable: si también empatan en visitas se mantiene el orden del
+        // fetch original (createdAt desc), así los más nuevos quedan primero dentro de ese empate.
+        finalized.sort(
+          (a, b) =>
+            (soldByProduct.get(b.id) ?? 0) - (soldByProduct.get(a.id) ?? 0) ||
+            (vistasPorProducto?.get(b.id) ?? 0) - (vistasPorProducto?.get(a.id) ?? 0),
+        );
       }
 
       const pageItems = finalized.slice(skip, skip + take);
@@ -517,6 +523,34 @@ export class CatalogBrowseService {
       totals.set(productId, (totals.get(productId) ?? 0) + cantidad);
     }
     return totals;
+  }
+
+  /** Días que cuentan las visitas para desempatar "Relevancia". */
+  private static readonly DIAS_VISTAS = 30;
+
+  /** Visitas a la ficha de cada producto en los últimos DIAS_VISTAS días. */
+  private async getVistasRecientesPorProducto(): Promise<Map<string, number>> {
+    const desde = new Date();
+    desde.setDate(desde.getDate() - CatalogBrowseService.DIAS_VISTAS);
+    const filas = await this.prisma.productoVistaDia.groupBy({
+      by: ["productId"],
+      where: { fecha: { gte: desde } },
+      _sum: { vistas: true },
+    });
+    return new Map(filas.map((f) => [f.productId, f._sum.vistas ?? 0]));
+  }
+
+  /** Suma una visita al producto en el día de hoy. Los bots y rastreadores no cuentan; un producto que no existe se ignora. */
+  async registrarVista(productId: string, userAgent?: string): Promise<void> {
+    if (!userAgent || /bot|crawl|spider|slurp|facebookexternalhit|preview|headless|lighthouse|monitor/i.test(userAgent)) return;
+    try {
+      await this.prisma.$executeRaw`
+        INSERT INTO producto_vistas_dia (product_id, fecha, vistas)
+        VALUES (${productId}::uuid, CURRENT_DATE, 1)
+        ON CONFLICT (product_id, fecha) DO UPDATE SET vistas = producto_vistas_dia.vistas + 1`;
+    } catch {
+      // producto inexistente (la clave foránea falla) o un fallo puntual: una visita perdida no justifica un error.
+    }
   }
 
   /** Detalle público de un producto (página de producto del catálogo). */
