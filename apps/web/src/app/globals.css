@@ -16866,3 +16866,15 @@ button.envios-th:hover, .envios-th.on { color: var(--e-navy); }
   .envios-tarjetas { grid-template-columns: minmax(0, 1fr); }
   .envios-filtros-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Gestión · Registros: notas desplegables con el mismo estilo que Envíos */
+.reg-lista { border: 1px solid var(--e-line); border-radius: 12px; overflow: hidden; background: var(--e-surface); }
+.reg-lista, .envios-page { --e-surface: var(--color-surface, #fff); --e-line: var(--color-divider, #e8e0d0); --e-text: var(--color-text, #2e2e36); --e-muted: color-mix(in srgb, var(--e-text) 62%, transparent); --e-soft: color-mix(in srgb, var(--e-text) 6%, transparent); --e-navy: var(--color-accent, #1c3561); }
+.nocturne-theme .reg-lista { --e-navy: #7f72d0; }
+.reg-lista .envios-fila:last-child { border-bottom: 0; }
+.reg-fila--venta { grid-template-columns: minmax(200px, 1.4fr) minmax(170px, 1.1fr) minmax(170px, 1.1fr) 120px 110px 110px; }
+.reg-fila--compra { grid-template-columns: minmax(200px, 1.4fr) minmax(190px, 1.2fr) minmax(190px, 1.2fr) 130px; }
+.reg-tabla { min-width: 900px; }
+.reg-num { text-align: right; font-variant-numeric: tabular-nums; }
+.reg-estado { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.reg-total2 { background: var(--e-soft); font-weight: 600; }
