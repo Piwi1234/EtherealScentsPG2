@@ -1729,6 +1729,8 @@ export type DashTipoMonto = { tipo: string; monto: number; movimientos: number }
 export type DashFinanzasLado = { total: number; tipos: DashTipoMonto[] };
 export type DashFinanzasCuenta = {
   moneda: MonedaCartera;
+  /** Carteras de la cuenta con lo que movieron en el período (para elegir una). */
+  carteras: { id: string; nombre: string; ingresos: number; gastos: number; movimientos: number }[];
   ingresos: DashFinanzasLado;
   gastos: DashFinanzasLado;
   /** Totales del mes anterior; null cuando se mira todo el tiempo. */

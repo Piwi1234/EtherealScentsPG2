@@ -169,7 +169,7 @@ export class DashboardService {
   /**
    * Productos más vendidos agrupados por categoría de primer nivel (la raíz de la que cuelga la categoría del producto), en unidades
    * y Bs. Cuenta ventas aprobadas o completadas (igual que el resto del dashboard) y deja afuera los decants (sus líneas van en ml).
-   * Sin rango, todo el tiempo. Cada categoría trae hasta 50 productos ordenados por unidades; la pantalla reordena y recorta.
+   * Sin rango, todo el tiempo. Cada categoría trae hasta 100 productos por unidades más los 100 primeros por monto; la pantalla reordena.
    */
   async masVendidosPorCategoria(rango: { from: Date | null; to: Date | null }) {
     const [categorias, detalles] = await Promise.all([
@@ -217,10 +217,12 @@ export class DashboardService {
         categoria: g.categoria,
         unidades: g.unidades,
         total: round2(g.total),
-        productos: Array.from(g.productos.values())
-          .map((f) => ({ ...f, total: round2(f.total) }))
-          .sort((a, b) => b.unidades - a.unidades || b.total - a.total)
-          .slice(0, 50),
+        productos: (() => {
+          const todos = Array.from(g.productos.values()).map((f) => ({ ...f, total: round2(f.total) }));
+          const porUnidades = [...todos].sort((a, b) => b.unidades - a.unidades || b.total - a.total).slice(0, 100);
+          const porMonto = [...todos].sort((a, b) => b.total - a.total || b.unidades - a.unidades).slice(0, 100);
+          return Array.from(new Map([...porUnidades, ...porMonto].map((f) => [f.productoId, f])).values());
+        })(),
       }))
       .sort((a, b) => b.unidades - a.unidades);
   }
@@ -231,15 +233,24 @@ export class DashboardService {
    * tipo manual se muestran como "Cobros de ventas" (ingreso) o "Devoluciones de ventas" (gasto). Con mes, trae también los totales
    * del mes anterior para comparar.
    */
-  async finanzasPorTipo(rango: { from: Date | null; to: Date | null }) {
+  async finanzasPorTipo(rango: { from: Date | null; to: Date | null }, carteraId?: string) {
     const monedas = ["BS", "USD", "USDT", "GS", "CLP"] as const;
     const leer = (r: { from: Date | null; to: Date | null }) =>
       this.prisma.movimientoCartera.findMany({
         where: { traspasoId: null, ...(r.from && r.to ? { fecha: { gte: r.from, lt: r.to } } : {}) },
-        select: { monto: true, naturaleza: true, proformaId: true, tipoMovimiento: { select: { nombre: true } }, cartera: { select: { moneda: true } } },
+        select: { monto: true, naturaleza: true, proformaId: true, carteraId: true, tipoMovimiento: { select: { nombre: true } }, cartera: { select: { moneda: true, nombre: true } } },
       });
     const mesAnterior = rango.from && rango.to ? { from: new Date(rango.from.getFullYear(), rango.from.getMonth() - 1, 1), to: rango.from } : null;
-    const [movimientos, anteriores] = await Promise.all([leer(rango), mesAnterior ? leer(mesAnterior) : Promise.resolve(null)]);
+    const [todos, todosAnteriores, carterasDb] = await Promise.all([
+      leer(rango),
+      mesAnterior ? leer(mesAnterior) : Promise.resolve(null),
+      this.prisma.cartera.findMany({ select: { id: true, nombre: true, moneda: true, activo: true }, orderBy: { nombre: "asc" } }),
+    ]);
+    // Con carteraId, solo la cuenta (moneda) de esa cartera se limita a ella; las demás cuentas quedan completas.
+    const monedaFiltrada = carterasDb.find((c) => c.id === carteraId)?.moneda ?? null;
+    const aplica = (m: (typeof todos)[number]) => !carteraId || m.cartera.moneda !== monedaFiltrada || m.carteraId === carteraId;
+    const movimientos = todos.filter(aplica);
+    const anteriores = todosAnteriores ? todosAnteriores.filter(aplica) : null;
 
     const nombreDelTipo = (m: (typeof movimientos)[number]) =>
       m.tipoMovimiento?.nombre.trim() ||
@@ -263,8 +274,19 @@ export class DashboardService {
       };
       const anteriorTotal = (naturaleza: NaturalezaMovimiento) =>
         anteriores ? round2(anteriores.filter((m) => m.cartera.moneda === moneda && m.naturaleza === naturaleza).reduce((n, m) => n + Number(m.monto), 0)) : null;
+      // Carteras de la cuenta con lo que movieron en el período (siempre sin filtrar, para poder elegir entre ellas).
+      const carteras = carterasDb
+        .filter((c) => c.moneda === moneda)
+        .map((c) => {
+          const propios = todos.filter((m) => m.carteraId === c.id);
+          const suma = (n: NaturalezaMovimiento) => round2(propios.filter((m) => m.naturaleza === n).reduce((t, m) => t + Number(m.monto), 0));
+          return { id: c.id, nombre: c.nombre, activo: c.activo, ingresos: suma(NaturalezaMovimiento.INGRESO), gastos: suma(NaturalezaMovimiento.GASTO), movimientos: propios.length };
+        })
+        .filter((c) => c.activo || c.movimientos > 0)
+        .map(({ activo: _activo, ...c }) => c);
       return {
         moneda,
+        carteras,
         ingresos: lado(NaturalezaMovimiento.INGRESO),
         gastos: lado(NaturalezaMovimiento.GASTO),
         anterior: anteriores ? { ingresos: anteriorTotal(NaturalezaMovimiento.INGRESO), gastos: anteriorTotal(NaturalezaMovimiento.GASTO) } : null,

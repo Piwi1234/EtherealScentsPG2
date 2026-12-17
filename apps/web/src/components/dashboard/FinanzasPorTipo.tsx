@@ -67,6 +67,7 @@ export function FinanzasPorTipo({ className }: { className?: string }) {
   const [modo, setModo] = useState<"mensual" | "todo">("mensual");
   const [mes, setMes] = useState(mesActual());
   const [cuentaElegida, setCuentaElegida] = useState<MonedaCartera | "">("");
+  const [carteraId, setCarteraId] = useState("");
   const [data, setData] = useState<DashFinanzasCuenta[] | null>(null);
   const [error, setError] = useState(false);
 
@@ -74,17 +75,22 @@ export function FinanzasPorTipo({ className }: { className?: string }) {
     setData(null);
     setError(false);
     let vigente = true;
-    apiGet<DashFinanzasCuenta[]>(`/dashboard/finanzas-por-tipo${modo === "mensual" ? `?month=${mes}` : ""}`)
+    const params = new URLSearchParams();
+    if (modo === "mensual") params.set("month", mes);
+    if (carteraId) params.set("carteraId", carteraId);
+    const qs = params.toString();
+    apiGet<DashFinanzasCuenta[]>(`/dashboard/finanzas-por-tipo${qs ? `?${qs}` : ""}`)
       .then((r) => vigente && setData(r))
       .catch(() => vigente && setError(true));
     return () => {
       vigente = false;
     };
-  }, [modo, mes]);
+  }, [modo, mes, carteraId]);
 
   // Solo se ofrecen las cuentas con movimientos en el período; si la elegida no tiene, se muestra la primera que sí.
-  const activas = (data ?? []).filter((c) => c.ingresos.tipos.length > 0 || c.gastos.tipos.length > 0);
+  const activas = (data ?? []).filter((c) => c.ingresos.tipos.length > 0 || c.gastos.tipos.length > 0 || (carteraId !== "" && c.moneda === cuentaElegida));
   const cuenta = activas.find((c) => c.moneda === cuentaElegida) ?? activas[0];
+  const carteraActiva = cuenta?.carteras.find((c) => c.id === carteraId);
   const periodo = modo === "mensual" ? etiquetaMes(mes) : "todo el tiempo";
 
   return (
@@ -93,7 +99,7 @@ export function FinanzasPorTipo({ className }: { className?: string }) {
         <div>
           <p className="dash-widget-title">Ingresos y gastos por tipo</p>
           <p className="dash-widget-note">
-            Cada cuenta va en su propia moneda (no se convierten entre sí). Elegí una cuenta para ver cómo se reparten sus ingresos y gastos por tipo.
+            Cada cuenta va en su propia moneda (no se convierten entre sí). Elegí una cuenta y, si querés, una cartera puntual para ver cómo se reparten sus ingresos y gastos por tipo.
           </p>
         </div>
         <div className="dx-grupo">
@@ -119,7 +125,10 @@ export function FinanzasPorTipo({ className }: { className?: string }) {
               const flujo = c.ingresos.total + c.gastos.total;
               const pi = flujo > 0 ? Math.round((c.ingresos.total / flujo) * 100) : 0;
               return (
-                <button key={c.moneda} type="button" className={`fpt-cuenta${c.moneda === cuenta.moneda ? " on" : ""}`} onClick={() => setCuentaElegida(c.moneda)}>
+                <button key={c.moneda} type="button" className={`fpt-cuenta${c.moneda === cuenta.moneda ? " on" : ""}`} onClick={() => {
+                  if (c.moneda !== cuenta.moneda) setCarteraId("");
+                  setCuentaElegida(c.moneda);
+                }}>
                   <span className="fpt-cuenta-cab">
                     <b>{ETIQUETA[c.moneda]}</b>
                     <small>{NOMBRE_CUENTA[c.moneda]}</small>
@@ -153,8 +162,22 @@ export function FinanzasPorTipo({ className }: { className?: string }) {
 
           <div className="fpt-subtitulo">
             <b>Cuenta {ETIQUETA[cuenta.moneda]}</b>
-            <span>{modo === "mensual" ? periodo : "Todo el tiempo"} · suma de todas las carteras de la cuenta</span>
+            <span>
+              {modo === "mensual" ? periodo : "Todo el tiempo"} · {carteraActiva ? `solo la cartera ${carteraActiva.nombre}` : "suma de todas las carteras de la cuenta"}
+            </span>
           </div>
+          {cuenta.carteras.length > 1 && (
+            <div className="dx-chips fpt-carteras" role="group" aria-label="Cartera">
+              <button type="button" className={`dx-pill${!carteraActiva ? " on" : ""}`} onClick={() => setCarteraId("")}>
+                Todas las carteras
+              </button>
+              {cuenta.carteras.map((c) => (
+                <button key={c.id} type="button" className={`dx-pill${carteraActiva?.id === c.id ? " on" : ""}`} onClick={() => setCarteraId(c.id)} title={`${c.movimientos} movimientos`}>
+                  {c.nombre}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="fpt-kpis">
             <div className="fpt-kpi">

@@ -16952,3 +16952,4 @@ button.envios-th:hover, .envios-th.on { color: var(--e-navy); }
   .fpt-fila .dx-track, .fpt-fila .dx-sub { display: none; }
   .fpt-tipo { white-space: normal; line-height: 1.25; }
 }
+.dx-lista { height: 420px; overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; scrollbar-width: thin; }

@@ -90,9 +90,9 @@ export class DashboardController {
   }
 
   @Get("finanzas-por-tipo")
-  @ApiOperation({ summary: "Ingresos y gastos por tipo de movimiento y por cuenta (moneda): de un mes (\"YYYY-MM\") o, sin mes, de todo el tiempo." })
-  finanzasPorTipo(@Query("month") month?: string) {
-    return this.dashboard.finanzasPorTipo(rangoDeMes(month));
+  @ApiOperation({ summary: "Ingresos y gastos por tipo de movimiento y por cuenta (moneda): de un mes (\"YYYY-MM\") o, sin mes, de todo el tiempo. Con carteraId, la cuenta de esa cartera se limita a sus movimientos." })
+  finanzasPorTipo(@Query("month") month?: string, @Query("carteraId") carteraId?: string) {
+    return this.dashboard.finanzasPorTipo(rangoDeMes(month), carteraId || undefined);
   }
 
   @Get("top-clientes")

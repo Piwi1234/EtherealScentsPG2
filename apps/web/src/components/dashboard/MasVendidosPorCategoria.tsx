@@ -6,7 +6,7 @@ import type { DashMasVendidosCategoria } from "../../lib/types";
 import { SelectorMes, etiquetaMes } from "./SelectorMes";
 
 type Orden = "unidades" | "monto";
-const TOP = 8;
+const TOP = 100;
 
 function bs(value: number): string {
   return `Bs ${value.toLocaleString("es-BO", { maximumFractionDigits: 0 })}`;
@@ -24,7 +24,7 @@ function Lista({ categoria, orden }: { categoria: DashMasVendidosCategoria | und
     const clave = (p: DashMasVendidosCategoria["productos"][number]) => (orden === "unidades" ? p.unidades : p.total);
     return [...categoria.productos].sort((a, b) => clave(b) - clave(a)).slice(0, TOP);
   }, [categoria, orden]);
-  if (!categoria || filas.length === 0) return <p className="dash-empty">Sin ventas en este período.</p>;
+  if (!categoria || filas.length === 0) return <div className="dx-lista"><p className="dash-empty">Sin ventas en este período.</p></div>;
   const valor = (p: (typeof filas)[number]) => (orden === "unidades" ? p.unidades : p.total);
   const totalCategoria = orden === "unidades" ? categoria.unidades : categoria.total;
   const max = Math.max(1, ...filas.map(valor));
@@ -83,7 +83,7 @@ export function MasVendidosPorCategoria({ className }: { className?: string }) {
         <div>
           <p className="dash-widget-title">Productos más vendidos por categoría</p>
           <p className="dash-widget-note">
-            Ventas aprobadas o completadas, con su peso sobre la categoría. No incluye decants. Los {TOP} primeros, de todo el tiempo y del mes elegido.
+            Ventas aprobadas o completadas, con su peso sobre la categoría. No incluye decants. Los {TOP} primeros, de todo el tiempo y del mes elegido; deslizá la lista para ver más.
           </p>
         </div>
         <div className="dx-grupo" role="group" aria-label="Ordenar por">
@@ -115,7 +115,7 @@ export function MasVendidosPorCategoria({ className }: { className?: string }) {
               <div className="dx-caja-cab">
                 <b>Todo el tiempo</b>
                 <span className="dx-etq">
-                  Top {TOP} · {orden === "unidades" ? `${elegida.unidades} u.` : bs(elegida.total)} en total
+                  Top {Math.min(TOP, elegida.productos.length)} · {orden === "unidades" ? `${elegida.unidades} u.` : bs(elegida.total)} en total
                 </span>
               </div>
               <Lista categoria={elegida} orden={orden} />
@@ -125,7 +125,7 @@ export function MasVendidosPorCategoria({ className }: { className?: string }) {
                 <b>Mensual</b>
                 <SelectorMes month={mes} maxMonth={mesActual()} onMonthChange={setMes} />
               </div>
-              {delMes ? <Lista categoria={delMesElegida} orden={orden} /> : <p className="dash-empty">Cargando...</p>}
+              {delMes ? <Lista categoria={delMesElegida} orden={orden} /> : <div className="dx-lista"><p className="dash-empty">Cargando...</p></div>}
             </div>
           </div>
         </>
