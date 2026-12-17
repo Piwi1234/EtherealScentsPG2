@@ -6,6 +6,8 @@ import { useCart } from "../../../lib/cart-context";
 import { descuentoPct, displayPrice, flashUntilFor, getAllAttributeDetails, isNuevo, productImageSrc } from "../../../lib/catalog-display";
 import type { Category, Product } from "../../../lib/types";
 import { trackMeta } from "../../../lib/meta-pixel";
+import { apiPost } from "../../../lib/api";
+import { getAuthUser } from "../../../lib/auth";
 import { LandingNavbar } from "../../../components/landing/LandingNavbar";
 import { LandingFooter } from "../../../components/landing/LandingFooter";
 import { ProductCard } from "../../../components/landing/ProductCard";
@@ -129,6 +131,18 @@ export function ProductoDetailClient({
   useEffect(() => {
     trackMeta("ViewContent", { content_ids: [product.productCode], content_type: "product", content_name: product.name, value: priceBs, currency: "BOB" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id]);
+  // Visita a la ficha para el orden "Relevancia": una por producto y por pestaña, sin contar al personal de Gestión.
+  useEffect(() => {
+    if (getAuthUser()) return;
+    const clave = `vista:${product.id}`;
+    try {
+      if (sessionStorage.getItem(clave)) return;
+      sessionStorage.setItem(clave, "1");
+    } catch {
+      // sin sessionStorage: se cuenta igual, una vez por carga de la ficha
+    }
+    apiPost(`/catalog/products/${product.id}/vista`, {}).catch(() => {});
   }, [product.id]);
   const discountBs = presentacion ? (presentacion.descuentoBs ?? 0) : Number(selectedVariant ? selectedVariant.discountBs : product.discountBs);
   const estado = selectedVariant ? selectedVariant.estado : "DISPONIBLE";
