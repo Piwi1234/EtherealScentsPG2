@@ -23,6 +23,14 @@ function defaultRange(fromRaw?: string, toRaw?: string): { from: Date; to: Date 
   return { from: parseDate(fromRaw, defaultFrom), to: parseDate(toRaw, new Date()) };
 }
 
+/** Rango de un mes "YYYY-MM" (hora del servidor) o, sin mes, todo el tiempo (from/to null). */
+function rangoDeMes(month?: string): { from: Date | null; to: Date | null } {
+  if (!month) return { from: null, to: null };
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException(`Mes inválido: ${month}`);
+  const [y, m] = month.split("-").map(Number);
+  return { from: new Date(y, m - 1, 1), to: new Date(y, m, 1) };
+}
+
 @ApiTags("dashboard")
 @ApiBearerAuth()
 @Roles(Rol.ADMIN, Rol.SELLER)
@@ -73,6 +81,18 @@ export class DashboardController {
   ventasPorCategoria(@Query("from") from?: string, @Query("to") to?: string) {
     const range = defaultRange(from, to);
     return this.dashboard.ventasPorCategoria(range.from, range.to);
+  }
+
+  @Get("mas-vendidos")
+  @ApiOperation({ summary: "Productos más vendidos por categoría (de primer nivel): de un mes (\"YYYY-MM\") o, sin mes, de todo el tiempo." })
+  masVendidos(@Query("month") month?: string) {
+    return this.dashboard.masVendidosPorCategoria(rangoDeMes(month));
+  }
+
+  @Get("finanzas-por-tipo")
+  @ApiOperation({ summary: "Ingresos y gastos por tipo de movimiento y por cuenta (moneda): de un mes (\"YYYY-MM\") o, sin mes, de todo el tiempo." })
+  finanzasPorTipo(@Query("month") month?: string) {
+    return this.dashboard.finanzasPorTipo(rangoDeMes(month));
   }
 
   @Get("top-clientes")

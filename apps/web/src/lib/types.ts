@@ -1713,3 +1713,24 @@ export type ComboInput = {
   publicado?: boolean;
   items?: { varianteId: string; cantidad: number }[];
 };
+
+/** GET /dashboard/mas-vendidos: por categoría de primer nivel, sus productos más vendidos (hasta 50, por unidades). */
+export type DashMasVendidoProducto = { productoId: string; producto: string; marca: string | null; unidades: number; total: number };
+export type DashMasVendidosCategoria = {
+  categoriaId: string;
+  categoria: string;
+  unidades: number;
+  total: number;
+  productos: DashMasVendidoProducto[];
+};
+
+/** GET /dashboard/finanzas-por-tipo: por cuenta (moneda), ingresos y gastos repartidos por tipo de movimiento. */
+export type DashTipoMonto = { tipo: string; monto: number; movimientos: number };
+export type DashFinanzasLado = { total: number; tipos: DashTipoMonto[] };
+export type DashFinanzasCuenta = {
+  moneda: MonedaCartera;
+  ingresos: DashFinanzasLado;
+  gastos: DashFinanzasLado;
+  /** Totales del mes anterior; null cuando se mira todo el tiempo. */
+  anterior: { ingresos: number; gastos: number } | null;
+};

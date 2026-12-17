@@ -166,6 +166,112 @@ export class DashboardService {
       .sort((a, b) => b.total - a.total);
   }
 
+  /**
+   * Productos más vendidos agrupados por categoría de primer nivel (la raíz de la que cuelga la categoría del producto), en unidades
+   * y Bs. Cuenta ventas aprobadas o completadas (igual que el resto del dashboard) y deja afuera los decants (sus líneas van en ml).
+   * Sin rango, todo el tiempo. Cada categoría trae hasta 50 productos ordenados por unidades; la pantalla reordena y recorta.
+   */
+  async masVendidosPorCategoria(rango: { from: Date | null; to: Date | null }) {
+    const [categorias, detalles] = await Promise.all([
+      this.prisma.category.findMany({ select: { id: true, name: true, parentId: true } }),
+      this.prisma.proformaDetalle.findMany({
+        where: {
+          presentacionVentaId: null,
+          proforma: {
+            tipo: TipoProforma.VENTA,
+            estado: { in: ESTADOS_REALES },
+            ...(rango.from && rango.to ? { fecha: { gte: rango.from, lt: rango.to } } : {}),
+          },
+        },
+        select: {
+          cantidad: true,
+          subtotal: true,
+          variante: { select: { product: { select: { id: true, name: true, categoryId: true, brand: { select: { name: true } } } } } },
+        },
+      }),
+    ]);
+    const porId = new Map(categorias.map((c) => [c.id, c]));
+    const raiz = (id: string) => {
+      let actual = porId.get(id);
+      for (let i = 0; actual?.parentId && i < 10; i++) actual = porId.get(actual.parentId) ?? actual;
+      return actual;
+    };
+    type Fila = { productoId: string; producto: string; marca: string | null; unidades: number; total: number };
+    const porCategoria = new Map<string, { categoriaId: string; categoria: string; unidades: number; total: number; productos: Map<string, Fila> }>();
+    for (const d of detalles) {
+      const p = d.variante.product;
+      const cat = raiz(p.categoryId);
+      if (!cat) continue;
+      const g = porCategoria.get(cat.id) ?? { categoriaId: cat.id, categoria: cat.name, unidades: 0, total: 0, productos: new Map<string, Fila>() };
+      const fila = g.productos.get(p.id) ?? { productoId: p.id, producto: p.name, marca: p.brand?.name ?? null, unidades: 0, total: 0 };
+      fila.unidades += d.cantidad;
+      fila.total += Number(d.subtotal);
+      g.productos.set(p.id, fila);
+      g.unidades += d.cantidad;
+      g.total += Number(d.subtotal);
+      porCategoria.set(cat.id, g);
+    }
+    return Array.from(porCategoria.values())
+      .map((g) => ({
+        categoriaId: g.categoriaId,
+        categoria: g.categoria,
+        unidades: g.unidades,
+        total: round2(g.total),
+        productos: Array.from(g.productos.values())
+          .map((f) => ({ ...f, total: round2(f.total) }))
+          .sort((a, b) => b.unidades - a.unidades || b.total - a.total)
+          .slice(0, 50),
+      }))
+      .sort((a, b) => b.unidades - a.unidades);
+  }
+
+  /**
+   * Ingresos y gastos por tipo de movimiento, agrupados por cuenta (moneda; no se convierten entre sí). Suma todas las carteras de la
+   * cuenta y junta los tipos por nombre. Los traspasos no cuentan (mueven plata propia entre carteras). Los movimientos de ventas sin
+   * tipo manual se muestran como "Cobros de ventas" (ingreso) o "Devoluciones de ventas" (gasto). Con mes, trae también los totales
+   * del mes anterior para comparar.
+   */
+  async finanzasPorTipo(rango: { from: Date | null; to: Date | null }) {
+    const monedas = ["BS", "USD", "USDT", "GS", "CLP"] as const;
+    const leer = (r: { from: Date | null; to: Date | null }) =>
+      this.prisma.movimientoCartera.findMany({
+        where: { traspasoId: null, ...(r.from && r.to ? { fecha: { gte: r.from, lt: r.to } } : {}) },
+        select: { monto: true, naturaleza: true, proformaId: true, tipoMovimiento: { select: { nombre: true } }, cartera: { select: { moneda: true } } },
+      });
+    const mesAnterior = rango.from && rango.to ? { from: new Date(rango.from.getFullYear(), rango.from.getMonth() - 1, 1), to: rango.from } : null;
+    const [movimientos, anteriores] = await Promise.all([leer(rango), mesAnterior ? leer(mesAnterior) : Promise.resolve(null)]);
+
+    const nombreDelTipo = (m: (typeof movimientos)[number]) =>
+      m.tipoMovimiento?.nombre.trim() ||
+      (m.proformaId ? (m.naturaleza === NaturalezaMovimiento.INGRESO ? "Cobros de ventas" : "Devoluciones de ventas") : "Sin tipo");
+
+    return monedas.map((moneda) => {
+      const lado = (naturaleza: NaturalezaMovimiento) => {
+        const tipos = new Map<string, { tipo: string; monto: number; movimientos: number }>();
+        for (const m of movimientos) {
+          if (m.cartera.moneda !== moneda || m.naturaleza !== naturaleza) continue;
+          const tipo = nombreDelTipo(m);
+          const fila = tipos.get(tipo) ?? { tipo, monto: 0, movimientos: 0 };
+          fila.monto += Number(m.monto);
+          fila.movimientos += 1;
+          tipos.set(tipo, fila);
+        }
+        const lista = Array.from(tipos.values())
+          .map((t) => ({ ...t, monto: round2(t.monto) }))
+          .sort((a, b) => b.monto - a.monto);
+        return { total: round2(lista.reduce((n, t) => n + t.monto, 0)), tipos: lista };
+      };
+      const anteriorTotal = (naturaleza: NaturalezaMovimiento) =>
+        anteriores ? round2(anteriores.filter((m) => m.cartera.moneda === moneda && m.naturaleza === naturaleza).reduce((n, m) => n + Number(m.monto), 0)) : null;
+      return {
+        moneda,
+        ingresos: lado(NaturalezaMovimiento.INGRESO),
+        gastos: lado(NaturalezaMovimiento.GASTO),
+        anterior: anteriores ? { ingresos: anteriorTotal(NaturalezaMovimiento.INGRESO), gastos: anteriorTotal(NaturalezaMovimiento.GASTO) } : null,
+      };
+    });
+  }
+
   /** Top 10 clientes por total comprado en un mes puntual ("YYYY-MM"). */
   async topClientes(month: string) {
     const [y, m] = month.split("-").map(Number);

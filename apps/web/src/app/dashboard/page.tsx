@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { TopClientes } from "../../components/dashboard/TopClientes";
+import { MasVendidosPorCategoria } from "../../components/dashboard/MasVendidosPorCategoria";
+import { FinanzasPorTipo } from "../../components/dashboard/FinanzasPorTipo";
 import { SelectorMes, etiquetaMes } from "../../components/dashboard/SelectorMes";
 import { NuevaProformaBoton } from "../../components/proformas/NuevaProformaBoton";
 import { apiGet } from "../../lib/api";
@@ -457,6 +459,7 @@ export default function DashboardPage() {
           )}
         </div>
         <TopClientes className="span-6" items={topClientes} month={topClientesMonth} maxMonth={currentMonth()} onMonthChange={setTopClientesMonth} />
+        <MasVendidosPorCategoria className="span-12" />
       </div>
 
       {/* ================= Compras ================= */}
@@ -629,6 +632,7 @@ export default function DashboardPage() {
             <p className="dash-empty">Cargando...</p>
           )}
         </div>
+        <FinanzasPorTipo className="span-12" />
         <div className="card span-12">
           <p className="dash-widget-title">Ingresos y egresos por cartera</p>
           <p className="dash-widget-note">Por mes, en la moneda propia de cada cartera (no se convierten entre sí).</p>
