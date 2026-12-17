@@ -509,7 +509,9 @@ export class CatalogBrowseService {
     desde.setDate(desde.getDate() - CatalogBrowseService.DIAS_VENTAS);
     const sumsByVariant = await this.prisma.proformaDetalle.groupBy({
       by: ["varianteId"],
-      where: { proforma: { tipo: "VENTA", estado: "COMPLETADA", fecha: { gte: desde } } },
+      // Los decants (línea con presentacionVentaId) guardan la cantidad en ml, no en unidades: se excluyen
+      // para que no inflen el conteo frente a los frascos.
+      where: { presentacionVentaId: null, proforma: { tipo: "VENTA", estado: "COMPLETADA", fecha: { gte: desde } } },
       _sum: { cantidad: true },
     });
     if (sumsByVariant.length === 0) return new Map();
