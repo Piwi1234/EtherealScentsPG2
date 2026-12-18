@@ -619,12 +619,12 @@ function EnviosContenido() {
       {modalOpen && (
         <Modal title="Nuevo envío" onClose={() => setModalOpen(false)} maxWidth={720}>
           <form className="form-grid" onSubmit={handleCreate}>
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-              <div style={{ minWidth: 220 }}>
+            <div className="envio-modal-fila">
+              <div>
                 <label>Almacén destino</label>
                 <AlmacenSelector options={almacenes} value={almacenId} onChange={cambiarAlmacen} />
               </div>
-              <div style={{ flex: 1, minWidth: 200 }}>
+              <div>
                 <label>Nota (opcional)</label>
                 <input className="field" value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Ej. carga de octubre" />
               </div>
@@ -638,7 +638,7 @@ function EnviosContenido() {
                   No hay productos recogidos sin enviar. Registrá un recojo en la compra (<Link href="/dashboard/registros?tab=COMPRA">Registros</Link>).
                 </p>
               ) : (
-                <div className="table-scroll" style={{ maxHeight: 300, overflowY: "auto" }}>
+                <div className="table-scroll envio-modal-tabla">
                   <table className="table table-minimal table-compact">
                     <thead>
                       <tr>
@@ -696,7 +696,7 @@ function EnviosContenido() {
                 </div>
               )}
               {disponibles && disponibles.length > 0 && (
-                <div style={{ marginTop: 8, display: "flex", gap: 14, alignItems: "center" }}>
+                <div className="envio-modal-pie">
                   <button type="button" className="link-button" onClick={() => {
                     // Con compras de varios almacenes, "todo" es lo del almacén elegido (si no hay uno, el de la primera compra).
                     const destino = hayVariosAlmacenes ? almacenId : "";
