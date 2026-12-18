@@ -16762,7 +16762,7 @@ input.field--sin-flechas::-webkit-inner-spin-button {
 .landing-cart-drawer-footer .pedidos-ayuda-btn { margin: 0 0 10px; }
 
 /* Descripción del producto (Kits) en su página */
-.landing-product-detail-descripcion { margin: 14px 0 4px; max-width: 60ch; font-size: 14.5px; line-height: 1.65; opacity: 0.88; }
+.landing-product-detail-descripcion { margin: 8px 0 14px; max-width: 60ch; font-size: 14.5px; line-height: 1.65; opacity: 0.88; }
 .landing-product-detail-descripcion p { margin: 0 0 10px; white-space: pre-line; }
 
 /* --- Feedback al agregar al carrito (detalle de producto) --- */
