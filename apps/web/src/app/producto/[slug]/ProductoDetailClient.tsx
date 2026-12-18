@@ -305,17 +305,6 @@ export function ProductoDetailClient({
               <FlashCountdown until={flashUntil} variant="boxes" className="landing-product-detail-flash-below" />
             )}
 
-            {product.descripcion?.trim() && (
-              <div className="landing-product-detail-descripcion">
-                {product.descripcion
-                  .trim()
-                  .split(/\n\s*\n/)
-                  .map((parrafo, i) => (
-                    <p key={i}>{parrafo}</p>
-                  ))}
-              </div>
-            )}
-
             {variantGroups.map((group) => {
               const esSabor = /sabor/i.test(group.attributeName) || (esVape && /variante/i.test(group.attributeName));
               const optionVariantOf = (option: VariantOption) =>
@@ -478,6 +467,17 @@ export function ProductoDetailClient({
 
             <div className="landing-product-detail-divider" />
             <p className="landing-product-detail-block-title">Detalles</p>
+            {product.descripcion?.trim() && (
+              <div className="landing-product-detail-descripcion">
+                {product.descripcion
+                  .trim()
+                  .split(/\n+/)
+                  .filter((p) => p.trim())
+                  .map((parrafo, i) => (
+                    <p key={i}>{parrafo.trim()}</p>
+                  ))}
+              </div>
+            )}
             <div className="landing-product-detail-list">
               {detallesLista.map((d) => (
                 <div className="landing-product-detail-list-row" key={d.key}>
