@@ -120,8 +120,8 @@ export default async function ProformaDetallePage({ params }: { params: Promise<
 
   return (
     <div className="card">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <div className="pf-head">
+        <div className="pf-head-titulo">
           <h1 style={{ margin: 0, fontSize: 20 }}>
             {proforma.estado === "COMPLETADA"
               ? `Nota de ${proforma.tipo === "VENTA" ? "Venta" : "Compra"}`

@@ -16962,11 +16962,25 @@ a.envio-chip-compra:hover { background: color-mix(in srgb, var(--color-accent, #
 .nocturne-theme .envio-chip-compra { color: #b9b0f0; }
 
 /* Proformas largas: resumen, pestañas, tablas con filtros y entregas/recojos agrupados */
+.pf-head { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
+.pf-head-titulo { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
 .pf-stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 16px; }
 .pf-stat { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 1px; border: 1px solid var(--color-divider, #e8e0d0); border-radius: 10px; padding: 10px 14px; }
 .pf-stat-etq { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
 .pf-stat > b { font-size: 18px; }
 .pf-stat > small { font-size: 12px; opacity: 0.7; }
+@media (max-width: 900px) {
+  .pf-head { align-items: flex-start; }
+  .pf-stat { flex: 1 1 calc(50% - 6px); padding: 8px 12px; }
+  .pf-stat > b { font-size: 16px; }
+}
+@media (max-width: 900px) {
+  .pf-scroll .table th, .pf-scroll .table td { padding-left: 8px; padding-right: 8px; }
+  .pf-scroll .table th[style] { min-width: 150px !important; }
+  .pf-scroll .pf-fila > td:first-child { white-space: nowrap; }
+  .pf-scroll .pf-fila .envio-chip-marca { white-space: nowrap; }
+  .pf-tabs { scrollbar-width: none; }
+}
 .pf-ok { color: #1f9d63; }
 .pf-warn { color: #b9770e; }
 .pf-acc { color: var(--color-accent, #1c3561); }
@@ -17022,7 +17036,8 @@ a.envio-chip-compra:hover { background: color-mix(in srgb, var(--color-accent, #
 .pf-acciones { position: sticky; bottom: 0; z-index: 5; margin-top: 24px; padding: 14px 0 4px; border-top: 1px solid var(--color-divider, #e8e0d0); background: var(--color-surface, #fff); }
 
 @media (max-width: 900px) {
-  .pf-dos { flex-direction: column; }
+  .pf-dos { flex-direction: column; align-items: stretch; }
+  .pf-dos > * { min-width: 0; max-width: 100%; }
   .pf-lateral { width: 100%; max-height: none; }
   .pf-todo { margin-left: 0; }
   /* Los botones de acción de la nota van en una sola fila que se desliza hacia los lados, sin partir sus textos. */
