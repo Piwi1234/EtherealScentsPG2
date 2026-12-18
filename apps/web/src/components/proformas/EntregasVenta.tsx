@@ -1,34 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, deshacerEntregaVenta, entregarVenta, getPagosProforma } from "../../lib/api";
 import type { Cartera, CuentaPorCobrar, PagosVenta, Proforma, ProformaDetalle } from "../../lib/types";
+import { agruparEntregas, filasDeEntrega, listoPara } from "../../lib/proforma-entregas";
 import { Modal } from "../Modal";
 import { CobroSaldoModal } from "./CobroSaldoModal";
 import { LoteAsignacionTable } from "./LoteAsignacionTable";
+import { OrigenAsignacion } from "./AsignacionAlmacenTable";
 
 function nombreDe(d: ProformaDetalle): string {
   return `${d.variante.product.name} (${d.variante.variantCode})`;
-}
-
-/** Lo reservado en stock físico de una línea: lo único que se puede entregar (lo que está en tránsito o falta no se toca). */
-function listoPara(d: ProformaDetalle): number {
-  return d.asignaciones.filter((a) => a.origen === "STOCK").reduce((n, a) => n + a.cantidad, 0);
-}
-
-function faltaLlegar(d: ProformaDetalle): number {
-  return d.asignaciones.filter((a) => a.origen === "PROCURA" || a.origen === "EN_TRANSITO").reduce((n, a) => n + a.cantidad, 0);
 }
 
 function formatFecha(value: string): string {
   return new Date(value).toLocaleString("es-VE", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
+type Filtro = "todas" | "listo" | "faltantes" | "entregadas";
+
 /**
- * Entregas de una nota de venta aprobada: marcar productos como entregados saca del almacén lo reservado en stock físico
- * (consume lotes y baja el stock). Con todo entregado la nota se completa sola; una nota completada cuenta todo como
- * entregado. Las entregas se pueden deshacer mientras la nota siga aprobada.
+ * Reparto y entregas de una nota de venta aprobada, en una sola tabla por línea: marcar productos como entregados saca
+ * del almacén lo reservado en stock físico (consume lotes y baja el stock). Con todo entregado la nota se completa sola;
+ * una nota completada cuenta todo como entregado. Las entregas se pueden deshacer mientras la nota siga aprobada.
+ * Con notas de muchas líneas se filtra y busca, y cada fila se abre para ver su reparto por almacén y sus entregas.
  */
 export function EntregasVenta({ proforma, carterasBs }: { proforma: Proforma; carterasBs: Cartera[] }) {
   const router = useRouter();
@@ -37,108 +33,272 @@ export function EntregasVenta({ proforma, carterasBs }: { proforma: Proforma; ca
   const [modal, setModal] = useState<{ inicial: Record<string, number> } | null>(null);
   const [error, setError] = useState("");
   const [deshaciendo, setDeshaciendo] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [q, setQ] = useState("");
+  const [vista, setVista] = useState<"producto" | "entrega">("producto");
+  const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
+  const [gruposAbiertos, setGruposAbiertos] = useState<Set<string>>(new Set());
 
-  const filas = proforma.detalles.map((d) => {
-    const entregado = completada ? d.cantidad : (d.entregas ?? []).reduce((n, e) => n + e.cantidad, 0);
-    return { d, entregado, listo: aprobada ? listoPara(d) : 0, falta: aprobada ? faltaLlegar(d) : 0 };
-  });
+  const filas = useMemo(() => filasDeEntrega(proforma), [proforma]);
+  const grupos = useMemo(() => agruparEntregas(proforma), [proforma]);
   const totalListo = filas.reduce((n, f) => n + f.listo, 0);
-  const entregas = proforma.detalles.flatMap((d) => (d.entregas ?? []).map((e) => ({ ...e, detalle: d }))).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const cuenta = {
+    todas: filas.length,
+    listo: filas.filter((f) => f.listo > 0).length,
+    faltantes: filas.filter((f) => f.falta > 0).length,
+    entregadas: filas.filter((f) => f.entregado >= f.d.cantidad).length,
+  };
+  const visibles = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return filas.filter((f) => {
+      if (filtro === "listo" && f.listo <= 0) return false;
+      if (filtro === "faltantes" && f.falta <= 0) return false;
+      if (filtro === "entregadas" && f.entregado < f.d.cantidad) return false;
+      if (!t) return true;
+      return `${f.d.variante.product.brand?.name ?? ""} ${f.d.variante.product.name} ${f.d.variante.variantCode}`.toLowerCase().includes(t);
+    });
+  }, [filas, filtro, q]);
 
-  async function deshacer(entregaId: string) {
-    if (!confirm("¿Deshacer esta entrega? Las unidades vuelven al stock reservado de esta nota.")) return;
-    setDeshaciendo(entregaId);
+  function alternar(set: Set<string>, id: string): Set<string> {
+    const n = new Set(set);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    return n;
+  }
+
+  async function deshacer(entregaIds: string[], mensaje: string, clave: string) {
+    if (!confirm(mensaje)) return;
+    setDeshaciendo(clave);
     setError("");
     try {
-      await deshacerEntregaVenta(proforma.id, entregaId);
-      router.refresh();
+      for (const id of entregaIds) await deshacerEntregaVenta(proforma.id, id);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e));
     } finally {
       setDeshaciendo(null);
+      router.refresh();
     }
   }
+  const deshacerUna = (entregaId: string) => deshacer([entregaId], "¿Deshacer esta entrega? Las unidades vuelven al stock reservado de esta nota.", entregaId);
 
   function abrirTodo() {
     setModal({ inicial: Object.fromEntries(filas.filter((f) => f.listo > 0).map((f) => [f.d.id, f.listo])) });
   }
 
+  const FILTROS: { id: Filtro; etiqueta: string; solo?: "aprobada" }[] = [
+    { id: "todas", etiqueta: "Todas" },
+    { id: "listo", etiqueta: "Listo para entregar", solo: "aprobada" },
+    { id: "faltantes", etiqueta: "Con faltantes", solo: "aprobada" },
+    { id: "entregadas", etiqueta: "Entregadas" },
+  ];
+
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "24px 0 12px" }}>
-        <h2 style={{ fontSize: 16, margin: 0 }}>Entregas</h2>
+      <div className="pf-toolbar">
+        <input className="field pf-buscar" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por producto o marca…" aria-label="Buscar en la nota" />
+        {vista === "producto" &&
+          FILTROS.filter((f) => !f.solo || aprobada).map((f) => (
+            <button key={f.id} type="button" className={`pf-pill${filtro === f.id ? " on" : ""}`} onClick={() => setFiltro(f.id)}>
+              {f.etiqueta} <span>{cuenta[f.id]}</span>
+            </button>
+          ))}
+        <div className="pf-seg" role="group" aria-label="Vista">
+          <button type="button" className={vista === "producto" ? "on" : undefined} onClick={() => setVista("producto")}>
+            Por producto
+          </button>
+          <button type="button" className={vista === "entrega" ? "on" : undefined} onClick={() => setVista("entrega")}>
+            Por entrega <span>{grupos.length}</span>
+          </button>
+        </div>
         {aprobada && totalListo > 0 && (
-          <button type="button" className="action-btn" onClick={abrirTodo}>
-            Entregar todo lo reservado
+          <button type="button" className="button pf-todo" onClick={abrirTodo}>
+            Entregar todo lo reservado ({totalListo} u.)
           </button>
         )}
       </div>
-
-      <div className="table-scroll">
-        <table className="table table-minimal table-compact">
-          <thead>
-            <tr>
-              <th style={{ minWidth: 220 }}>Producto</th>
-              <th className="num">Pedido</th>
-              <th className="num">Entregado</th>
-              <th className="num" title="Reservado en stock físico: se puede entregar ahora">Listo para entregar</th>
-              <th className="num" title="Faltante o reservado en tránsito: todavía no se puede entregar">Falta llegar</th>
-              {aprobada && <th></th>}
-            </tr>
-          </thead>
-          <tbody>
-            {filas.map(({ d, entregado, listo, falta }) => (
-              <tr key={d.id}>
-                <td className="cell-primary">{nombreDe(d)}</td>
-                <td className="num">{d.cantidad}</td>
-                <td className="num">
-                  {entregado >= d.cantidad ? (
-                    <span className="badge badge-success">{entregado}</span>
-                  ) : entregado > 0 ? (
-                    <span className="badge badge-comprado">{entregado} / {d.cantidad}</span>
-                  ) : (
-                    <span className="cell-muted">—</span>
-                  )}
-                </td>
-                <td className="num">{listo > 0 ? <strong>{listo}</strong> : <span className="cell-muted">—</span>}</td>
-                <td className="num">{falta > 0 ? falta : <span className="cell-muted">—</span>}</td>
-                {aprobada && (
-                  <td className="num">
-                    {listo > 0 && (
-                      <button type="button" className="action-btn" onClick={() => setModal({ inicial: { [d.id]: listo } })}>
-                        Entregar
-                      </button>
-                    )}
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {completada && <p className="cell-muted" style={{ fontSize: 12, margin: "8px 0 0" }}>Nota completada: todo se considera entregado.</p>}
       {error && <p className="error-text">{error}</p>}
 
-      {entregas.length > 0 && (
-        <ul className="stock-panel-list" style={{ marginTop: 12 }}>
-          {entregas.map((e) => (
-            <li key={e.id}>
-              <span>
-                <strong>{e.cantidad}</strong> × {nombreDe(e.detalle)}
-                <span className="cell-muted">
-                  {" "}
-                  · {formatFecha(e.fecha)} · {e.creadoPor.nombre}
-                  {e.nota ? ` · ${e.nota}` : ""}
-                </span>
-              </span>
-              {aprobada && (
-                <button type="button" className="link-button" disabled={deshaciendo === e.id} onClick={() => deshacer(e.id)}>
-                  {deshaciendo === e.id ? "Deshaciendo..." : "Deshacer"}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+      {vista === "producto" ? (
+        <>
+          <div className="pf-scroll">
+            <table className="table table-minimal table-compact">
+              <thead>
+                <tr>
+                  <th>Marca</th>
+                  <th style={{ minWidth: 220 }}>Producto</th>
+                  <th className="num">Pedido</th>
+                  <th className="num">Entregado</th>
+                  {aprobada && <th className="num" title="Reservado en stock físico: se puede entregar ahora">Listo</th>}
+                  {aprobada && <th className="num" title="Faltante o reservado en tránsito: todavía no se puede entregar">Falta</th>}
+                  <th>Origen</th>
+                  {aprobada && <th></th>}
+                </tr>
+              </thead>
+              <tbody>
+                {visibles.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="cell-muted" style={{ textAlign: "center", padding: 18 }}>
+                      Ninguna línea coincide con el filtro.
+                    </td>
+                  </tr>
+                )}
+                {visibles.map(({ d, entregado, listo, falta }) => {
+                  const abierta = abiertas.has(d.id);
+                  const asigs = d.asignaciones.filter((a) => a.cantidad > 0);
+                  const entregasLinea = (d.entregas ?? []).slice().sort((a, b) => b.fecha.localeCompare(a.fecha));
+                  const marca = d.variante.product.brand?.name;
+                  const origenes = Array.from(new Set(asigs.map((a) => (a.origen === "STOCK" ? "Stock" : a.origen === "EN_TRANSITO" ? "En tránsito" : "Por comprar"))));
+                  return (
+                    <Fragment key={d.id}>
+                      <tr className={`pf-fila${abierta ? " abierta" : ""}`} onClick={() => setAbiertas((s) => alternar(s, d.id))}>
+                        <td>
+                          <span className="pf-caret" aria-hidden="true">{abierta ? "▾" : "▸"}</span>
+                          {marca ? <span className="envio-chip-marca">{marca}</span> : <span className="cell-muted">—</span>}
+                        </td>
+                        <td className="cell-primary">
+                          {d.variante.product.name} <span className="cell-muted" style={{ fontWeight: 400 }}>({d.variante.variantCode})</span>
+                        </td>
+                        <td className="num">{d.cantidad}</td>
+                        <td className="num">
+                          {entregado >= d.cantidad ? (
+                            <span className="badge badge-success">{entregado}</span>
+                          ) : entregado > 0 ? (
+                            <span className="badge badge-comprado">{entregado} / {d.cantidad}</span>
+                          ) : (
+                            <span className="cell-muted">—</span>
+                          )}
+                        </td>
+                        {aprobada && <td className="num">{listo > 0 ? <strong>{listo}</strong> : <span className="cell-muted">—</span>}</td>}
+                        {aprobada && <td className="num">{falta > 0 ? <span className="badge badge-warn">{falta}</span> : <span className="cell-muted">—</span>}</td>}
+                        <td className="cell-muted" style={{ fontSize: 13 }}>{origenes.length > 0 ? origenes.join(" + ") : "—"}</td>
+                        {aprobada && (
+                          <td className="num" onClick={(e) => e.stopPropagation()}>
+                            {listo > 0 && (
+                              <button type="button" className="action-btn" onClick={() => setModal({ inicial: { [d.id]: listo } })}>
+                                Entregar
+                              </button>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                      {abierta && (
+                        <tr className="pf-fila-detalle">
+                          <td colSpan={8}>
+                            <div className="pf-detalle">
+                              <div>
+                                <span className="pf-detalle-etq">Reparto por almacén</span>
+                                {asigs.length === 0 ? (
+                                  <p className="cell-muted" style={{ margin: 0, fontSize: 13 }}>{completada ? "Nota completada: todo se considera entregado." : "Sin reparto."}</p>
+                                ) : (
+                                  asigs.map((a) => (
+                                    <div key={a.id} className="pf-detalle-fila">
+                                      <span><OrigenAsignacion asig={a} /></span>
+                                      <b>{a.cantidad}</b>
+                                    </div>
+                                  ))
+                                )}
+                              </div>
+                              <div>
+                                <span className="pf-detalle-etq">Entregas de esta línea</span>
+                                {entregasLinea.length === 0 ? (
+                                  <p className="cell-muted" style={{ margin: 0, fontSize: 13 }}>Todavía no se entregó nada.</p>
+                                ) : (
+                                  entregasLinea.map((e) => (
+                                    <div key={e.id} className="pf-detalle-fila">
+                                      <span>
+                                        <b>{e.cantidad}</b> · {formatFecha(e.fecha)} · {e.creadoPor.nombre}
+                                        {e.nota ? <span className="cell-muted"> · {e.nota}</span> : null}
+                                      </span>
+                                      {aprobada && (
+                                        <button type="button" className="action-btn danger" disabled={deshaciendo !== null} onClick={() => deshacerUna(e.id)}>
+                                          {deshaciendo === e.id ? "Deshaciendo..." : "Deshacer"}
+                                        </button>
+                                      )}
+                                    </div>
+                                  ))
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="cell-muted pf-pie">
+            Mostrando {visibles.length} de {filas.length} líneas · la tabla tiene su propio scroll. Tocá una fila para ver su reparto y sus entregas.
+            {completada && " Nota completada: todo se considera entregado."}
+          </p>
+        </>
+      ) : (
+        <div className="pf-grupos">
+          {grupos.length === 0 && <p className="cell-muted">{completada ? "Nota completada: todo se considera entregado." : "Todavía no hay entregas."}</p>}
+          {grupos
+            .map((g, i) => ({ g, i }))
+            .filter(({ g }) => {
+              const t = q.trim().toLowerCase();
+              return !t || g.entregas.some((e) => `${e.detalle.variante.product.brand?.name ?? ""} ${e.detalle.variante.product.name}`.toLowerCase().includes(t));
+            })
+            .map(({ g, i }) => {
+              const abierto = gruposAbiertos.has(g.clave) || (i === 0 && !gruposAbiertos.has(`cerrado-${g.clave}`));
+              const numero = grupos.length - i;
+              return (
+                <div className="pf-grupo" key={g.clave}>
+                  <div className="pf-grupo-cab">
+                    <button
+                      type="button"
+                      className="pf-grupo-toggle"
+                      onClick={() =>
+                        setGruposAbiertos((s) => {
+                          const n = new Set(s);
+                          if (abierto) {
+                            n.delete(g.clave);
+                            n.add(`cerrado-${g.clave}`);
+                          } else {
+                            n.add(g.clave);
+                            n.delete(`cerrado-${g.clave}`);
+                          }
+                          return n;
+                        })
+                      }
+                    >
+                      <span aria-hidden="true">{abierto ? "▾" : "▸"}</span> <b>Entrega #{numero}</b>
+                      <span className="cell-muted"> · {formatFecha(g.fecha)} · {g.creadoPor.nombre}{g.nota ? ` · ${g.nota}` : ""}</span>
+                    </button>
+                    <span className="cell-muted pf-grupo-tot">{g.entregas.length} productos · {g.unidades} u.</span>
+                    {aprobada && (
+                      <button
+                        type="button"
+                        className="action-btn danger"
+                        disabled={deshaciendo !== null}
+                        onClick={() => deshacer(g.entregas.map((e) => e.id), `¿Deshacer la entrega #${numero}? Las ${g.unidades} unidades de sus ${g.entregas.length} productos vuelven al stock reservado de esta nota.`, g.clave)}
+                      >
+                        {deshaciendo === g.clave ? "Deshaciendo..." : "Deshacer entrega"}
+                      </button>
+                    )}
+                  </div>
+                  {abierto &&
+                    g.entregas.map((e) => (
+                      <div className="pf-grupo-fila" key={e.id}>
+                        {e.detalle.variante.product.brand?.name ? <span className="envio-chip-marca">{e.detalle.variante.product.brand.name}</span> : <span />}
+                        <b>{e.detalle.variante.product.name}</b>
+                        <span><b>{e.cantidad}</b> u.</span>
+                        {aprobada && g.entregas.length > 1 ? (
+                          <button type="button" className="link-button" disabled={deshaciendo !== null} onClick={() => deshacerUna(e.id)}>
+                            Deshacer esta línea
+                          </button>
+                        ) : (
+                          <span />
+                        )}
+                      </div>
+                    ))}
+                </div>
+              );
+            })}
+        </div>
       )}
 
       {modal && <EntregarModal proforma={proforma} inicial={modal.inicial} carterasBs={carterasBs} onClose={() => setModal(null)} />}

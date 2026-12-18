@@ -31,6 +31,9 @@ export function ProformaRecojos({ proforma }: { proforma: Proforma }) {
   const [formError, setFormError] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [deshaciendo, setDeshaciendo] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<"todas" | "pendientes" | "recogidas" | null>(null);
+  const [q, setQ] = useState("");
+  const [abiertos, setAbiertos] = useState<Set<string>>(new Set());
 
   const cargar = useCallback(() => {
     return getRecojos(proforma.id)
@@ -45,10 +48,10 @@ export function ProformaRecojos({ proforma }: { proforma: Proforma }) {
   const nombreDe = (detalleId: string) => proforma.detalles.find((d) => d.id === detalleId)?.variante.product.name ?? "Producto";
   const marcaDe = (detalleId: string) => proforma.detalles.find((d) => d.id === detalleId)?.variante.product.brand?.name ?? null;
 
-  function abrirModal() {
+  function abrirModal(inicial: Record<string, number> = {}) {
     setFecha(hoyISO());
     setNota("");
-    setCantidades({});
+    setCantidades(inicial);
     setFormError("");
     setModalOpen(true);
   }
@@ -95,18 +98,34 @@ export function ProformaRecojos({ proforma }: { proforma: Proforma }) {
   const totalRecogido = datos.resumen.reduce((n, r) => n + r.recogido, 0);
   const pendiente = totalComprado - totalRecogido;
   const puedeRecoger = proforma.estado === "APROBADA" && pendiente > 0;
+  const lineaDe = (detalleId: string) => proforma.detalles.find((d) => d.id === detalleId);
+  const cuenta = {
+    todas: datos.resumen.length,
+    pendientes: datos.resumen.filter((r) => r.porRecoger > 0).length,
+    recogidas: datos.resumen.filter((r) => r.porRecoger <= 0).length,
+  };
+  // Sin elección, arranca en lo que falta recoger; si ya se recogió todo, en todas las líneas.
+  const filtroActivo = filtro ?? (cuenta.pendientes > 0 ? "pendientes" : "todas");
+  const t = q.trim().toLowerCase();
+  const visibles = datos.resumen.filter((r) => {
+    if (filtroActivo === "pendientes" && r.porRecoger <= 0) return false;
+    if (filtroActivo === "recogidas" && r.porRecoger > 0) return false;
+    if (!t) return true;
+    const d = lineaDe(r.compraDetalleId);
+    return `${d?.variante.product.brand?.name ?? ""} ${d?.variante.product.name ?? ""} ${d?.proveedor?.nombre ?? ""}`.toLowerCase().includes(t);
+  });
 
   return (
-    <div style={{ marginTop: 24 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, gap: 12, flexWrap: "wrap" }}>
-        <div>
-          <h3 style={{ margin: 0, fontSize: 15 }}>Recojos</h3>
-          <span className="cell-muted" style={{ fontSize: 12.5 }}>
-            {totalRecogido} de {totalComprado} unidades recogidas{pendiente > 0 ? ` · faltan ${pendiente}` : " · todo recogido"}
-          </span>
-        </div>
+    <div>
+      <div className="pf-toolbar">
+        <input className="field pf-buscar" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por producto, marca o proveedor…" aria-label="Buscar en la compra" />
+        {(["todas", "pendientes", "recogidas"] as const).map((f) => (
+          <button key={f} type="button" className={`pf-pill${filtroActivo === f ? " on" : ""}`} onClick={() => setFiltro(f)}>
+            {f === "todas" ? "Todas" : f === "pendientes" ? "Por recoger" : "Recogidas"} <span>{cuenta[f]}</span>
+          </button>
+        ))}
         {puedeRecoger && (
-          <button type="button" className="action-btn" onClick={abrirModal}>
+          <button type="button" className="button pf-todo" onClick={() => abrirModal()}>
             + Registrar recojo
           </button>
         )}
@@ -114,52 +133,121 @@ export function ProformaRecojos({ proforma }: { proforma: Proforma }) {
 
       {error && <p className="error-text">{error}</p>}
 
-      <div className="table-scroll">
-        <table className="table table-minimal table-compact">
-          <thead>
-            <tr>
-              <th>Producto</th>
-              <th className="num">Comprado</th>
-              <th className="num">Recogido</th>
-              <th className="num">Por recoger</th>
-            </tr>
-          </thead>
-          <tbody>
-            {datos.resumen.map((r) => (
-              <tr key={r.compraDetalleId}>
-                <td className="cell-primary">
-                  {nombreDe(r.compraDetalleId)}
-                  {marcaDe(r.compraDetalleId) && <span className="cell-muted" style={{ fontWeight: 400 }}> · {marcaDe(r.compraDetalleId)}</span>}
-                </td>
-                <td className="num">{r.cantidad}</td>
-                <td className="num">{r.recogido}</td>
-                <td className="num">{r.porRecoger > 0 ? <span className="badge badge-warn">{r.porRecoger}</span> : <span className="cell-muted">—</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {datos.recojos.length > 0 && (
-        <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
-          {datos.recojos.map((rj) => (
-            <div key={rj.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "8px 14px", border: "1px solid var(--color-divider)", borderRadius: 10 }}>
-              <div style={{ minWidth: 0 }}>
-                <strong style={{ fontSize: 13 }}>{formatDateTime(rj.fecha)}</strong>
-                <span className="cell-muted" style={{ fontSize: 12.5 }}> · {rj.creadoPor.nombre}{rj.nota ? ` · ${rj.nota}` : ""}</span>
-                <div className="cell-muted" style={{ fontSize: 12.5 }}>
-                  {rj.lineas.map((l) => `${l.compraDetalle.variante.product.name} × ${l.cantidad}`).join(" · ")}
-                </div>
-              </div>
-              {proforma.estado === "APROBADA" && (
-                <button type="button" className="action-btn danger" disabled={deshaciendo !== null} onClick={() => handleDeshacer(rj.id)}>
-                  {deshaciendo === rj.id ? "Deshaciendo..." : "Deshacer"}
-                </button>
-              )}
-            </div>
-          ))}
+      <div className="pf-dos">
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="pf-scroll">
+            <table className="table table-minimal table-compact">
+              <thead>
+                <tr>
+                  <th>Marca</th>
+                  <th style={{ minWidth: 200 }}>Producto</th>
+                  <th>Proveedor</th>
+                  <th className="num">Comprado</th>
+                  <th className="num">Recogido</th>
+                  <th className="num">Por recoger</th>
+                  {puedeRecoger && <th></th>}
+                </tr>
+              </thead>
+              <tbody>
+                {visibles.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="cell-muted" style={{ textAlign: "center", padding: 18 }}>
+                      Ninguna línea coincide con el filtro.
+                    </td>
+                  </tr>
+                )}
+                {visibles.map((r) => {
+                  const d = lineaDe(r.compraDetalleId);
+                  const marca = d?.variante.product.brand?.name;
+                  return (
+                    <tr key={r.compraDetalleId}>
+                      <td>{marca ? <span className="envio-chip-marca">{marca}</span> : <span className="cell-muted">—</span>}</td>
+                      <td className="cell-primary">{nombreDe(r.compraDetalleId)}</td>
+                      <td className="cell-muted" style={{ fontSize: 13 }}>{d?.proveedor?.nombre ?? "—"}</td>
+                      <td className="num">{r.cantidad}</td>
+                      <td className="num">
+                        {r.recogido >= r.cantidad ? <span className="badge badge-success">{r.recogido}</span> : r.recogido > 0 ? <span className="badge badge-comprado">{r.recogido} / {r.cantidad}</span> : <span className="cell-muted">—</span>}
+                      </td>
+                      <td className="num">{r.porRecoger > 0 ? <span className="badge badge-warn">{r.porRecoger}</span> : <span className="cell-muted">—</span>}</td>
+                      {puedeRecoger && (
+                        <td className="num">
+                          {r.porRecoger > 0 && (
+                            <button type="button" className="action-btn" onClick={() => abrirModal({ [r.compraDetalleId]: r.porRecoger })}>
+                              Recoger
+                            </button>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="cell-muted pf-pie">
+            Mostrando {visibles.length} de {datos.resumen.length} líneas · {totalRecogido} de {totalComprado} unidades recogidas{pendiente > 0 ? ` · faltan ${pendiente}` : " · todo recogido"}
+          </p>
         </div>
-      )}
+
+        <aside className="pf-lateral">
+          <div className="pf-lateral-tit">
+            Recojos hechos <span className="cell-muted">· {datos.recojos.length}</span>
+          </div>
+          {datos.recojos.length === 0 && <p className="cell-muted" style={{ fontSize: 13 }}>Todavía no se registró ningún recojo.</p>}
+          {datos.recojos.map((rj, i) => {
+            const abierto = abiertos.has(rj.id) || (i === 0 && !abiertos.has(`cerrado-${rj.id}`));
+            const unidades = rj.lineas.reduce((n, l) => n + l.cantidad, 0);
+            return (
+              <div className="pf-grupo" key={rj.id}>
+                <button
+                  type="button"
+                  className="pf-grupo-toggle pf-grupo-toggle--bloque"
+                  onClick={() =>
+                    setAbiertos((s) => {
+                      const n = new Set(s);
+                      if (abierto) {
+                        n.delete(rj.id);
+                        n.add(`cerrado-${rj.id}`);
+                      } else {
+                        n.add(rj.id);
+                        n.delete(`cerrado-${rj.id}`);
+                      }
+                      return n;
+                    })
+                  }
+                >
+                  <span aria-hidden="true">{abierto ? "▾" : "▸"}</span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <b>Recojo #{datos.recojos.length - i}</b>
+                    <span className="cell-muted" style={{ display: "block", fontSize: 12.5 }}>
+                      {formatDateTime(rj.fecha)} · {rj.creadoPor.nombre}
+                      {rj.nota ? ` · ${rj.nota}` : ""}
+                    </span>
+                  </span>
+                  <span className="cell-muted" style={{ fontSize: 12.5 }}>{rj.lineas.length} prod. · {unidades} u.</span>
+                </button>
+                {abierto && (
+                  <>
+                    {rj.lineas.map((l) => (
+                      <div className="pf-lateral-fila" key={l.compraDetalle.id ?? l.compraDetalle.variante.product.name}>
+                        <span>{l.compraDetalle.variante.product.name}</span>
+                        <b>× {l.cantidad}</b>
+                      </div>
+                    ))}
+                    {proforma.estado === "APROBADA" && (
+                      <div style={{ padding: "8px 12px" }}>
+                        <button type="button" className="action-btn danger" disabled={deshaciendo !== null} onClick={() => handleDeshacer(rj.id)}>
+                          {deshaciendo === rj.id ? "Deshaciendo..." : "Deshacer recojo"}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </aside>
+      </div>
 
       {modalOpen && (
         <Modal title="Registrar recojo" onClose={() => setModalOpen(false)} maxWidth={620}>
