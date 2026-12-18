@@ -16962,11 +16962,25 @@ a.envio-chip-compra:hover { background: color-mix(in srgb, var(--color-accent, #
 .nocturne-theme .envio-chip-compra { color: #b9b0f0; }
 
 /* Proformas largas: resumen, pestañas, tablas con filtros y entregas/recojos agrupados */
+.pf-head { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
+.pf-head-titulo { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
 .pf-stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 16px; }
 .pf-stat { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 1px; border: 1px solid var(--color-divider, #e8e0d0); border-radius: 10px; padding: 10px 14px; }
 .pf-stat-etq { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
 .pf-stat > b { font-size: 18px; }
 .pf-stat > small { font-size: 12px; opacity: 0.7; }
+@media (max-width: 900px) {
+  .pf-head { align-items: flex-start; }
+  .pf-stat { flex: 1 1 calc(50% - 6px); padding: 8px 12px; }
+  .pf-stat > b { font-size: 16px; }
+}
+@media (max-width: 900px) {
+  .pf-scroll .table th, .pf-scroll .table td { padding-left: 8px; padding-right: 8px; }
+  .pf-scroll .table th[style] { min-width: 150px !important; }
+  .pf-scroll .pf-fila > td:first-child { white-space: nowrap; }
+  .pf-scroll .pf-fila .envio-chip-marca { white-space: nowrap; }
+  .pf-tabs { scrollbar-width: none; }
+}
 .pf-ok { color: #1f9d63; }
 .pf-warn { color: #b9770e; }
 .pf-acc { color: var(--color-accent, #1c3561); }
@@ -17022,7 +17036,8 @@ a.envio-chip-compra:hover { background: color-mix(in srgb, var(--color-accent, #
 .pf-acciones { position: sticky; bottom: 0; z-index: 5; margin-top: 24px; padding: 14px 0 4px; border-top: 1px solid var(--color-divider, #e8e0d0); background: var(--color-surface, #fff); }
 
 @media (max-width: 900px) {
-  .pf-dos { flex-direction: column; }
+  .pf-dos { flex-direction: column; align-items: stretch; }
+  .pf-dos > * { min-width: 0; max-width: 100%; }
   .pf-lateral { width: 100%; max-height: none; }
   .pf-todo { margin-left: 0; }
   /* Los botones de acción de la nota van en una sola fila que se desliza hacia los lados, sin partir sus textos. */
@@ -17031,3 +17046,15 @@ a.envio-chip-compra:hover { background: color-mix(in srgb, var(--color-accent, #
   .pf-grupo-fila { grid-template-columns: minmax(0, 1fr) auto; }
   .pf-grupo-fila > :first-child { grid-column: 1 / -1; }
 }
+
+/* Modal "Nuevo envío": la tabla de recogidos va dentro de un recuadro con borde y scroll propio, sin que nada se salga. */
+.envio-modal-fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; align-items: end; }
+.envio-modal-fila > div { min-width: 0; }
+.envio-modal-fila label { font-size: 13px; }
+.envio-modal-tabla { max-height: 300px; overflow: auto; border: 1px solid var(--color-divider, #e8e0d0); border-radius: 10px; margin-top: 6px; }
+.envio-modal-tabla .table { width: 100%; margin: 0; }
+.envio-modal-tabla thead th { position: sticky; top: 0; z-index: 1; background: var(--color-surface, #fff); box-shadow: 0 1px 0 var(--color-divider, #e8e0d0); white-space: nowrap; }
+.envio-modal-tabla .table th:first-child, .envio-modal-tabla .table td:first-child { padding-left: 14px; }
+.envio-modal-tabla .table th:last-child, .envio-modal-tabla .table td:last-child { padding-right: 14px; }
+.envio-modal-pie { margin-top: 10px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 700px) { .envio-modal-fila { grid-template-columns: 1fr; } }
