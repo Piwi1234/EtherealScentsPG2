@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, createEnvio, downloadEnvioPdf, getAlmacenes, getBrands, getCategories, getEnvios, getEnviosDisponibles, getEnviosResumen, getProveedores } from "../../../../lib/api";
 import type { Almacen, Brand, Category, EnvioDisponible, EnviosResumenTarjetas, EnvioResumen, EstadoEnvio, Page, Proveedor } from "../../../../lib/types";
+import { ORDEN_INICIAL, ordenarPorColumna, ordenarPorMarcaProducto, type OrdenColumna } from "../../../../lib/orden-variante";
+import { ThOrdenEnvio } from "../../../../components/stock/ThOrdenEnvio";
 import { Modal } from "../../../../components/Modal";
 import { AlmacenSelector, ProveedorSelector } from "../../../../components/proformas/selectors";
 import { ESTADO_ENVIO_CLASE, ESTADO_ENVIO_LABEL } from "../../../../lib/envio-estados";
@@ -74,6 +76,7 @@ function EnviosContenido() {
   const [modalOpen, setModalOpen] = useState(false);
   const [almacenes, setAlmacenes] = useState<Almacen[]>([]);
   const [disponibles, setDisponibles] = useState<EnvioDisponible[] | null>(null);
+  const [ordenModal, setOrdenModal] = useState<OrdenColumna>(ORDEN_INICIAL);
   const [almacenId, setAlmacenId] = useState("");
   const [nota, setNota] = useState("");
   const [cantidades, setCantidades] = useState<Record<string, number>>({});
@@ -198,6 +201,15 @@ function EnviosContenido() {
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const elegidas = Object.values(cantidades).reduce((n, c) => n + c, 0);
+  // Un envío lleva a un solo almacén: las compras que van a otro almacén no se pueden mezclar en el mismo envío.
+  const compatible = (l: { proforma: { almacenId: string | null } }, destino: string) => !l.proforma.almacenId || l.proforma.almacenId === destino;
+  const hayVariosAlmacenes = new Set((disponibles ?? []).map((l) => l.proforma.almacenId).filter(Boolean)).size > 1;
+  const nombreAlmacen = (id: string | null) => almacenes.find((a) => a.id === id)?.nombre ?? "—";
+  /** Cambia el almacén del envío y descarta lo elegido de compras que van a otro almacén. */
+  function cambiarAlmacen(id: string) {
+    setAlmacenId(id);
+    setCantidades((prev) => Object.fromEntries(Object.entries(prev).filter(([lid]) => { const l = disponibles?.find((d) => d.id === lid); return !l || compatible(l, id); })));
+  }
 
   function elegirVista(v: Vista) {
     setVista(v);
@@ -464,7 +476,7 @@ function EnviosContenido() {
                                   </tr>
                                 </thead>
                                 <tbody>
-                                  {envio.items.map((i) => {
+                                  {ordenarPorMarcaProducto(envio.items, (i) => i.compraDetalle.variante).map((i) => {
                                     const v = i.compraDetalle.variante;
                                     const opciones = v.options.map((o) => o.optionValue.value).join(", ");
                                     const falta = i.cantidad - i.cantidadRecibida;
@@ -610,7 +622,7 @@ function EnviosContenido() {
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
               <div style={{ minWidth: 220 }}>
                 <label>Almacén destino</label>
-                <AlmacenSelector options={almacenes} value={almacenId} onChange={setAlmacenId} />
+                <AlmacenSelector options={almacenes} value={almacenId} onChange={cambiarAlmacen} />
               </div>
               <div style={{ flex: 1, minWidth: 200 }}>
                 <label>Nota (opcional)</label>
@@ -630,18 +642,25 @@ function EnviosContenido() {
                   <table className="table table-minimal table-compact">
                     <thead>
                       <tr>
-                        <th>Compra</th>
-                        <th>Proveedor</th>
-                        <th>Marca</th>
-                        <th style={{ minWidth: 200 }}>Producto</th>
-                        <th className="num">Recogidas sin enviar</th>
+                        <ThOrdenEnvio etiqueta="Compra" col="compra" orden={ordenModal} onOrden={setOrdenModal} />
+                        {hayVariosAlmacenes && <th>Almacén</th>}
+                        <ThOrdenEnvio etiqueta="Proveedor" col="proveedor" orden={ordenModal} onOrden={setOrdenModal} />
+                        <ThOrdenEnvio etiqueta="Marca" col="marca" orden={ordenModal} onOrden={setOrdenModal} />
+                        <ThOrdenEnvio etiqueta="Producto" col="producto" orden={ordenModal} onOrden={setOrdenModal} minWidth={200} />
+                        <ThOrdenEnvio etiqueta="Recogidas sin enviar" col="cantidad" orden={ordenModal} onOrden={setOrdenModal} num />
                         <th className="num">Enviar</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {disponibles.map((l) => (
-                        <tr key={l.id}>
+                      {ordenarPorColumna(disponibles, ordenModal, {
+                        compra: (l) => l.proforma.codigo,
+                        proveedor: (l) => l.proveedor?.nombre ?? l.proforma.proveedor?.nombre ?? "",
+                        variante: (l) => l.variante,
+                        cantidad: (l) => l.disponible,
+                      }).map((l) => (
+                        <tr key={l.id} style={hayVariosAlmacenes && !compatible(l, almacenId) ? { opacity: 0.55 } : undefined}>
                           <td>{l.proforma.codigo}</td>
+                          {hayVariosAlmacenes && <td className="cell-muted">{nombreAlmacen(l.proforma.almacenId)}</td>}
                           <td className="cell-muted">{l.proveedor?.nombre ?? l.proforma.proveedor?.nombre ?? "—"}</td>
                           <td>{l.variante.product.brand?.name ? <span className="envios-marca">{l.variante.product.brand.name}</span> : <span className="cell-muted">—</span>}</td>
                           <td className="cell-primary">{nombreVariante(l.variante)}</td>
@@ -657,8 +676,15 @@ function EnviosContenido() {
                               onChange={(e) => {
                                 const n = Math.max(0, Math.min(l.disponible, parseInt(e.target.value, 10) || 0));
                                 setCantidades((prev) => ({ ...prev, [l.id]: n }));
-                                // El envío va al almacén destino de las compras que lleva.
-                                if (n > 0 && l.proforma.almacenId) setAlmacenId(l.proforma.almacenId);
+                                // El envío va al almacén destino de las compras que lleva; lo elegido de otros almacenes se descarta.
+                                if (n > 0 && l.proforma.almacenId && l.proforma.almacenId !== almacenId) {
+                                  const destino = l.proforma.almacenId;
+                                  setAlmacenId(destino);
+                                  setCantidades((prev) => ({
+                                    ...Object.fromEntries(Object.entries(prev).filter(([lid]) => { const o = disponibles?.find((d) => d.id === lid); return !o || compatible(o, destino); })),
+                                    [l.id]: n,
+                                  }));
+                                }
                               }}
                               style={{ width: 80, textAlign: "center" }}
                             />
@@ -671,8 +697,12 @@ function EnviosContenido() {
               )}
               {disponibles && disponibles.length > 0 && (
                 <div style={{ marginTop: 8, display: "flex", gap: 14, alignItems: "center" }}>
-                  <button type="button" className="link-button" onClick={() => setCantidades(Object.fromEntries(disponibles.map((l) => [l.id, l.disponible])))}>
-                    Enviar todo lo recogido
+                  <button type="button" className="link-button" onClick={() => {
+                    // Con compras de varios almacenes, "todo" es lo del almacén elegido (si no hay uno, el de la primera compra).
+                    const destino = hayVariosAlmacenes ? almacenId : "";
+                    setCantidades(Object.fromEntries(disponibles.filter((l) => !destino || compatible(l, destino)).map((l) => [l.id, l.disponible])));
+                  }}>
+                    {hayVariosAlmacenes ? `Enviar todo lo recogido para ${nombreAlmacen(almacenId)}` : "Enviar todo lo recogido"}
                   </button>
                   <span className="cell-muted" style={{ fontSize: 12.5 }}>{elegidas} unidades elegidas</span>
                 </div>
