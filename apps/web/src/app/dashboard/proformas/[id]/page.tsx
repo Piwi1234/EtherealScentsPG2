@@ -2,14 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { apiGetServer } from "../../../../lib/api-server";
 import { ApiError } from "../../../../lib/api";
-import type { Almacen, Cartera, Ciudad, Empresa, Page, Proforma, Proveedor } from "../../../../lib/types";
+import type { Almacen, Cartera, Ciudad, Empresa, Page, PagosVenta, Proforma, Proveedor, RecojosCompra } from "../../../../lib/types";
+import { filasDeEntrega } from "../../../../lib/proforma-entregas";
+import { ProformaTabs, type PfTab } from "../../../../components/proformas/ProformaTabs";
+import { ProformaResumen } from "../../../../components/proformas/ProformaResumen";
 import { EstadoBadge } from "../../../../components/proformas/EstadoBadge";
 import { EntregaBadge } from "../../../../components/proformas/EntregaBadge";
 import { EstadoHistorialTimeline } from "../../../../components/proformas/EstadoHistorialTimeline";
 import { ProformaHeaderEditor } from "../../../../components/proformas/ProformaHeaderEditor";
 import { ProformaDetalleTable } from "../../../../components/proformas/ProformaDetalleTable";
 import { ProformaTotales } from "../../../../components/proformas/ProformaTotales";
-import { AsignacionAlmacenTable } from "../../../../components/proformas/AsignacionAlmacenTable";
 import { VolverALista } from "../../../../components/proformas/VolverALista";
 import { ProformaAcciones } from "../../../../components/proformas/ProformaAcciones";
 import { ProformaPagos } from "../../../../components/proformas/ProformaPagos";
@@ -29,7 +31,7 @@ export default async function ProformaDetallePage({ params }: { params: Promise<
 
   const editableHeader = proforma.estado === "BORRADOR";
   const editableDetalle = proforma.estado === "BORRADOR";
-  const mostrarAsignaciones = proforma.tipo === "VENTA" && (proforma.estado === "APROBADA" || proforma.estado === "COMPLETADA");
+  const esReal = proforma.estado === "APROBADA" || proforma.estado === "COMPLETADA";
 
   // Tipo de cambio del sistema: con él un ADMIN ve la utilidad en $ de las notas de venta Mayorista.
   const tipoCambio =
@@ -37,7 +39,7 @@ export default async function ProformaDetallePage({ params }: { params: Promise<
       ? await apiGetServer<{ exchangeRate: number }>("/settings/exchange-rate").then((r) => Number(r.exchangeRate)).catch(() => undefined)
       : undefined;
 
-  const [empresasPage, almacenesPage, ciudadesPage, proveedoresPage, carterasBs] = await Promise.all([
+  const [empresasPage, almacenesPage, ciudadesPage, proveedoresPage, carterasBs, pagosResumen, recojosResumen] = await Promise.all([
     apiGetServer<Page<Empresa>>("/empresas?pageSize=100"),
     apiGetServer<Page<Almacen>>("/almacenes?pageSize=200"),
     apiGetServer<Page<Ciudad>>("/ciudades?pageSize=100"),
@@ -49,6 +51,9 @@ export default async function ProformaDetallePage({ params }: { params: Promise<
     proforma.tipo === "VENTA"
       ? apiGetServer<Cartera[]>("/contabilidad/carteras?moneda=BS&activo=true")
       : Promise.resolve<Cartera[]>([]),
+    // Solo para el resumen y los contadores de las pestañas; si fallan, la nota se ve igual sin esos datos.
+    proforma.tipo === "VENTA" && esReal ? apiGetServer<PagosVenta>(`/proformas/${id}/pagos`).catch(() => null) : Promise.resolve<PagosVenta | null>(null),
+    proforma.tipo === "COMPRA" && esReal ? apiGetServer<RecojosCompra>(`/proformas/${id}/recojos`).catch(() => null) : Promise.resolve<RecojosCompra | null>(null),
   ]);
 
   // Mismo cálculo que ProformaTotales — se usa acá solo para saber si ProformaAcciones debe pedir
@@ -57,6 +62,61 @@ export default async function ProformaDetallePage({ params }: { params: Promise<
   const totalVenta = proforma.tipo === "VENTA" ? subtotal - (Number(proforma.descuentoGeneral) || 0) : subtotal;
   const porcentajeAdelanto = proforma.tipo === "VENTA" ? Number(proforma.adelantoPorcentaje) || 0 : 0;
   const montoAdelanto = totalVenta * (porcentajeAdelanto / 100);
+
+  const filasEnt = filasDeEntrega(proforma);
+  const lineasEntregadas = filasEnt.filter((f) => f.entregado >= f.d.cantidad).length;
+
+  const productos = (
+    <>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "0 0 12px" }}>
+        <h2 style={{ fontSize: 16, margin: 0 }}>Productos</h2>
+        {editableDetalle && (
+          <Link href={`/dashboard/proformas/${proforma.id}/agregar`} className="btn-cta">
+            <span className="btn-cta-icon">+</span> Agregar producto
+          </Link>
+        )}
+      </div>
+      <ProformaDetalleTable proforma={proforma} editable={editableDetalle} proveedores={proveedoresPage.items} tipoCambio={tipoCambio} />
+      <div style={{ marginTop: 16 }}>
+        <ProformaTotales proforma={proforma} editable={editableHeader} tipoCambio={tipoCambio} />
+      </div>
+    </>
+  );
+
+  const tabs: PfTab[] = [{ id: "productos", label: "Productos", badge: proforma.detalles.length, content: productos }];
+  if (proforma.tipo === "VENTA" && esReal) {
+    tabs.push({
+      id: "entregas",
+      label: "Reparto y entregas",
+      badge: `${lineasEntregadas}/${proforma.detalles.length}`,
+      warn: lineasEntregadas < proforma.detalles.length,
+      content: <EntregasVenta proforma={proforma} carterasBs={carterasBs} />,
+    });
+    tabs.push({
+      id: "pagos",
+      label: "Pagos",
+      badge: pagosResumen && pagosResumen.total > 0 ? `${Math.round((pagosResumen.pagado / pagosResumen.total) * 100)}%` : undefined,
+      content: (
+        <ProformaPagos proformaId={proforma.id} estado={proforma.estado} carterasBs={carterasBs} version={`${totalVenta}|${proforma.historial.length}|${proforma.estado}`} />
+      ),
+    });
+  }
+  if (proforma.tipo === "COMPRA" && esReal) {
+    const pend = recojosResumen ? recojosResumen.resumen.filter((r) => r.porRecoger > 0).length : 0;
+    tabs.push({
+      id: "recojos",
+      label: "Recojos",
+      badge: recojosResumen ? `${recojosResumen.resumen.length - pend}/${recojosResumen.resumen.length}` : undefined,
+      warn: pend > 0,
+      content: <ProformaRecojos proforma={proforma} />,
+    });
+  }
+  tabs.push({
+    id: "historial",
+    label: "Historial",
+    badge: proforma.historial.length,
+    content: <EstadoHistorialTimeline historial={proforma.historial} />,
+  });
 
   return (
     <div className="card">
@@ -83,46 +143,11 @@ export default async function ProformaDetallePage({ params }: { params: Promise<
         almacenes={almacenesPage.items.filter((a) => a.activo)}
       />
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "24px 0 12px" }}>
-        <h2 style={{ fontSize: 16, margin: 0 }}>Productos</h2>
-        {editableDetalle && (
-          <Link href={`/dashboard/proformas/${proforma.id}/agregar`} className="btn-cta">
-            <span className="btn-cta-icon">+</span> Agregar producto
-          </Link>
-        )}
-      </div>
-      <ProformaDetalleTable proforma={proforma} editable={editableDetalle} proveedores={proveedoresPage.items} tipoCambio={tipoCambio} />
+      <ProformaResumen proforma={proforma} total={totalVenta} pagos={pagosResumen} recojos={recojosResumen} />
 
-      <div style={{ marginTop: 16 }}>
-        <ProformaTotales proforma={proforma} editable={editableHeader} tipoCambio={tipoCambio} />
-      </div>
+      <ProformaTabs tabs={tabs} />
 
-      {mostrarAsignaciones && (
-        <>
-          <h2 style={{ fontSize: 16, margin: "24px 0 12px" }}>Reparto por almacén</h2>
-          <AsignacionAlmacenTable proforma={proforma} />
-        </>
-      )}
-
-      {proforma.tipo === "VENTA" && (proforma.estado === "APROBADA" || proforma.estado === "COMPLETADA") && (
-        <EntregasVenta proforma={proforma} carterasBs={carterasBs} />
-      )}
-
-      {proforma.tipo === "VENTA" && (proforma.estado === "APROBADA" || proforma.estado === "COMPLETADA") && (
-        <ProformaPagos
-          proformaId={proforma.id}
-          estado={proforma.estado}
-          carterasBs={carterasBs}
-          version={`${totalVenta}|${proforma.historial.length}|${proforma.estado}`}
-        />
-      )}
-
-      {proforma.tipo === "COMPRA" && (proforma.estado === "APROBADA" || proforma.estado === "COMPLETADA") && <ProformaRecojos proforma={proforma} />}
-
-      <h2 style={{ fontSize: 16, margin: "24px 0 12px" }}>Historial</h2>
-      <EstadoHistorialTimeline historial={proforma.historial} />
-
-      <div style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid var(--line)" }}>
+      <div className="pf-acciones">
         <ProformaAcciones
           proformaId={proforma.id}
           codigo={proforma.codigo}

@@ -16960,3 +16960,74 @@ button.envios-th:hover, .envios-th.on { color: var(--e-navy); }
 a.envio-chip-compra:hover { background: color-mix(in srgb, var(--color-accent, #1c3561) 22%, transparent); border-color: var(--color-accent, #1c3561); text-decoration: none; }
 .envio-chip-compra--sm { height: 20px; padding: 0 8px; font-size: 11px; }
 .nocturne-theme .envio-chip-compra { color: #b9b0f0; }
+
+/* Proformas largas: resumen, pestañas, tablas con filtros y entregas/recojos agrupados */
+.pf-stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 16px; }
+.pf-stat { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 1px; border: 1px solid var(--color-divider, #e8e0d0); border-radius: 10px; padding: 10px 14px; }
+.pf-stat-etq { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
+.pf-stat > b { font-size: 18px; }
+.pf-stat > small { font-size: 12px; opacity: 0.7; }
+.pf-ok { color: #1f9d63; }
+.pf-warn { color: #b9770e; }
+.pf-acc { color: var(--color-accent, #1c3561); }
+.nocturne-theme .pf-ok { color: #5fd09a; }
+.nocturne-theme .pf-warn { color: #f0b44a; }
+.nocturne-theme .pf-acc { color: #b9b0f0; }
+
+.pf-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--color-divider, #e8e0d0); margin-bottom: 16px; overflow-x: auto; }
+.pf-tab { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border: 0; border-bottom: 3px solid transparent; background: none; color: inherit; opacity: 0.7; font: inherit; font-weight: 600; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.pf-tab:hover { opacity: 1; }
+.pf-tab.on { opacity: 1; border-bottom-color: var(--color-accent, #1c3561); }
+.pf-tab-badge { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); }
+.pf-tab-badge.warn { background: rgba(240, 180, 74, 0.2); color: #b9770e; }
+.nocturne-theme .pf-tab-badge.warn { color: #f0b44a; }
+
+.pf-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.pf-buscar { flex: 1 1 240px; min-width: 200px; max-width: 360px; border-radius: 999px; }
+.pf-pill, .pf-seg button { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--color-divider, #e8e0d0); background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.pf-pill span, .pf-seg button span { opacity: 0.7; font-weight: 500; }
+.pf-pill.on { background: var(--color-accent, #1c3561); border-color: var(--color-accent, #1c3561); color: #fff; }
+.nocturne-theme .pf-pill.on { color: #12111f; }
+.pf-seg { display: inline-flex; border: 1px solid var(--color-divider, #e8e0d0); border-radius: 999px; overflow: hidden; }
+.pf-seg button { border: 0; border-radius: 0; }
+.pf-seg button.on { background: color-mix(in srgb, var(--color-accent, #1c3561) 16%, transparent); }
+.pf-todo { margin-left: auto; }
+
+.pf-scroll { max-height: 520px; overflow: auto; border: 1px solid var(--color-divider, #e8e0d0); border-radius: 10px; }
+.pf-scroll .table.table-minimal { display: table; margin: 0; width: 100%; max-width: none; overflow-x: visible; }
+.pf-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--color-surface, #fff); box-shadow: 0 1px 0 var(--color-divider, #e8e0d0); }
+.pf-pie { font-size: 12.5px; margin: 8px 2px 0; }
+.pf-fila { cursor: pointer; }
+.pf-fila.abierta, .pf-fila:hover { background: color-mix(in srgb, var(--color-accent, #1c3561) 7%, transparent); }
+.pf-caret { display: inline-block; width: 16px; opacity: 0.6; }
+.pf-fila-detalle td { padding: 0 !important; background: color-mix(in srgb, var(--color-accent, #1c3561) 7%, transparent); }
+.pf-detalle { display: flex; flex-wrap: wrap; gap: 14px 32px; padding: 12px 16px 14px 36px; }
+.pf-detalle > div { flex: 1 1 320px; min-width: 0; }
+.pf-detalle-etq { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; margin-bottom: 6px; }
+.pf-detalle-fila { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--color-divider, #e8e0d0); font-size: 13.5px; }
+
+.pf-grupos { display: flex; flex-direction: column; gap: 10px; max-height: 620px; overflow-y: auto; }
+.pf-grupo { border: 1px solid var(--color-divider, #e8e0d0); border-radius: 10px; overflow: hidden; flex: none; }
+.pf-grupo-cab { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: color-mix(in srgb, currentColor 5%, transparent); flex-wrap: wrap; }
+.pf-grupo-toggle { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; padding: 0; flex: 1; min-width: 0; }
+.pf-grupo-toggle--bloque { display: flex; width: 100%; padding: 10px 12px; background: color-mix(in srgb, currentColor 5%, transparent); align-items: flex-start; }
+.pf-grupo-tot { font-size: 13px; }
+.pf-grupo-fila { display: grid; grid-template-columns: 170px minmax(0, 1fr) 80px 150px; gap: 12px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--color-divider, #e8e0d0); font-size: 13.5px; }
+
+.pf-dos { display: flex; gap: 16px; align-items: flex-start; }
+.pf-lateral { width: 360px; flex: none; display: flex; flex-direction: column; gap: 10px; max-height: 560px; overflow-y: auto; }
+.pf-lateral-tit { font-size: 13px; font-weight: 700; }
+.pf-lateral-fila { display: flex; justify-content: space-between; gap: 10px; padding: 7px 12px; border-top: 1px solid var(--color-divider, #e8e0d0); font-size: 13px; }
+
+.pf-acciones { position: sticky; bottom: 0; z-index: 5; margin-top: 24px; padding: 14px 0 4px; border-top: 1px solid var(--color-divider, #e8e0d0); background: var(--color-surface, #fff); }
+
+@media (max-width: 900px) {
+  .pf-dos { flex-direction: column; }
+  .pf-lateral { width: 100%; max-height: none; }
+  .pf-todo { margin-left: 0; }
+  /* Los botones de acción de la nota van en una sola fila que se desliza hacia los lados, sin partir sus textos. */
+  .pf-acciones .row-actions { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; padding-bottom: 6px; }
+  .pf-acciones .row-actions .action-btn { flex: none; white-space: nowrap; }
+  .pf-grupo-fila { grid-template-columns: minmax(0, 1fr) auto; }
+  .pf-grupo-fila > :first-child { grid-column: 1 / -1; }
+}
