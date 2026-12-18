@@ -24,6 +24,8 @@ import type { Envio, EnvioDisponible, EnvioItem, EnvioVariante, Product } from "
 import { ESTADO_ENVIO_CLASE, ESTADO_ENVIO_LABEL } from "../../../../../lib/envio-estados";
 import { Modal } from "../../../../../components/Modal";
 import { getAuthUser } from "../../../../../lib/auth";
+import { ORDEN_INICIAL, ordenarPorColumna, ordenarPorMarcaProducto, type OrdenColumna } from "../../../../../lib/orden-variante";
+import { ThOrdenEnvio } from "../../../../../components/stock/ThOrdenEnvio";
 
 function formatDate(value: string | null): string {
   return value ? new Date(value).toLocaleString("es-VE", { dateStyle: "medium", timeStyle: "short" }) : "—";
@@ -33,6 +35,16 @@ function varianteLabel(v: EnvioVariante): string {
   const opciones = v.options.map((o) => o.optionValue.value).join(", ");
   const marca = v.product.brand?.name ? `${v.product.brand.name} · ` : "";
   return `${marca}${v.product.name}${opciones ? ` — ${opciones}` : ""}`;
+}
+
+/** Nombre del producto con sus opciones, sin la marca (que va en su propia columna). */
+function productoLabel(v: EnvioVariante): string {
+  const opciones = v.options.map((o) => o.optionValue.value).join(", ");
+  return `${v.product.name}${opciones ? ` — ${opciones}` : ""}`;
+}
+
+function MarcaChip({ v }: { v: EnvioVariante }) {
+  return v.product.brand?.name ? <span className="envio-chip-marca">{v.product.brand.name}</span> : <span className="cell-muted">—</span>;
 }
 
 /** Buscador mínimo de variantes para el caso "llegó otro producto distinto al esperado". */
@@ -259,6 +271,8 @@ export default function EnvioDetallePage() {
   const router = useRouter();
   const [envio, setEnvio] = useState<Envio | null>(null);
   const [disponibles, setDisponibles] = useState<EnvioDisponible[]>([]);
+  const [ordenItems, setOrdenItems] = useState<OrdenColumna>(ORDEN_INICIAL);
+  const [ordenSumar, setOrdenSumar] = useState<OrdenColumna>(ORDEN_INICIAL);
   const [aSumar, setASumar] = useState<Record<string, number>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -327,7 +341,7 @@ export default function EnvioDetallePage() {
   const total = envio.items.reduce((n, i) => n + i.cantidad, 0);
   const recibidas = envio.items.reduce((n, i) => n + i.cantidadRecibida, 0);
   const faltan = total - recibidas;
-  const pendientes = envio.items.filter((i) => i.cantidad > i.cantidadRecibida);
+  const pendientes = ordenarPorMarcaProducto(envio.items.filter((i) => i.cantidad > i.cantidadRecibida), (i) => i.compraDetalle.variante);
   const hayRecepciones = envio.recepciones.length > 0;
 
   async function guardarNotaPie() {
@@ -386,7 +400,7 @@ export default function EnvioDetallePage() {
     }
   }
 
-  const recibidos = envio.recepciones.flatMap((r) => r.items.map((it) => ({ ...it, fecha: r.fecha })));
+  const recibidos = ordenarPorMarcaProducto(envio.recepciones.flatMap((r) => r.items.map((it) => ({ ...it, fecha: r.fecha }))), (it) => it.varianteRecibida);
 
   function abrirCorreccionCostos() {
     setCLineas({});
@@ -543,25 +557,36 @@ export default function EnvioDetallePage() {
           <table className="table table-minimal table-compact">
             <thead>
               <tr>
-                <th>Compra</th>
-                <th>Proveedor</th>
-                <th style={{ minWidth: 220 }}>Producto</th>
-                <th className="num">Cant.</th>
-                {!armando && <th className="num">Llegaron</th>}
-                {!armando && <th className="num">Faltan</th>}
+                <ThOrdenEnvio etiqueta="Compra" col="compra" orden={ordenItems} onOrden={setOrdenItems} />
+                <ThOrdenEnvio etiqueta="Proveedor" col="proveedor" orden={ordenItems} onOrden={setOrdenItems} />
+                <ThOrdenEnvio etiqueta="Marca" col="marca" orden={ordenItems} onOrden={setOrdenItems} />
+                <ThOrdenEnvio etiqueta="Producto" col="producto" orden={ordenItems} onOrden={setOrdenItems} minWidth={220} />
+                <ThOrdenEnvio etiqueta="Cant." col="cantidad" orden={ordenItems} onOrden={setOrdenItems} num />
+                {!armando && <ThOrdenEnvio etiqueta="Llegaron" col="llegaron" orden={ordenItems} onOrden={setOrdenItems} num />}
+                {!armando && <ThOrdenEnvio etiqueta="Faltan" col="faltan" orden={ordenItems} onOrden={setOrdenItems} num />}
                 {armando && <th></th>}
               </tr>
             </thead>
             <tbody>
-              {envio.items.map((i) => (
+              {ordenarPorColumna(envio.items, ordenItems, {
+                compra: (i) => i.compraDetalle.proforma.codigo,
+                proveedor: (i) => i.compraDetalle.proveedor?.nombre ?? "",
+                variante: (i) => i.compraDetalle.variante,
+                cantidad: (i) => i.cantidad,
+                llegaron: (i) => i.cantidadRecibida,
+                faltan: (i) => i.cantidad - i.cantidadRecibida,
+              }).map((i) => (
                 <tr key={i.id}>
                   <td>
-                    <Link href={`/dashboard/proformas/${i.compraDetalle.proforma.id}`} className="link-button">
+                    <Link href={`/dashboard/proformas/${i.compraDetalle.proforma.id}`} className="envio-chip-compra">
                       {i.compraDetalle.proforma.codigo}
                     </Link>
                   </td>
                   <td className="cell-muted">{i.compraDetalle.proveedor?.nombre ?? "—"}</td>
-                  <td className="cell-primary">{varianteLabel(i.compraDetalle.variante)}</td>
+                  <td>
+                    <MarcaChip v={i.compraDetalle.variante} />
+                  </td>
+                  <td className="cell-primary">{productoLabel(i.compraDetalle.variante)}</td>
                   <td className="num">
                     {armando ? (
                       <CantidadEditable key={`${i.id}-${i.cantidad}`} item={i} disabled={busy} onCommit={(c) => run(() => updateItemEnvio(id, i.id, { cantidad: c }))} />
@@ -585,7 +610,7 @@ export default function EnvioDetallePage() {
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={3} className="cell-muted" style={{ textAlign: "right", fontWeight: 600 }}>
+                <td colSpan={4} className="cell-muted" style={{ textAlign: "right", fontWeight: 600 }}>
                   Total de unidades
                 </td>
                 <td className="num cell-primary">{total}</td>
@@ -625,20 +650,31 @@ export default function EnvioDetallePage() {
             <table className="table table-minimal table-compact">
               <thead>
                 <tr>
-                  <th>Compra</th>
-                  <th style={{ minWidth: 220 }}>Producto</th>
-                  <th className="num">Recogidas sin enviar</th>
+                  <ThOrdenEnvio etiqueta="Compra" col="compra" orden={ordenSumar} onOrden={setOrdenSumar} />
+                  <ThOrdenEnvio etiqueta="Marca" col="marca" orden={ordenSumar} onOrden={setOrdenSumar} />
+                  <ThOrdenEnvio etiqueta="Producto" col="producto" orden={ordenSumar} onOrden={setOrdenSumar} minWidth={220} />
+                  <ThOrdenEnvio etiqueta="Recogidas sin enviar" col="cantidad" orden={ordenSumar} onOrden={setOrdenSumar} num />
                   <th className="num">Sumar</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
-                {disponibles.map((l) => {
+                {ordenarPorColumna(disponibles, ordenSumar, {
+                  compra: (l) => l.proforma.codigo,
+                  proveedor: (l) => l.proveedor?.nombre ?? l.proforma.proveedor?.nombre ?? "",
+                  variante: (l) => l.variante,
+                  cantidad: (l) => l.disponible,
+                }).map((l) => {
                   const c = aSumar[l.id] ?? l.disponible;
                   return (
                     <tr key={l.id}>
-                      <td>{l.proforma.codigo}</td>
-                      <td className="cell-primary">{varianteLabel(l.variante)}</td>
+                      <td>
+                        <span className="envio-chip-compra">{l.proforma.codigo}</span>
+                      </td>
+                      <td>
+                        <MarcaChip v={l.variante} />
+                      </td>
+                      <td className="cell-primary">{productoLabel(l.variante)}</td>
                       <td className="num">{l.disponible}</td>
                       <td className="num">
                         <input
@@ -768,6 +804,7 @@ export default function EnvioDetallePage() {
               <table className="table table-minimal table-compact">
                 <thead>
                   <tr>
+                    <th>Marca</th>
                     <th style={{ minWidth: 200 }}>Esperado</th>
                     <th className="num">Faltan</th>
                     <th className="num">Llegaron</th>
@@ -784,9 +821,14 @@ export default function EnvioDetallePage() {
                     const l = lineas[i.id] ?? { cantidad: 0 };
                     return (
                       <tr key={i.id}>
+                        <td>
+                          <MarcaChip v={i.compraDetalle.variante} />
+                        </td>
                         <td className="cell-primary">
-                          {varianteLabel(i.compraDetalle.variante)}
-                          <div className="cell-muted" style={{ fontSize: 12, fontWeight: 400 }}>{i.compraDetalle.proforma.codigo}</div>
+                          {productoLabel(i.compraDetalle.variante)}
+                          <div style={{ marginTop: 3 }}>
+                            <span className="envio-chip-compra envio-chip-compra--sm">{i.compraDetalle.proforma.codigo}</span>
+                          </div>
                         </td>
                         <td className="num">{falta}</td>
                         <td className="num">
@@ -913,6 +955,7 @@ export default function EnvioDetallePage() {
               <table className="table table-minimal table-compact">
                 <thead>
                   <tr>
+                    <th>Marca</th>
                     <th style={{ minWidth: 220 }}>Recibido</th>
                     <th className="num">Cant.</th>
                     <th className="num">Envío $</th>
@@ -928,8 +971,11 @@ export default function EnvioDetallePage() {
                     const total = valor("envio", it.costoEnvio) + valor("seguridad", it.costoSeguridad) + valor("logistica", it.costoLogistica);
                     return (
                       <tr key={it.id}>
+                        <td>
+                          <MarcaChip v={it.varianteRecibida} />
+                        </td>
                         <td className="cell-primary">
-                          {varianteLabel(it.varianteRecibida)}
+                          {productoLabel(it.varianteRecibida)}
                           <div className="cell-muted" style={{ fontSize: 12, fontWeight: 400 }}>{formatDate(it.fecha)}</div>
                         </td>
                         <td className="num">{it.cantidad}</td>

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, createEnvio, downloadEnvioPdf, getAlmacenes, getBrands, getCategories, getEnvios, getEnviosDisponibles, getEnviosResumen, getProveedores } from "../../../../lib/api";
 import type { Almacen, Brand, Category, EnvioDisponible, EnviosResumenTarjetas, EnvioResumen, EstadoEnvio, Page, Proveedor } from "../../../../lib/types";
+import { ORDEN_INICIAL, ordenarPorColumna, ordenarPorMarcaProducto, type OrdenColumna } from "../../../../lib/orden-variante";
+import { ThOrdenEnvio } from "../../../../components/stock/ThOrdenEnvio";
 import { Modal } from "../../../../components/Modal";
 import { AlmacenSelector, ProveedorSelector } from "../../../../components/proformas/selectors";
 import { ESTADO_ENVIO_CLASE, ESTADO_ENVIO_LABEL } from "../../../../lib/envio-estados";
@@ -74,6 +76,7 @@ function EnviosContenido() {
   const [modalOpen, setModalOpen] = useState(false);
   const [almacenes, setAlmacenes] = useState<Almacen[]>([]);
   const [disponibles, setDisponibles] = useState<EnvioDisponible[] | null>(null);
+  const [ordenModal, setOrdenModal] = useState<OrdenColumna>(ORDEN_INICIAL);
   const [almacenId, setAlmacenId] = useState("");
   const [nota, setNota] = useState("");
   const [cantidades, setCantidades] = useState<Record<string, number>>({});
@@ -473,7 +476,7 @@ function EnviosContenido() {
                                   </tr>
                                 </thead>
                                 <tbody>
-                                  {envio.items.map((i) => {
+                                  {ordenarPorMarcaProducto(envio.items, (i) => i.compraDetalle.variante).map((i) => {
                                     const v = i.compraDetalle.variante;
                                     const opciones = v.options.map((o) => o.optionValue.value).join(", ");
                                     const falta = i.cantidad - i.cantidadRecibida;
@@ -639,17 +642,22 @@ function EnviosContenido() {
                   <table className="table table-minimal table-compact">
                     <thead>
                       <tr>
-                        <th>Compra</th>
+                        <ThOrdenEnvio etiqueta="Compra" col="compra" orden={ordenModal} onOrden={setOrdenModal} />
                         {hayVariosAlmacenes && <th>Almacén</th>}
-                        <th>Proveedor</th>
-                        <th>Marca</th>
-                        <th style={{ minWidth: 200 }}>Producto</th>
-                        <th className="num">Recogidas sin enviar</th>
+                        <ThOrdenEnvio etiqueta="Proveedor" col="proveedor" orden={ordenModal} onOrden={setOrdenModal} />
+                        <ThOrdenEnvio etiqueta="Marca" col="marca" orden={ordenModal} onOrden={setOrdenModal} />
+                        <ThOrdenEnvio etiqueta="Producto" col="producto" orden={ordenModal} onOrden={setOrdenModal} minWidth={200} />
+                        <ThOrdenEnvio etiqueta="Recogidas sin enviar" col="cantidad" orden={ordenModal} onOrden={setOrdenModal} num />
                         <th className="num">Enviar</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {disponibles.map((l) => (
+                      {ordenarPorColumna(disponibles, ordenModal, {
+                        compra: (l) => l.proforma.codigo,
+                        proveedor: (l) => l.proveedor?.nombre ?? l.proforma.proveedor?.nombre ?? "",
+                        variante: (l) => l.variante,
+                        cantidad: (l) => l.disponible,
+                      }).map((l) => (
                         <tr key={l.id} style={hayVariosAlmacenes && !compatible(l, almacenId) ? { opacity: 0.55 } : undefined}>
                           <td>{l.proforma.codigo}</td>
                           {hayVariosAlmacenes && <td className="cell-muted">{nombreAlmacen(l.proforma.almacenId)}</td>}
