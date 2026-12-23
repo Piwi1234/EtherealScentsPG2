@@ -80,7 +80,24 @@ export function CompletarVentaForm({ proforma, carterasBs }: { proforma: Proform
     return <p className="error-text">Esta proforma no tiene almacén asignado.</p>;
   }
   if (lineas.length === 0) {
-    return <p className="cell-muted">No hay líneas con stock reservado para completar.</p>;
+    // Todo lo reservado ya se entregó (por ejemplo, tras ajustar la nota): no hay nada que repartir, solo cerrar la nota.
+    return (
+      <div>
+        <p className="cell-muted" style={{ marginBottom: 16 }}>
+          No queda stock reservado por repartir: todo lo de la nota ya fue entregado. Completá la nota para cerrarla.
+        </p>
+        {error && <p className="error-text">{error}</p>}
+        <div className="form-actions">
+          <button type="button" className="link-button" onClick={irADetalle}>
+            Cancelar
+          </button>
+          <button type="button" className="button" onClick={handleSubmit} disabled={submitting}>
+            {submitting ? "Completando..." : "Completar"}
+          </button>
+        </div>
+        {cuenta && <CobroSaldoModal cuenta={cuenta} carterasBs={carterasBs} onDone={irADetalle} />}
+      </div>
+    );
   }
 
   return (
