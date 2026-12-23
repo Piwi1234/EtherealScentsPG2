@@ -9,7 +9,7 @@ import { ClienteAcciones } from "../../../../components/clientes/ClienteAcciones
 import { ClientePagosTable } from "../../../../components/clientes/ClientePagosTable";
 
 function formatDate(value: string): string {
-  return new Date(value).toLocaleString("es-VE", { dateStyle: "long", timeStyle: "short" });
+  return new Date(value).toLocaleString("es-VE", { timeZone: "America/La_Paz", dateStyle: "long", timeStyle: "short" });
 }
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {

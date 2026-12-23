@@ -11,7 +11,7 @@ import { ThOrden, type Orden } from "../../../../components/stock/ThOrden";
 const PAGE_SIZE = 15;
 
 function formatDateTime(value: string): string {
-  return new Date(value).toLocaleString("es-VE", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(value).toLocaleString("es-VE", { timeZone: "America/La_Paz", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 function atributosLabel(variante: ProbadorVariante): string | null {

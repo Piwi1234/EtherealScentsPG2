@@ -2,7 +2,7 @@ import type { ProformaHistorial } from "../../lib/types";
 import { EstadoBadge } from "./EstadoBadge";
 
 function formatFecha(value: string): string {
-  return new Date(value).toLocaleString("es-VE", { dateStyle: "short", timeStyle: "short" });
+  return new Date(value).toLocaleString("es-VE", { timeZone: "America/La_Paz", dateStyle: "short", timeStyle: "short" });
 }
 
 export function EstadoHistorialTimeline({ historial }: { historial: ProformaHistorial[] }) {
