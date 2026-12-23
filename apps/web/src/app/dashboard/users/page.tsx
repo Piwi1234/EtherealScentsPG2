@@ -11,7 +11,7 @@ const ROL_LABELS: Record<Rol, string> = { ADMIN: "Administrador", SELLER: "Vende
 
 function formatDate(value: string | null): string {
   if (!value) return "—";
-  return new Date(value).toLocaleString("es-VE", { dateStyle: "short", timeStyle: "short" });
+  return new Date(value).toLocaleString("es-VE", { timeZone: "America/La_Paz", dateStyle: "short", timeStyle: "short" });
 }
 
 export default function UsersPage() {

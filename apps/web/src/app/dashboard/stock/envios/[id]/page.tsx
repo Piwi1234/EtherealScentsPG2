@@ -28,7 +28,7 @@ import { ORDEN_INICIAL, ordenarPorColumna, ordenarPorMarcaProducto, type OrdenCo
 import { ThOrdenEnvio } from "../../../../../components/stock/ThOrdenEnvio";
 
 function formatDate(value: string | null): string {
-  return value ? new Date(value).toLocaleString("es-VE", { dateStyle: "medium", timeStyle: "short" }) : "—";
+  return value ? new Date(value).toLocaleString("es-VE", { timeZone: "America/La_Paz", dateStyle: "medium", timeStyle: "short" }) : "—";
 }
 
 function varianteLabel(v: EnvioVariante): string {

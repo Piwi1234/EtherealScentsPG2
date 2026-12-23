@@ -11,7 +11,7 @@ const PAGE_SIZE = 20;
 const TODO_EL_TIEMPO: DateSelection = { label: "Todo el tiempo" };
 
 function formatDateTime(value: string): string {
-  return new Date(value).toLocaleString("es-VE", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(value).toLocaleString("es-VE", { timeZone: "America/La_Paz", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 /** Qué distingue a esta variante puntual + los atributos heredados de la categoría marcados para

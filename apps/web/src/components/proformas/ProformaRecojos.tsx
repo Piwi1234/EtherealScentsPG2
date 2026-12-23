@@ -7,7 +7,7 @@ import type { Proforma, RecojosCompra } from "../../lib/types";
 import { Modal } from "../Modal";
 
 function formatDateTime(value: string): string {
-  return new Date(value).toLocaleString("es-VE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(value).toLocaleString("es-VE", { timeZone: "America/La_Paz", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 function hoyISO(): string {

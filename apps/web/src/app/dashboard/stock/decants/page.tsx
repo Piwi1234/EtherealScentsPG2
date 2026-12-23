@@ -84,7 +84,7 @@ function rangoDe(periodo: Periodo): { desde?: string; hasta?: string } {
 }
 
 function formatDateTime(value: string): string {
-  return new Date(value).toLocaleString("es-VE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return new Date(value).toLocaleString("es-VE", { timeZone: "America/La_Paz", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 function formatDate(value: string): string {
