@@ -6,6 +6,7 @@ import { lockCarteras } from "../contabilidad/cartera-lock.util";
 import { AjustarVentaDto } from "./dto/ajustar-venta.dto";
 import { CambiarOrigenDto } from "./dto/cambiar-origen.dto";
 import { resolverProcuraPendiente } from "./procura.util";
+import { ProformaCompletionService } from "./proforma-completion.service";
 import { ProformaHistorialService } from "./proforma-historial.service";
 import { ProformasService } from "./proformas.service";
 import { totalPagado } from "./proforma-pagos.service";
@@ -27,6 +28,7 @@ export class ProformaAjusteService {
     private readonly prisma: PrismaService,
     private readonly historial: ProformaHistorialService,
     private readonly proformas: ProformasService,
+    private readonly completion: ProformaCompletionService,
   ) {}
 
   /**
@@ -284,6 +286,15 @@ export class ProformaAjusteService {
             .filter(Boolean)
             .join(" ");
           await this.historial.registrar(tx, id, EstadoProforma.APROBADA, usuarioId, nota);
+
+          // Si tras el ajuste todo lo que queda ya estaba entregado, la nota se completa sola (igual que al entregar la última unidad).
+          const restantes = await tx.proformaDetalle.findMany({
+            where: { proformaId: id, cantidad: { gt: 0 } },
+            select: { cantidad: true, entregas: { select: { cantidad: true } } },
+          });
+          if (restantes.length > 0 && restantes.every((d) => d.entregas.reduce((n, e) => n + e.cantidad, 0) >= d.cantidad)) {
+            await this.completion.finalizarVenta(tx, id, usuarioId, true, "Completada automáticamente: tras el ajuste ya estaba todo entregado.");
+          }
         },
         { timeout: 30000, maxWait: 5000 },
       );
