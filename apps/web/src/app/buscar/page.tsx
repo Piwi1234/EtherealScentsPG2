@@ -158,7 +158,7 @@ function BuscarContent() {
   const discountCount = useMemo(() => allItems?.filter(hasDiscount).length ?? 0, [allItems]);
   const flashCount = useMemo(() => allItems?.filter(hasActiveFlash).length ?? 0, [allItems]);
   const preventaCount = useMemo(() => allItems?.filter(isPreventa).length ?? 0, [allItems]);
-  const inStockCount = useMemo(() => allItems?.filter((p) => p.hasStock).length ?? 0, [allItems]);
+  const inStockCount = useMemo(() => allItems?.filter(tieneFrascoEnStock).length ?? 0, [allItems]);
 
   const filteredItems = useMemo(() => {
     if (!allItems) return [];
@@ -167,7 +167,7 @@ function BuscarContent() {
     if (discountOnly) items = items.filter(hasDiscount);
     if (flashOnly) items = items.filter(hasActiveFlash);
     if (preventaOnly) items = items.filter(isPreventa);
-    if (inStockOnly) items = items.filter((p) => p.hasStock);
+    if (inStockOnly) items = items.filter(tieneFrascoEnStock);
     if (priceApplied) {
       items = items.filter((p) => {
         const bs = displayPrice(p).bs;
@@ -539,6 +539,9 @@ function BuscarContent() {
     </>
   );
 }
+
+// "En stock" = hay frascos completos disponibles; el stock de decants (ml) no cuenta.
+const tieneFrascoEnStock = (p: { variants: { unidad?: string; hasStock: boolean }[] }) => p.variants.some((v) => v.unidad !== "ML" && v.hasStock);
 
 export default function BuscarPage() {
   return (

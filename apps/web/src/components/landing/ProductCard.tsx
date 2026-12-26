@@ -96,7 +96,8 @@ export function ProductCard({
   const codigo = variant && product.variants.length > 1 ? variant.variantCode : product.productCode;
   const flashUntil = forcedVariant ? flashUntilFor(product, forcedVariant) : cardFlashUntil(product);
   const hasOffer = forcedVariant ? discountBs > 0 : hasDiscount(product);
-  const inStock = forcedVariant ? forcedVariant.hasStock : product.hasStock;
+  // "En Stock" solo si hay frascos completos (variantes por unidad): el stock de decants (ml) no cuenta, porque el frasco se pediría igual.
+  const inStock = forcedVariant ? forcedVariant.hasStock : product.variants.some((v) => v.unidad !== "ML" && v.hasStock);
   const esNuevo = isNuevo(product.createdAt);
 
   // Misma key que usa CartItem para acumular cantidad (ver cart-context.tsx) — de acá sale cuánto ya
