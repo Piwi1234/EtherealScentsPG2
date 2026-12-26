@@ -1447,15 +1447,18 @@ export function updateTipoMovimiento(id: string, data: TipoMovimientoInput) {
 
 export function getMovimientos(
   carteraId: string,
-  query: { fechaDesde?: string; fechaHasta?: string; page?: number; limit?: number } = {},
+  query: { fechaDesde?: string; fechaHasta?: string; naturaleza?: string; tipoMovimientoId?: string; q?: string; page?: number; limit?: number } = {},
 ) {
   const params = new URLSearchParams();
   if (query.fechaDesde) params.set("fechaDesde", query.fechaDesde);
   if (query.fechaHasta) params.set("fechaHasta", query.fechaHasta);
+  if (query.naturaleza) params.set("naturaleza", query.naturaleza);
+  if (query.tipoMovimientoId) params.set("tipoMovimientoId", query.tipoMovimientoId);
+  if (query.q) params.set("q", query.q);
   if (query.page) params.set("page", String(query.page));
   if (query.limit) params.set("limit", String(query.limit));
   const qs = params.toString();
-  return apiGet<Page<MovimientoCartera>>(`/contabilidad/carteras/${carteraId}/movimientos${qs ? `?${qs}` : ""}`);
+  return apiGet<Page<MovimientoCartera> & { resumen?: { ingresos: number; gastos: number } }>(`/contabilidad/carteras/${carteraId}/movimientos${qs ? `?${qs}` : ""}`);
 }
 
 export function createMovimiento(carteraId: string, data: MovimientoInput) {
