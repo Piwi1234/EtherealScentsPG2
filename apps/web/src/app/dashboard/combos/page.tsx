@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ApiError, deleteCombo, getCategories, getComboVentas, getCombos, updateCombo } from "../../../lib/api";
 import { productImageSrc } from "../../../lib/catalog-display";
-import type { Category, Combo, ComboVentas } from "../../../lib/types";
+import { TIPO_COMBO_LABEL, type Category, type Combo, type ComboVentas, type TipoCombo } from "../../../lib/types";
 import { DateRangeDropdown, type DateSelection } from "../../../components/DateRangeDropdown";
 
 const TODO_EL_TIEMPO: DateSelection = { label: "Todo el tiempo" };
@@ -34,6 +34,7 @@ export default function CombosPage() {
   const categoryId = subFiltro || rootFiltro;
   const [search, setSearch] = useState("");
   const [buscar, setBuscar] = useState("");
+  const [tipoFiltro, setTipoFiltro] = useState<"" | TipoCombo>("");
   const [error, setError] = useState("");
   const [ventas, setVentas] = useState<ComboVentas | null>(null);
   const [fechas, setFechas] = useState<DateSelection>(TODO_EL_TIEMPO);
@@ -71,9 +72,9 @@ export default function CombosPage() {
   // Agrupados por categoría (el nombre de la categoría del combo).
   const grupos = useMemo(() => {
     const map = new Map<string, Combo[]>();
-    for (const c of combos ?? []) map.set(c.category.name, [...(map.get(c.category.name) ?? []), c]);
+    for (const c of (combos ?? []).filter((x) => !tipoFiltro || x.tipo === tipoFiltro)) map.set(c.category.name, [...(map.get(c.category.name) ?? []), c]);
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [combos]);
+  }, [combos, tipoFiltro]);
 
   async function alternarPublicado(combo: Combo) {
     try {
@@ -111,7 +112,7 @@ export default function CombosPage() {
         </Link>
       </div>
       <p className="cell-muted" style={{ margin: "0 0 16px", fontSize: 13 }}>
-        De 2 a 4 productos de una misma categoría que se venden juntos con un descuento fijo en Bs sobre la suma de sus precios. Los combos
+        Combos de frascos completos o de decants: de 2 a 4 productos de una misma categoría que se venden juntos con un descuento fijo en Bs sobre la suma de sus precios. Los combos
         publicados aparecen en la web. El precio se actualiza solo si cambia el de algún producto.
       </p>
 
@@ -143,6 +144,14 @@ export default function CombosPage() {
                 {s.name}
               </option>
             ))}
+          </select>
+        </div>
+        <div className="filter-field">
+          <label className="filter-label">Tipo</label>
+          <select className="field" value={tipoFiltro} onChange={(e) => setTipoFiltro(e.target.value as "" | TipoCombo)}>
+            <option value="">Todos</option>
+            <option value="FRASCOS">{TIPO_COMBO_LABEL.FRASCOS}</option>
+            <option value="DECANTS">{TIPO_COMBO_LABEL.DECANTS}</option>
           </select>
         </div>
         <div className="filter-field" style={{ minWidth: 240, flex: 1 }}>
@@ -191,6 +200,9 @@ export default function CombosPage() {
                         </Link>
                         <span className="cell-muted" style={{ marginLeft: 8, fontSize: 12, fontWeight: 400 }}>
                           {combo.comboCode}
+                        </span>
+                        <span className={`badge ${combo.tipo === "DECANTS" ? "badge-accent" : "badge-muted"}`} style={{ marginLeft: 8 }}>
+                          {TIPO_COMBO_LABEL[combo.tipo]}
                         </span>
                         <div className="cell-muted" style={{ fontSize: 12, fontWeight: 400 }}>
                           {resumenComponentes(combo)}

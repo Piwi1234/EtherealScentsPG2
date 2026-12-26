@@ -90,7 +90,7 @@ export function ComboCard({ combo, className = "" }: { combo: Combo; className?:
         )}
       </div>
       <div className="landing-product-body">
-        <span className="landing-product-brand">Combo · {combo.category.name}</span>
+        <span className="landing-product-brand">{combo.tipo === "DECANTS" ? "Combo de decants" : "Combo"} · {combo.category.name}</span>
         <p className="landing-product-name">{combo.nombre}</p>
         <p className="landing-product-attrs">{resumenCombo(combo)}</p>
         {combo.agotado ? (

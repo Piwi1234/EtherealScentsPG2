@@ -1,13 +1,19 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { TipoCombo } from "@app/database";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from "class-validator";
 
 export class ComboItemDto {
   @ApiProperty({ description: "Variante del componente (en productos simples, su variante auto-provista)." })
   @IsUUID()
   varianteId!: string;
 
-  @ApiProperty({ example: 1, description: "Unidades de esa variante que lleva el combo." })
+  @ApiPropertyOptional({ description: "Solo en combos de decants: la presentación (ml) de esa variante que lleva el combo." })
+  @IsOptional()
+  @IsUUID()
+  presentacionId?: string;
+
+  @ApiProperty({ example: 1, description: "Unidades de esa variante que lleva el combo (en combos de decants, cuántas presentaciones)." })
   @IsInt()
   @Min(1)
   @Max(10)
@@ -15,6 +21,11 @@ export class ComboItemDto {
 }
 
 export class CreateComboDto {
+  @ApiPropertyOptional({ enum: TipoCombo, default: TipoCombo.FRASCOS, description: "Frascos completos o decants. No se puede cambiar después." })
+  @IsOptional()
+  @IsEnum(TipoCombo)
+  tipo?: TipoCombo;
+
   @ApiProperty({ example: "Combo Árabes Dúo" })
   @IsString()
   @IsNotEmpty()

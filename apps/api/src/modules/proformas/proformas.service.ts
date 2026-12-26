@@ -469,26 +469,33 @@ export class ProformasService {
     try {
       await this.prisma.$transaction(async (tx) => {
         for (const item of combo.items) {
-          const unidades = item.cantidad * dto.cantidad;
-          const existente = proforma.detalles.find((d) => d.comboId === combo.id && d.varianteId === item.varianteId);
+          // Combos de decants: la línea va en ml (como cualquier venta de decants), con el precio por ml y su presentación.
+          const paso = item.cantidadMl ?? 1;
+          const unidades = item.cantidad * paso * dto.cantidad;
+          const existente = proforma.detalles.find(
+            (d) => d.comboId === combo.id && d.varianteId === item.varianteId && (d.presentacionVentaId ?? null) === (item.presentacionVentaId ?? null),
+          );
           if (existente) {
             // Mismo combo otra vez: se suma a la línea (con el precio y el descuento con los que ya estaba).
             const cantidad = existente.cantidad + unidades;
             await tx.proformaDetalle.update({ where: { id: existente.id }, data: { cantidad, subtotal: cantidad * Number(existente.precioUnitario) } });
             continue;
           }
-          const descuentoUnitario = Math.round(((combo.descuentoBs * item.precioUnitarioBs) / combo.sumaBs) * 10000) / 10000;
+          const precioUnitario = Math.round((item.precioUnitarioBs / paso) * 10000) / 10000;
+          const descuentoUnitario = Math.round(((combo.descuentoBs * item.precioUnitarioBs) / combo.sumaBs / paso) * 10000) / 10000;
           await tx.proformaDetalle.create({
             data: {
               proformaId: id,
               varianteId: item.varianteId,
+              presentacionVentaId: item.presentacionVentaId,
+              costoEmpaqueBs: item.costoEmpaqueBs,
               cantidad: unidades,
-              precioUnitario: item.precioUnitarioBs,
+              precioUnitario,
               descuentoUnitario,
-              subtotal: unidades * item.precioUnitarioBs,
+              subtotal: unidades * precioUnitario,
               comboId: combo.id,
               comboNombre: combo.nombre,
-              comboUnidades: item.cantidad,
+              comboUnidades: item.cantidad * paso,
             },
           });
         }

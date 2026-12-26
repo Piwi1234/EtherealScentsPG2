@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, createCombo, getCategories, getProducts, getProductsStockSummary, updateCombo, uploadComboImage, type ProductStock } from "../../../lib/api";
 import { productImageSrc } from "../../../lib/catalog-display";
-import type { Category, Combo, Product, ProductVariant } from "../../../lib/types";
+import { TIPO_COMBO_LABEL, type Category, type Combo, type Product, type ProductVariant, type TipoCombo } from "../../../lib/types";
 import { StockCell } from "../../../components/StockCell";
 import { formatAtributosVisibles } from "../../../components/proformas/AtributosVisibles";
 
@@ -13,12 +13,17 @@ const PRODUCTOS_POR_PAGINA = 20;
 
 type Elegido = {
   varianteId: string;
+  /** Solo en combos de decants: la presentación elegida (cantidadMl ml cada una; `cantidad` es cuántas). */
+  presentacionId: string | null;
+  cantidadMl: number | null;
   cantidad: number;
   nombre: string;
   etiqueta: string | null;
   precioUnitarioBs: number;
   stock: number | null;
 };
+
+const claveDe = (e: { varianteId: string; presentacionId: string | null }) => `${e.varianteId}:${e.presentacionId ?? ""}`;
 
 function bs(n: number): string {
   return `Bs ${n.toFixed(2)}`;
@@ -49,6 +54,7 @@ export function ComboForm({ combo }: { combo?: Combo }) {
   const router = useRouter();
   const [categorias, setCategorias] = useState<Category[]>([]);
   const [nombre, setNombre] = useState(combo?.nombre ?? "");
+  const [tipo, setTipo] = useState<TipoCombo>(combo?.tipo ?? "FRASCOS");
   const [categoryId, setCategoryId] = useState(combo?.categoryId ?? "");
   const [descripcion, setDescripcion] = useState(combo?.descripcion ?? "");
   const [descuento, setDescuento] = useState(combo ? String(combo.descuentoBs) : "");
@@ -56,6 +62,8 @@ export function ComboForm({ combo }: { combo?: Combo }) {
   const [elegidos, setElegidos] = useState<Elegido[]>(
     combo?.items.map((i) => ({
       varianteId: i.varianteId,
+      presentacionId: i.presentacion?.id ?? null,
+      cantidadMl: i.presentacion?.cantidadMl ?? null,
       cantidad: i.cantidad,
       nombre: i.producto.name,
       etiqueta: i.variante.etiqueta,
@@ -147,8 +155,18 @@ export function ComboForm({ combo }: { combo?: Combo }) {
     setCategoryId(id);
   }
 
-  function agregar(product: Product, variant: ProductVariant) {
-    if (elegidos.some((e) => e.varianteId === variant.id)) return;
+  function cambiarTipo(nuevo: TipoCombo) {
+    if (nuevo === tipo) return;
+    if (elegidos.length > 0 && !confirm("Cambiar el tipo de combo vacía los productos ya elegidos. ¿Seguir?")) return;
+    setElegidos([]);
+    setError("");
+    setTipo(nuevo);
+  }
+
+  /** Frascos: la variante por pieza. Decants: la variante en ml con la presentación elegida (el precio es el de la presentación, con su descuento). */
+  function agregar(product: Product, variant: ProductVariant, presentacion?: NonNullable<ProductVariant["presentaciones"]>[number]) {
+    const nuevo = { varianteId: variant.id, presentacionId: presentacion?.id ?? null };
+    if (elegidos.some((e) => claveDe(e) === claveDe(nuevo))) return;
     if (elegidos.length >= 4) {
       setError("Un combo lleva como máximo 4 productos distintos. Para llevar más unidades de uno, sube su cantidad.");
       return;
@@ -157,11 +175,12 @@ export function ComboForm({ combo }: { combo?: Combo }) {
     setElegidos((prev) => [
       ...prev,
       {
-        varianteId: variant.id,
+        ...nuevo,
+        cantidadMl: presentacion?.cantidadMl ?? null,
         cantidad: 1,
         nombre: product.name,
-        etiqueta: etiquetaDe(variant),
-        precioUnitarioBs: precioDe(product, variant),
+        etiqueta: presentacion ? `${presentacion.cantidadMl} ML` : etiquetaDe(variant),
+        precioUnitarioBs: presentacion ? (presentacion.precioFinalBs ?? Number(presentacion.precioVentaBs)) : precioDe(product, variant),
         stock: variant.stockDisponible ?? null,
       },
     ]);
@@ -177,11 +196,12 @@ export function ComboForm({ combo }: { combo?: Combo }) {
     try {
       const data = {
         nombre: nombre.trim(),
+        ...(combo ? {} : { tipo }),
         categoryId,
         descripcion: descripcion.trim() || null,
         descuentoBs: descuentoNum,
         publicado,
-        items: elegidos.map((e) => ({ varianteId: e.varianteId, cantidad: e.cantidad })),
+        items: elegidos.map((e) => ({ varianteId: e.varianteId, ...(e.presentacionId ? { presentacionId: e.presentacionId } : {}), cantidad: e.cantidad })),
       };
       const guardado = combo ? await updateCombo(combo.id, data) : await createCombo(data);
       if (imagen) await uploadComboImage(guardado.id, imagen);
@@ -206,6 +226,23 @@ export function ComboForm({ combo }: { combo?: Combo }) {
 
       <div className="combo-form-grid">
         <div className="form-grid" style={{ alignContent: "start" }}>
+          <div>
+            <label>Tipo de combo</label>
+            {combo ? (
+              <p style={{ margin: "4px 0 0" }}>
+                <span className={`badge ${tipo === "DECANTS" ? "badge-accent" : "badge-muted"}`}>{TIPO_COMBO_LABEL[tipo]}</span>
+                <span className="cell-muted" style={{ fontSize: 12, marginLeft: 8 }}>El tipo no se cambia después de crear el combo.</span>
+              </p>
+            ) : (
+              <div className="pf-seg">
+                {(["FRASCOS", "DECANTS"] as const).map((t) => (
+                  <button key={t} type="button" className={tipo === t ? "on" : ""} onClick={() => cambiarTipo(t)}>
+                    {TIPO_COMBO_LABEL[t]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="grid-2">
             <div>
               <label>Nombre del combo</label>
@@ -242,32 +279,32 @@ export function ComboForm({ combo }: { combo?: Combo }) {
           </div>
 
           <div>
-            <label>Productos del combo ({elegidos.length} de 4)</label>
+            <label>{tipo === "DECANTS" ? "Decants del combo" : "Productos del combo"} ({elegidos.length} de 4)</label>
             {elegidos.length === 0 ? (
-              <p className="cell-muted" style={{ fontSize: 13, margin: "4px 0" }}>Busca abajo y agrega de 2 a 4 productos.</p>
+              <p className="cell-muted" style={{ fontSize: 13, margin: "4px 0" }}>{tipo === "DECANTS" ? "Busca abajo y agrega de 2 a 4 decants, cada uno con su presentación." : "Busca abajo y agrega de 2 a 4 productos."}</p>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 {elegidos.map((e) => (
-                  <div key={e.varianteId} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", border: "1px solid var(--line)", borderRadius: 10 }}>
+                  <div key={claveDe(e)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", border: "1px solid var(--line)", borderRadius: 10 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div className="cell-primary">{e.nombre}</div>
                       <div className="cell-muted" style={{ fontSize: 12 }}>
                         {e.etiqueta ? `${e.etiqueta} · ` : ""}
                         {bs(e.precioUnitarioBs)} c/u
-                        {e.stock !== null && e.stock < e.cantidad && <span style={{ color: "#e5736a" }}> · stock {e.stock}</span>}
+                        {e.stock !== null && e.stock < e.cantidad * (e.cantidadMl ?? 1) && <span style={{ color: "#e5736a" }}> · stock {e.stock}{e.cantidadMl ? " ml" : ""}</span>}
                       </div>
                     </div>
                     <span className="qty-stepper">
-                      <button type="button" aria-label="Menos" disabled={e.cantidad <= 1} onClick={() => setElegidos((p) => p.map((x) => (x.varianteId === e.varianteId ? { ...x, cantidad: x.cantidad - 1 } : x)))}>
+                      <button type="button" aria-label="Menos" disabled={e.cantidad <= 1} onClick={() => setElegidos((p) => p.map((x) => (claveDe(x) === claveDe(e) ? { ...x, cantidad: x.cantidad - 1 } : x)))}>
                         −
                       </button>
                       <input type="number" min={1} max={10} readOnly value={e.cantidad} aria-label={`Cantidad de ${e.nombre}`} />
-                      <button type="button" aria-label="Más" disabled={e.cantidad >= 10} onClick={() => setElegidos((p) => p.map((x) => (x.varianteId === e.varianteId ? { ...x, cantidad: x.cantidad + 1 } : x)))}>
+                      <button type="button" aria-label="Más" disabled={e.cantidad >= 10} onClick={() => setElegidos((p) => p.map((x) => (claveDe(x) === claveDe(e) ? { ...x, cantidad: x.cantidad + 1 } : x)))}>
                         +
                       </button>
                     </span>
                     <span className="cell-primary" style={{ minWidth: 90, textAlign: "right" }}>{bs(e.precioUnitarioBs * e.cantidad)}</span>
-                    <button type="button" className="action-btn danger" onClick={() => setElegidos((p) => p.filter((x) => x.varianteId !== e.varianteId))}>
+                    <button type="button" className="action-btn danger" onClick={() => setElegidos((p) => p.filter((x) => claveDe(x) !== claveDe(e)))}>
                       Quitar
                     </button>
                   </div>
@@ -277,7 +314,7 @@ export function ComboForm({ combo }: { combo?: Combo }) {
           </div>
 
           <div>
-            <label>Agregar producto</label>
+            <label>{tipo === "DECANTS" ? "Agregar decant" : "Agregar producto"}</label>
             <input
               className="field"
               value={busqueda}
@@ -294,17 +331,23 @@ export function ComboForm({ combo }: { combo?: Combo }) {
                       <th>Stock</th>
                       <th>Marca</th>
                       <th style={{ minWidth: 180 }}>Nombre</th>
-                      <th style={{ minWidth: 200 }}>Atributos</th>
-                      <th className="num">Precio final Bs</th>
-                      <th></th>
+                      {tipo === "DECANTS" ? (
+                        <th style={{ minWidth: 260 }}>Presentaciones (clic para agregar)</th>
+                      ) : (
+                        <>
+                          <th style={{ minWidth: 200 }}>Atributos</th>
+                          <th className="num">Precio final Bs</th>
+                          <th></th>
+                        </>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
                     {resultados.map((p) =>
                       p.variants
-                        .filter((v) => v.unidad !== "ML")
+                        .filter((v) => (tipo === "DECANTS" ? v.unidad === "ML" && (v.presentaciones?.length ?? 0) > 0 : v.unidad !== "ML"))
                         .map((v) => {
-                          const ya = elegidos.some((e) => e.varianteId === v.id);
+                          const ya = elegidos.some((e) => e.varianteId === v.id && e.presentacionId === null);
                           const st = stock[p.id]?.variantes[v.id];
                           return (
                             <tr key={v.id}>
@@ -317,15 +360,33 @@ export function ComboForm({ combo }: { combo?: Combo }) {
                               </td>
                               <td className="cell-muted">{p.brand?.name ?? "—"}</td>
                               <td className="cell-primary">{p.name}</td>
-                              <td className="cell-muted">{atributosDe(p, v)}</td>
-                              <td className="num cell-primary">
-                                <span className="unit">Bs</span> {precioDe(p, v).toFixed(2)}
-                              </td>
-                              <td>
-                                <button type="button" className="action-btn" disabled={ya || elegidos.length >= 4} onClick={() => agregar(p, v)}>
-                                  {ya ? "Agregado" : "Agregar"}
-                                </button>
-                              </td>
+                              {tipo === "DECANTS" ? (
+                                <td>
+                                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                                    {(v.presentaciones ?? []).map((pr) => {
+                                      const elegida = elegidos.some((e) => e.varianteId === v.id && e.presentacionId === pr.id);
+                                      return (
+                                        <button key={pr.id} type="button" className="action-btn" disabled={elegida || elegidos.length >= 4} onClick={() => agregar(p, v, pr)}>
+                                          {pr.cantidadMl} ml · Bs {(pr.precioFinalBs ?? Number(pr.precioVentaBs)).toFixed(2)}
+                                          {elegida ? " ✓" : ""}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </td>
+                              ) : (
+                                <>
+                                  <td className="cell-muted">{atributosDe(p, v)}</td>
+                                  <td className="num cell-primary">
+                                    <span className="unit">Bs</span> {precioDe(p, v).toFixed(2)}
+                                  </td>
+                                  <td>
+                                    <button type="button" className="action-btn" disabled={ya || elegidos.length >= 4} onClick={() => agregar(p, v)}>
+                                      {ya ? "Agregado" : "Agregar"}
+                                    </button>
+                                  </td>
+                                </>
+                              )}
                             </tr>
                           );
                         }),

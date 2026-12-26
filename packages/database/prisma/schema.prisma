@@ -606,8 +606,15 @@ model ProductVariant {
 /// precios de venta. No tiene stock ni precio propios: el precio se calcula en vivo con el precio final actual de cada componente
 /// (suma - descuentoBs) y está disponible solo si todos sus componentes tienen stock. La imagen se sube a mano. Se muestra en la
 /// web pública mientras `publicado`.
+/// FRASCOS: el combo lleva frascos completos (variantes por unidad). DECANTS: lleva decants, cada componente con su presentación (ml).
+enum TipoCombo {
+  FRASCOS
+  DECANTS
+}
+
 model Combo {
   id          String      @id @default(uuid()) @db.Uuid
+  tipo        TipoCombo   @default(FRASCOS)
   nombre      String
   // Se genera al crear (slugify(nombre) + comboCode) y no cambia después, para no romper el link público.
   slug        String      @unique
@@ -637,10 +644,14 @@ model ComboItem {
   combo      Combo          @relation(fields: [comboId], references: [id], onDelete: Cascade)
   varianteId String         @map("variante_id") @db.Uuid
   variante   ProductVariant @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  /// Solo en combos de decants: la presentación (ml) que lleva; `cantidad` es cuántas presentaciones.
+  presentacionId String?            @map("presentacion_id") @db.Uuid
+  presentacion   PresentacionVenta? @relation(fields: [presentacionId], references: [id], onDelete: Restrict)
   cantidad   Int            @default(1)
 
-  @@unique([comboId, varianteId])
+  @@unique([comboId, varianteId, presentacionId])
   @@index([varianteId])
+  @@index([presentacionId])
   @@map("combo_items")
 }
 
@@ -708,6 +719,7 @@ model PresentacionVenta {
   updatedAt     DateTime       @updatedAt @map("updated_at")
 
   proformaDetalles ProformaDetalle[]
+  comboItems       ComboItem[]
 
   @@unique([varianteId, cantidadMl])
   @@index([empaqueId])
