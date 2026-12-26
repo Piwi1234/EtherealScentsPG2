@@ -1149,6 +1149,25 @@ export type PagoMovimiento = {
   creadoPor: { id: string; nombre: string };
 };
 
+export type DevolucionesVenta = {
+  totalDevuelto: number;
+  dineroDevuelto: number;
+  devoluciones: {
+    id: string;
+    fecha: string;
+    motivo: string | null;
+    montoProductos: string;
+    montoDevuelto: string;
+    creadoPor: { nombre: string };
+    movimientoCartera: { carteraId: string; cartera: { nombre: string } } | null;
+    lineas: {
+      id: string;
+      cantidad: number;
+      proformaDetalle: { presentacionVenta: { cantidadMl: number } | null; variante: { variantCode: string; product: { name: string; brand: { name: string } | null } } };
+    }[];
+  }[];
+};
+
 export type PagosVenta = {
   total: number;
   montoAdelanto: number;

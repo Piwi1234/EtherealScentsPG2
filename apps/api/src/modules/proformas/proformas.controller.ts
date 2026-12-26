@@ -14,6 +14,8 @@ import { RegistrarPagoDto } from "./dto/registrar-pago.dto";
 import { ProformaPdfService } from "./proforma-pdf.service";
 import { ProformaAjusteService } from "./proforma-ajuste.service";
 import { AjustarVentaDto } from "./dto/ajustar-venta.dto";
+import { ProformaDevolucionService } from "./proforma-devolucion.service";
+import { DevolverVentaDto } from "./dto/devolver-venta.dto";
 import { CambiarOrigenDto } from "./dto/cambiar-origen.dto";
 import { ProformaEntregaService } from "./proforma-entrega.service";
 import { EntregarVentaDto } from "./dto/entregar-venta.dto";
@@ -46,6 +48,7 @@ export class ProformasController {
     private readonly pdf: ProformaPdfService,
     private readonly ajuste: ProformaAjusteService,
     private readonly entregas: ProformaEntregaService,
+    private readonly devoluciones: ProformaDevolucionService,
   ) {}
 
   @Get()
@@ -166,6 +169,22 @@ export class ProformasController {
   })
   ajustar(@Param("id", ParseUUIDPipe) id: string, @Body() dto: AjustarVentaDto, @CurrentUser() user: AuthenticatedUser) {
     return this.ajuste.ajustar(id, dto, user.id);
+  }
+
+  @Get(":id/devoluciones")
+  @ApiOperation({ summary: "Devoluciones de productos de una nota de venta completada, con lo devuelto en productos y en dinero." })
+  listarDevoluciones(@Param("id", ParseUUIDPipe) id: string) {
+    return this.devoluciones.listar(id);
+  }
+
+  @Post(":id/devolver")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Devuelve productos de una nota de venta COMPLETADA: vuelven al stock del almacén de la nota, bajan el total y lo cobrado de más sale de la cartera elegida.",
+  })
+  devolver(@Param("id", ParseUUIDPipe) id: string, @Body() dto: DevolverVentaDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.devoluciones.devolver(id, dto, user.id);
   }
 
   @Post(":id/cambiar-origen")

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { apiGetServer } from "../../../../lib/api-server";
 import { ApiError } from "../../../../lib/api";
-import type { Almacen, Cartera, Ciudad, Empresa, Page, PagosVenta, Proforma, Proveedor, RecojosCompra } from "../../../../lib/types";
+import type { Almacen, Cartera, Ciudad, DevolucionesVenta as DevolucionesDatos, Empresa, Page, PagosVenta, Proforma, Proveedor, RecojosCompra } from "../../../../lib/types";
 import { filasDeEntrega } from "../../../../lib/proforma-entregas";
 import { ProformaTabs, type PfTab } from "../../../../components/proformas/ProformaTabs";
 import { ProformaResumen } from "../../../../components/proformas/ProformaResumen";
@@ -15,6 +15,7 @@ import { ProformaTotales } from "../../../../components/proformas/ProformaTotale
 import { VolverALista } from "../../../../components/proformas/VolverALista";
 import { ProformaAcciones } from "../../../../components/proformas/ProformaAcciones";
 import { ProformaPagos } from "../../../../components/proformas/ProformaPagos";
+import { DevolucionesVenta } from "../../../../components/proformas/DevolucionesVenta";
 import { EntregasVenta } from "../../../../components/proformas/EntregasVenta";
 import { ProformaRecojos } from "../../../../components/proformas/ProformaRecojos";
 
@@ -24,6 +25,8 @@ export default async function ProformaDetallePage({ params }: { params: Promise<
   let proforma: Proforma;
   try {
     proforma = await apiGetServer<Proforma>(`/proformas/${id}`);
+    // Las líneas que se devolvieron por completo quedan en cantidad 0: no se muestran (la devolución queda en su pestaña).
+    proforma = { ...proforma, detalles: proforma.detalles.filter((d) => d.cantidad > 0) };
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) notFound();
     throw e;
@@ -39,7 +42,7 @@ export default async function ProformaDetallePage({ params }: { params: Promise<
       ? await apiGetServer<{ exchangeRate: number }>("/settings/exchange-rate").then((r) => Number(r.exchangeRate)).catch(() => undefined)
       : undefined;
 
-  const [empresasPage, almacenesPage, ciudadesPage, proveedoresPage, carterasBs, pagosResumen, recojosResumen] = await Promise.all([
+  const [empresasPage, almacenesPage, ciudadesPage, proveedoresPage, carterasBs, pagosResumen, recojosResumen, devolucionesDatos] = await Promise.all([
     apiGetServer<Page<Empresa>>("/empresas?pageSize=100"),
     apiGetServer<Page<Almacen>>("/almacenes?pageSize=200"),
     apiGetServer<Page<Ciudad>>("/ciudades?pageSize=100"),
@@ -54,6 +57,7 @@ export default async function ProformaDetallePage({ params }: { params: Promise<
     // Solo para el resumen y los contadores de las pestañas; si fallan, la nota se ve igual sin esos datos.
     proforma.tipo === "VENTA" && esReal ? apiGetServer<PagosVenta>(`/proformas/${id}/pagos`).catch(() => null) : Promise.resolve<PagosVenta | null>(null),
     proforma.tipo === "COMPRA" && esReal ? apiGetServer<RecojosCompra>(`/proformas/${id}/recojos`).catch(() => null) : Promise.resolve<RecojosCompra | null>(null),
+    proforma.tipo === "VENTA" && proforma.estado === "COMPLETADA" ? apiGetServer<DevolucionesDatos>(`/proformas/${id}/devoluciones`).catch(() => null) : Promise.resolve<DevolucionesDatos | null>(null),
   ]);
 
   // Mismo cálculo que ProformaTotales — se usa acá solo para saber si ProformaAcciones debe pedir
@@ -111,6 +115,14 @@ export default async function ProformaDetallePage({ params }: { params: Promise<
       content: <ProformaRecojos proforma={proforma} />,
     });
   }
+  if (devolucionesDatos && devolucionesDatos.devoluciones.length > 0) {
+    tabs.push({
+      id: "devoluciones",
+      label: "Devoluciones",
+      badge: devolucionesDatos.devoluciones.length,
+      content: <DevolucionesVenta datos={devolucionesDatos} />,
+    });
+  }
   tabs.push({
     id: "historial",
     label: "Historial",
@@ -143,7 +155,7 @@ export default async function ProformaDetallePage({ params }: { params: Promise<
         almacenes={almacenesPage.items.filter((a) => a.activo)}
       />
 
-      <ProformaResumen proforma={proforma} total={totalVenta} pagos={pagosResumen} recojos={recojosResumen} />
+      <ProformaResumen proforma={proforma} total={totalVenta} pagos={pagosResumen} recojos={recojosResumen} devuelto={devolucionesDatos?.totalDevuelto ?? 0} />
 
       <ProformaTabs tabs={tabs} />
 
