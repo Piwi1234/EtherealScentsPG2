@@ -41,7 +41,11 @@ export default function CarteraDetallePage() {
 
   const [dateSelection, setDateSelection] = useState<DateSelection>(TODO_EL_TIEMPO);
   const [pageNum, setPageNum] = useState(1);
-  const [data, setData] = useState<Page<MovimientoCartera> | null>(null);
+  const [data, setData] = useState<(Page<MovimientoCartera> & { resumen?: { ingresos: number; gastos: number } }) | null>(null);
+  const [filtroNat, setFiltroNat] = useState<"" | NaturalezaMovimiento>("");
+  const [filtroTipo, setFiltroTipo] = useState("");
+  const [textoInput, setTextoInput] = useState("");
+  const [texto, setTexto] = useState("");
   const [loading, setLoading] = useState(true);
 
   const [tiposIngreso, setTiposIngreso] = useState<TipoMovimiento[]>([]);
@@ -84,6 +88,9 @@ export default function CarteraDetallePage() {
     return getMovimientos(carteraId, {
       fechaDesde: dateSelection.fechaDesde,
       fechaHasta: dateSelection.fechaHasta,
+      naturaleza: filtroNat || undefined,
+      tipoMovimientoId: filtroTipo || undefined,
+      q: texto || undefined,
       page: pageNum,
       limit: PAGE_SIZE,
     })
@@ -102,7 +109,28 @@ export default function CarteraDetallePage() {
   useEffect(() => {
     loadMovimientos();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [carteraId, dateSelection, pageNum]);
+  }, [carteraId, dateSelection, pageNum, filtroNat, filtroTipo, texto]);
+
+  // El texto se aplica un instante después de dejar de escribir, para no pedir datos con cada letra.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setTexto((prev) => {
+        const nuevo = textoInput.trim();
+        if (nuevo !== prev) setPageNum(1);
+        return nuevo;
+      });
+    }, 350);
+    return () => clearTimeout(t);
+  }, [textoInput]);
+
+  function cambiarNaturaleza(n: "" | NaturalezaMovimiento) {
+    setFiltroNat(n);
+    setFiltroTipo("");
+    setPageNum(1);
+  }
+
+  const hayFiltros = Boolean(dateSelection.fechaDesde || dateSelection.fechaHasta || filtroNat || filtroTipo || texto);
+  const opcionesTipo = filtroNat === "INGRESO" ? tiposIngreso : filtroNat === "GASTO" ? tiposGasto : null;
 
   function handleDateApply(selection: DateSelection) {
     setDateSelection(selection);
@@ -241,9 +269,70 @@ export default function CarteraDetallePage() {
 
       <div className="card">
         <h2 style={{ margin: "0 0 16px", fontSize: 16 }}>Libro de caja</h2>
-        <div className="filters-bar">
+        <div className="filters-bar" style={{ flexWrap: "wrap", alignItems: "flex-end", gap: 12 }}>
           <DateRangeDropdown onApply={handleDateApply} />
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span className="filter-label">Movimiento</span>
+            <div className="pf-seg">
+              {([["", "Todos"], ["INGRESO", "Ingresos"], ["GASTO", "Gastos"]] as const).map(([v, label]) => (
+                <button key={v} type="button" className={filtroNat === v ? "on" : ""} onClick={() => cambiarNaturaleza(v)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <span className="filter-label">Tipo</span>
+            <select className="field" value={filtroTipo} onChange={(e) => { setFiltroTipo(e.target.value); setPageNum(1); }} style={{ minWidth: 190 }}>
+              <option value="">Todos los tipos</option>
+              {opcionesTipo ? (
+                opcionesTipo.map((t) => (
+                  <option key={t.id} value={t.id}>{t.nombre}</option>
+                ))
+              ) : (
+                <>
+                  <optgroup label="Ingresos">
+                    {tiposIngreso.map((t) => (
+                      <option key={t.id} value={t.id}>{t.nombre}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Gastos">
+                    {tiposGasto.map((t) => (
+                      <option key={t.id} value={t.id}>{t.nombre}</option>
+                    ))}
+                  </optgroup>
+                </>
+              )}
+              <option value="TRASPASO">Traspasos entre carteras</option>
+            </select>
+          </div>
+          <div style={{ flex: "1 1 200px", minWidth: 180 }}>
+            <span className="filter-label">Buscar en el detalle</span>
+            <input className="field" value={textoInput} onChange={(e) => setTextoInput(e.target.value)} placeholder="Ej. proveedor, flete, PR: 4HRNPZW…" />
+          </div>
+          {hayFiltros && (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                setDateSelection(TODO_EL_TIEMPO);
+                setFiltroNat("");
+                setFiltroTipo("");
+                setTextoInput("");
+                setTexto("");
+                setPageNum(1);
+              }}
+            >
+              Limpiar filtros
+            </button>
+          )}
         </div>
+        {hayFiltros && data?.resumen && (
+          <p className="cell-muted" style={{ fontSize: 13, margin: "4px 0 12px" }}>
+            Con estos filtros: <strong>{data.total}</strong> movimientos · Ingresos <strong>{formatMonto(data.resumen.ingresos, cartera.moneda)}</strong> · Gastos{" "}
+            <strong>{formatMonto(data.resumen.gastos, cartera.moneda)}</strong>
+          </p>
+        )}
 
         {loading ? (
           <p className="cell-muted">Cargando...</p>
