@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Manrope, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { preload } from "react-dom";
+import { RegistrarServiceWorker } from "../components/RegistrarServiceWorker";
 import { CartRoot } from "../components/landing/CartRoot";
 import { EmpresaLogoProvider } from "../components/landing/EmpresaLogoContext";
 import { getCasaMatrizLogo } from "../lib/api";
@@ -36,6 +37,8 @@ export const SITE_TITLE = "Ethereal Scents";
 const SITE_DESCRIPTION = "Tienda online de perfumes originales en Bolivia: árabes, de nicho y de diseñador.";
 export const SITE_ORIGIN = "https://www.etherealscents-bo.com";
 
+export const viewport: Viewport = { themeColor: "#0d1a30" };
+
 export async function generateMetadata(): Promise<Metadata> {
   // Ícono de pestaña y vista previa al compartir el enlace (WhatsApp, redes): el logo "E" sobre el navy del sitio. Los
   // íconos salen de los archivos app/icon.png, app/apple-icon.png y app/favicon.ico; la imagen de vista previa es
@@ -46,6 +49,8 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(SITE_ORIGIN),
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
+    // En iPad/iPhone, al agregarla a la pantalla de inicio abre a pantalla completa con este nombre.
+    appleWebApp: { capable: true, title: SITE_TITLE, statusBarStyle: "black-translucent" },
     openGraph: {
       title: SITE_TITLE,
       description: SITE_DESCRIPTION,
@@ -86,6 +91,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             ]),
           }}
         />
+        <RegistrarServiceWorker />
         <EmpresaLogoProvider value={empresa}>
           <CartRoot>{children}</CartRoot>
         </EmpresaLogoProvider>
