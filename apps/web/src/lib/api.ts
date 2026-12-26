@@ -70,6 +70,7 @@ import type {
   CompraCreada,
   CrearComprasInput,
   PagosVenta,
+  DevolucionesVenta,
   PendientesPorVariante,
   RecojosCompra,
   StockDetalle,
@@ -1194,6 +1195,15 @@ export function aprobarProforma(id: string, data: AprobarProformaInput = {}) {
 
 export function ajustarVenta(id: string, data: { lineas: { detalleId: string; cantidad: number }[]; carteraId?: string; motivo?: string }) {
   return apiPost<Proforma>(`/proformas/${id}/ajustar`, data);
+}
+
+/** Devuelve productos de una nota de venta completada: vuelven al stock y lo cobrado de más sale de la cartera elegida. */
+export function devolverVenta(id: string, data: { lineas: { detalleId: string; cantidad: number }[]; carteraId?: string; motivo?: string }) {
+  return apiPost<Proforma>(`/proformas/${id}/devolver`, data);
+}
+
+export function getDevolucionesProforma(id: string) {
+  return apiGet<DevolucionesVenta>(`/proformas/${id}/devoluciones`);
 }
 
 /** Solo ADMIN: pasa unidades sueltas de una venta aprobada de stock a pedido de Seguimiento (o las devuelve a stock). */

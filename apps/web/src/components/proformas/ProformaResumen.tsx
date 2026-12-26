@@ -15,7 +15,20 @@ function Stat({ etiqueta, valor, sub, tono }: { etiqueta: string; valor: string;
 }
 
 /** Resumen fijo arriba de las pestañas: cómo va la nota sin tener que recorrerla. */
-export function ProformaResumen({ proforma, total, pagos, recojos }: { proforma: Proforma; total: number; pagos: PagosVenta | null; recojos: RecojosCompra | null }) {
+export function ProformaResumen({
+  proforma,
+  total,
+  pagos,
+  recojos,
+  devuelto = 0,
+}: {
+  proforma: Proforma;
+  total: number;
+  pagos: PagosVenta | null;
+  recojos: RecojosCompra | null;
+  /** Valor de los productos devueltos por el cliente (el total ya viene sin ellos). */
+  devuelto?: number;
+}) {
   const lineas = proforma.detalles.length;
   const unidades = proforma.detalles.reduce((n, d) => n + d.cantidad, 0);
   const real = proforma.estado === "APROBADA" || proforma.estado === "COMPLETADA";
@@ -31,6 +44,7 @@ export function ProformaResumen({ proforma, total, pagos, recojos }: { proforma:
     return (
       <div className="pf-stats">
         <Stat etiqueta="Total" valor={bs(total)} sub={`${lineas} líneas · ${unidades} u.`} />
+        {devuelto > 0 && <Stat etiqueta="Devuelto" valor={bs(devuelto)} sub="productos devueltos" tono="warn" />}
         {real && (
           <>
             <Stat etiqueta="Entregado" valor={`${entregadasLineas} de ${lineas} líneas`} sub={`${entregadasU} de ${unidades} u.`} tono="ok" />

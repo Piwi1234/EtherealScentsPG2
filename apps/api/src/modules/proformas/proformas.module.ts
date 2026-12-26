@@ -10,6 +10,7 @@ import { ProformaCompletionService } from "./proforma-completion.service";
 import { ProformaPagosService } from "./proforma-pagos.service";
 import { ProformaPdfService } from "./proforma-pdf.service";
 import { ProformaAjusteService } from "./proforma-ajuste.service";
+import { ProformaDevolucionService } from "./proforma-devolucion.service";
 import { ProformaEntregaService } from "./proforma-entrega.service";
 import { TransitoSyncService } from "./transito-sync.service";
 import { SeguimientoResumenController } from "./seguimiento/seguimiento-resumen.controller";
@@ -39,6 +40,7 @@ import { SolicitudesStockService } from "./solicitudes-stock/solicitudes-stock.s
     ProformaPagosService,
     ProformaPdfService,
     ProformaAjusteService,
+    ProformaDevolucionService,
     ProformaEntregaService,
     TransitoSyncService,
     SeguimientoService,

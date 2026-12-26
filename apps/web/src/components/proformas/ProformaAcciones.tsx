@@ -15,6 +15,7 @@ import type { Almacen, Cartera, EstadoProforma, Proforma, TipoProforma } from ".
 import { Modal } from "../Modal";
 import { AlmacenSelector, CarteraSelector } from "./selectors";
 import { AjustarVentaModal } from "./AjustarVentaModal";
+import { DevolverVentaModal } from "./DevolverVentaModal";
 import { CambiarOrigenModal } from "./CambiarOrigenModal";
 import { getAuthUser } from "../../lib/auth";
 
@@ -50,7 +51,7 @@ export function ProformaAcciones({
   montoAdelanto?: number;
   carterasBs?: Cartera[];
   /** Solo ventas: para el ajuste de la nota aprobada (productos y descuento). */
-  proforma?: Pick<Proforma, "id" | "codigo" | "detalles" | "descuentoGeneral">;
+  proforma?: Pick<Proforma, "id" | "codigo" | "detalles" | "descuentoGeneral" | "almacen">;
 }) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState<Transicion | null>(null);
@@ -63,6 +64,7 @@ export function ProformaAcciones({
   const [descargando, setDescargando] = useState(false);
   const [errorPdf, setErrorPdf] = useState("");
   const [ajustando, setAjustando] = useState(false);
+  const [devolviendo, setDevolviendo] = useState(false);
   const [cambiandoOrigen, setCambiandoOrigen] = useState(false);
   const [esAdmin, setEsAdmin] = useState(false);
   useEffect(() => setEsAdmin(getAuthUser()?.rol === "ADMIN"), []);
@@ -186,6 +188,11 @@ export function ProformaAcciones({
             Ajustar nota
           </button>
         )}
+        {estado === "COMPLETADA" && tipo === "VENTA" && proforma && proforma.detalles.some((d) => d.cantidad > 0) && (
+          <button type="button" className="action-btn" onClick={() => setDevolviendo(true)} disabled={submitting !== null}>
+            Devolver productos
+          </button>
+        )}
         {estado === "APROBADA" && tipo === "VENTA" && proforma && esAdmin && (
           <button type="button" className="action-btn" onClick={() => setCambiandoOrigen(true)} disabled={submitting !== null} title="Pasar unidades de stock a pedido, o devolverlas a stock">
             Cambiar origen
@@ -226,6 +233,7 @@ export function ProformaAcciones({
       {error && !modal && <p className="error-text" style={{ marginTop: 8 }}>{error}</p>}
 
       {cambiandoOrigen && proforma && <CambiarOrigenModal proforma={proforma} onClose={() => setCambiandoOrigen(false)} />}
+      {devolviendo && proforma && <DevolverVentaModal proforma={proforma} carterasBs={carterasBs} onClose={() => setDevolviendo(false)} />}
       {ajustando && proforma && <AjustarVentaModal proforma={proforma} carterasBs={carterasBs} onClose={() => setAjustando(false)} />}
 
       {modal === "aprobar" && (

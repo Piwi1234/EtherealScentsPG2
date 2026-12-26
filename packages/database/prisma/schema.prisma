@@ -41,6 +41,7 @@ model Usuario {
   enviosCreados          Envio[]
   recepcionesEnvio        EnvioRecepcion[]    @relation("EnvioRecepcionCreador")
   entregasVenta           EntregaVenta[]
+  devolucionesVenta       DevolucionVenta[]
 
   @@map("usuarios")
 }
@@ -985,6 +986,47 @@ model LoteCompraConsumo {
   @@map("lotes_compra_consumo")
 }
 
+/// Devolución de productos de una nota de venta COMPLETADA: el cliente devuelve unidades, vuelven al stock del almacén de la nota
+/// (y al lote del que salieron) y la línea baja su cantidad, así que el total de la nota y las ventas quedan netos. Lo que ya estaba
+/// cobrado por esas unidades sale de una cartera como un gasto ligado a la nota (movimientoCarteraId; null si no había nada cobrado
+/// de más). Cada línea guarda el precio y el descuento de ese momento. Inmutable.
+model DevolucionVenta {
+  id                  String            @id @default(uuid()) @db.Uuid
+  proformaId          String            @map("proforma_id") @db.Uuid
+  proforma            Proforma          @relation(fields: [proformaId], references: [id], onDelete: Cascade)
+  fecha               DateTime          @default(now())
+  motivo              String?
+  /// Valor de lo devuelto (precio menos descuento de las líneas) y lo que efectivamente se devolvió en dinero.
+  montoProductos      Decimal           @map("monto_productos") @db.Decimal(14, 2)
+  montoDevuelto       Decimal           @default(0) @map("monto_devuelto") @db.Decimal(14, 2)
+  movimientoCarteraId String?           @unique @map("movimiento_cartera_id") @db.Uuid
+  movimientoCartera   MovimientoCartera? @relation(fields: [movimientoCarteraId], references: [id], onDelete: Restrict)
+  creadoPorId         String            @map("creado_por_id") @db.Uuid
+  creadoPor           Usuario           @relation(fields: [creadoPorId], references: [id], onDelete: Restrict)
+  createdAt           DateTime          @default(now()) @map("created_at")
+
+  lineas DevolucionVentaLinea[]
+
+  @@index([proformaId])
+  @@map("devoluciones_venta")
+}
+
+model DevolucionVentaLinea {
+  id                String          @id @default(uuid()) @db.Uuid
+  devolucionId      String          @map("devolucion_id") @db.Uuid
+  devolucion        DevolucionVenta @relation(fields: [devolucionId], references: [id], onDelete: Cascade)
+  proformaDetalleId String          @map("proforma_detalle_id") @db.Uuid
+  proformaDetalle   ProformaDetalle @relation(fields: [proformaDetalleId], references: [id], onDelete: Cascade)
+  /// En las unidades de la línea (ml en decants).
+  cantidad          Int
+  precioUnitario    Decimal         @map("precio_unitario") @db.Decimal(12, 4)
+  descuentoUnitario Decimal         @default(0) @map("descuento_unitario") @db.Decimal(12, 4)
+
+  @@index([devolucionId])
+  @@index([proformaDetalleId])
+  @@map("devoluciones_venta_lineas")
+}
+
 /// Entrega parcial de una línea de una nota de venta APROBADA: unidades que estaban reservadas en stock físico y salen
 /// del almacén hacia el cliente. Consume lotes (LoteCompraConsumo con entregaId) y baja Stock.cantidadFisica y
 /// cantidadReservada; la asignación STOCK de la línea baja lo mismo. Se puede deshacer mientras la nota siga aprobada.
@@ -1225,6 +1267,7 @@ model Proforma {
 
   detalles           ProformaDetalle[]
   historial          ProformaHistorial[]
+  devoluciones       DevolucionVenta[]
   movimientosCartera MovimientoCartera[]
   // Solo VENTA, y solo si al completar quedó saldo pendiente (> 0) — ver
   // proforma-completion.service.ts. Null si no hubo saldo pendiente (incluye adelanto 100%) o si
@@ -1320,6 +1363,8 @@ model ProformaDetalle {
   recojoLineas          RecojoLinea[]
   // VENTA: lo que ya se entregó al cliente, entrega por entrega (ver EntregaVenta).
   entregas              EntregaVenta[]
+  // VENTA completada: lo que el cliente devolvió de esta línea (ver DevolucionVentaLinea).
+  devolucionLineas      DevolucionVentaLinea[]
 
   @@index([comboId])
   @@map("proforma_detalles")
@@ -1589,6 +1634,7 @@ model MovimientoCartera {
   creadoPorId      String               @map("creado_por_id") @db.Uuid
   creadoPor        Usuario              @relation(fields: [creadoPorId], references: [id])
   createdAt        DateTime             @default(now()) @map("created_at")
+  devolucionVenta  DevolucionVenta?
 
   @@index([carteraId, fecha])
   @@index([proformaId])
