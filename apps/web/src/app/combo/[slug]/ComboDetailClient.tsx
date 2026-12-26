@@ -56,7 +56,7 @@ export function ComboDetailClient({ combo }: { combo: Combo }) {
           </div>
 
           <div className="landing-product-detail-info">
-            <p className="landing-product-detail-brand">Combo · {combo.category.name}</p>
+            <p className="landing-product-detail-brand">{combo.tipo === "DECANTS" ? "Combo de decants" : "Combo"} · {combo.category.name}</p>
             <h1 className="landing-product-detail-name">{combo.nombre}</h1>
             <p className="landing-product-detail-code">Código del combo: {combo.comboCode}</p>
 

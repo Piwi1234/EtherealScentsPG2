@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { apiGet, getPublicCombos } from "../../lib/api";
-import type { Category, Combo } from "../../lib/types";
+import { TIPO_COMBO_LABEL, type Category, type Combo, type TipoCombo } from "../../lib/types";
 import { LandingNavbar } from "../../components/landing/LandingNavbar";
 import { LandingFooter } from "../../components/landing/LandingFooter";
 import { ComboCard } from "../../components/landing/ComboCard";
@@ -13,6 +13,7 @@ export default function CombosPage() {
   const [combos, setCombos] = useState<Combo[] | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [rootId, setRootId] = useState("");
+  const [tipo, setTipo] = useState<"" | TipoCombo>("");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -39,7 +40,9 @@ export default function CombosPage() {
     return categories.filter((c) => ids.has(c.id)).sort((a, b) => a.name.localeCompare(b.name));
   }, [combos, categories, raizDe]);
 
-  const visibles = (combos ?? []).filter((c) => !rootId || raizDe(c.categoryId)?.id === rootId);
+  // Los tipos se cuentan sobre los combos publicados; si solo hay de uno, no hace falta separar.
+  const cuenta = (t: TipoCombo) => (combos ?? []).filter((c) => c.tipo === t).length;
+  const visibles = (combos ?? []).filter((c) => (!tipo || c.tipo === tipo) && (!rootId || raizDe(c.categoryId)?.id === rootId));
 
   return (
     <div className="landing-page">
@@ -62,6 +65,17 @@ export default function CombosPage() {
         </div>
       </section>
 
+      <div className="landing-marcas-nav">
+        <div className="landing-container landing-marcas-nav-inner">
+          {([["", "Todos", (combos ?? []).length], ["FRASCOS", TIPO_COMBO_LABEL.FRASCOS, cuenta("FRASCOS")], ["DECANTS", TIPO_COMBO_LABEL.DECANTS, cuenta("DECANTS")]] as const).map(([v, label, n]) => (
+            <button key={v} type="button" className={`landing-pill${tipo === v ? " landing-pill-active" : ""}`} onClick={() => setTipo(v)}>
+              {label}
+              {combos && v !== "" ? ` (${n})` : ""}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {raices.length > 1 && (
         <div className="landing-marcas-nav">
           <div className="landing-container landing-marcas-nav-inner">
@@ -81,7 +95,7 @@ export default function CombosPage() {
         <div className="landing-container">
           {error && <p className="error-text">{error}</p>}
           {!error && !combos && <p className="landing-empty-note">Cargando...</p>}
-          {combos && visibles.length === 0 && <p className="landing-empty-note">Por ahora no hay combos disponibles.</p>}
+          {combos && visibles.length === 0 && <p className="landing-empty-note">{tipo ? `Por ahora no hay combos de ${tipo === "DECANTS" ? "decants" : "frascos completos"} disponibles.` : "Por ahora no hay combos disponibles."}</p>}
           <div className="landing-product-grid">
             {visibles.map((combo) => (
               <ComboCard key={combo.id} combo={combo} />

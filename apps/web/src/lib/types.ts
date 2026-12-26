@@ -1661,9 +1661,16 @@ export type CreateRecepcionInput = {
 // --- Combos ---
 
 /** Un componente de un combo con su precio actual (en vivo) y si alcanza el stock. */
+/** FRASCOS: frascos completos. DECANTS: perfumes en decants, cada componente con su presentación (ml). */
+export type TipoCombo = "FRASCOS" | "DECANTS";
+
+export const TIPO_COMBO_LABEL: Record<TipoCombo, string> = { FRASCOS: "Frascos completos", DECANTS: "Decants" };
+
 export type ComboItemInfo = {
   id: string;
   varianteId: string;
+  /** Solo en combos de decants: la presentación que lleva (y `cantidad` es cuántas presentaciones). */
+  presentacion?: { id: string; cantidadMl: number; activo: boolean } | null;
   cantidad: number;
   producto: { id: string; name: string; slug: string; productCode: string; brand: { id: string; name: string } | null };
   variante: { id: string; etiqueta: string | null; estado: EstadoVariante; isDefault: boolean };
@@ -1681,6 +1688,7 @@ export type ComboItemInfo = {
 /** 2 a 4 productos de una misma categoría vendidos juntos con un descuento fijo en Bs; el precio se calcula en vivo. */
 export type Combo = {
   id: string;
+  tipo: TipoCombo;
   nombre: string;
   slug: string;
   comboCode: string;
@@ -1725,12 +1733,13 @@ export type ComboVentas = {
 };
 
 export type ComboInput = {
+  tipo?: TipoCombo;
   nombre?: string;
   categoryId?: string;
   descripcion?: string | null;
   descuentoBs?: number;
   publicado?: boolean;
-  items?: { varianteId: string; cantidad: number }[];
+  items?: { varianteId: string; presentacionId?: string; cantidad: number }[];
 };
 
 /** GET /dashboard/mas-vendidos: por categoría de primer nivel, sus productos más vendidos (hasta 50, por unidades). */

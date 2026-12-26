@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { EstadoProforma, EstadoVariante, Prisma, TipoProforma, UnidadVariante } from "@app/database";
+import { EstadoProforma, EstadoVariante, Prisma, TipoCombo, TipoProforma, UnidadVariante } from "@app/database";
 import { slugify } from "@app/shared";
 import { PrismaService } from "../../common/prisma.service";
 import { rethrowPrismaError } from "../../common/prisma-errors";
@@ -7,6 +7,7 @@ import { deleteFromR2 } from "../../common/r2-storage";
 import { SettingsService } from "../../settings/settings.service";
 import { CategoryService } from "../category/category.service";
 import { computeCatalogPrice, computeFinalBs } from "../product-price";
+import { descuentoVigenteBs, precioFinalPresentacionBs } from "../product/presentacion-precio";
 import { generateUniqueEntityCode } from "../entity-code";
 import { ComboItemDto, CreateComboDto, UpdateComboDto } from "./dto/combo.dto";
 
@@ -14,6 +15,7 @@ const comboInclude = {
   category: { select: { id: true, name: true, slug: true } },
   items: {
     include: {
+      presentacion: { include: { empaque: { select: { costoBs: true } } } },
       variante: {
         include: {
           options: { include: { optionValue: true } },
@@ -36,6 +38,17 @@ function precioFinalBs(v: ComboRaw["items"][number]["variante"], exchangeRate: n
   return { finalBs: computeFinalBs(priceUsd, fuente.discountBs, exchangeRate), conDescuento: Number(fuente.discountBs) > 0 };
 }
 
+type ItemRaw = ComboRaw["items"][number];
+
+/** Precio de UN componente: la presentación (con su descuento vigente) en combos de decants; el precio final de la variante en frascos. */
+function precioItem(it: ItemRaw, exchangeRate: number): { finalBs: number; conDescuento: boolean } {
+  if (it.presentacion) return { finalBs: precioFinalPresentacionBs(it.presentacion), conDescuento: descuentoVigenteBs(it.presentacion) > 0 };
+  return precioFinalBs(it.variante, exchangeRate);
+}
+
+/** Stock que necesita el componente: unidades (frascos) o ml (decants: presentaciones × ml de cada una). */
+const necesidadItem = (it: ItemRaw) => it.cantidad * (it.presentacion?.cantidadMl ?? 1);
+
 /**
  * Combos: 2 a 4 productos de una misma categoría que se venden juntos con un descuento fijo en Bs. El precio no se guarda: se
  * calcula siempre en vivo con el precio final actual de cada componente (suma − descuento), así nunca queda desactualizado si
@@ -54,21 +67,22 @@ export class ComboService {
     const items = combo.items
       .map((it) => {
         const v = it.variante;
-        const { finalBs, conDescuento } = precioFinalBs(v, exchangeRate);
+        const { finalBs, conDescuento } = precioItem(it, exchangeRate);
         const disponible = v.stock.reduce((n, s) => n + s.cantidadFisica - s.cantidadReservada, 0);
-        const etiqueta = v.options.map((o) => o.optionValue.value).join(" · ");
+        const etiqueta = it.presentacion ? `${it.presentacion.cantidadMl} ML` : v.options.map((o) => o.optionValue.value).join(" · ");
         return {
           id: it.id,
           varianteId: v.id,
           cantidad: it.cantidad,
           producto: { id: v.product.id, name: v.product.name, slug: v.product.slug, productCode: v.product.productCode, brand: v.product.brand },
           variante: { id: v.id, etiqueta: etiqueta || null, estado: v.estado, isDefault: v.isDefault },
+          presentacion: it.presentacion ? { id: it.presentacion.id, cantidadMl: it.presentacion.cantidadMl, activo: it.presentacion.activo } : null,
           imageUrl: v.imageUrl ?? v.product.imageUrl,
           precioUnitarioBs: finalBs,
           subtotalBs: finalBs * it.cantidad,
           conDescuento,
           // Alcanza el stock para las unidades que lleva el combo (una variante en Preventa se vende sin stock).
-          hayStock: v.estado === EstadoVariante.PREVENTA || disponible >= it.cantidad,
+          hayStock: (!it.presentacion || it.presentacion.activo) && (v.estado === EstadoVariante.PREVENTA || disponible >= necesidadItem(it)),
           ...(admin ? { stockDisponible: disponible } : {}),
         };
       })
@@ -81,14 +95,15 @@ export class ComboService {
     // Preventa no limita. null si ninguno tiene stock que contar. Solo en gestión.
     const limitantes = combo.items
       .filter((it) => it.variante.estado !== EstadoVariante.PREVENTA)
-      .map((it) => Math.floor(Math.max(0, it.variante.stock.reduce((n, s) => n + s.cantidadFisica - s.cantidadReservada, 0)) / it.cantidad));
+      .map((it) => Math.floor(Math.max(0, it.variante.stock.reduce((n, s) => n + s.cantidadFisica - s.cantidadReservada, 0)) / necesidadItem(it)));
     const armables = limitantes.length > 0 ? Math.min(...limitantes) : null;
-    const noDisponible = combo.items.some((it) => it.variante.estado === EstadoVariante.NO_DISPONIBLE);
+    const noDisponible = combo.items.some((it) => it.variante.estado === EstadoVariante.NO_DISPONIBLE || (it.presentacion && !it.presentacion.activo));
     const agotado = noDisponible || items.some((i) => !i.hayStock);
     const preventa = !agotado && combo.items.some((it) => it.variante.estado === EstadoVariante.PREVENTA);
 
     return {
       id: combo.id,
+      tipo: combo.tipo,
       nombre: combo.nombre,
       slug: combo.slug,
       comboCode: combo.comboCode,
@@ -113,13 +128,14 @@ export class ComboService {
 
   // ---- gestión ----
 
-  async findAll(query: { categoryId?: string; search?: string }) {
+  async findAll(query: { categoryId?: string; search?: string; tipo?: TipoCombo }) {
     const categoryIds = query.categoryId ? await this.categories.getDescendantIds(query.categoryId) : undefined;
     const search = query.search?.trim();
     const [combos, rate] = await Promise.all([
       this.prisma.combo.findMany({
         where: {
           categoryId: categoryIds ? { in: categoryIds } : undefined,
+          tipo: query.tipo,
           ...(search ? { OR: [{ nombre: { contains: search, mode: "insensitive" } }, { comboCode: { contains: search.toUpperCase() } }] } : {}),
         },
         include: comboInclude,
@@ -198,44 +214,75 @@ export class ComboService {
     };
   }
 
-  /** 2 a 4 variantes distintas, en piezas, de la categoría del combo (o sus subcategorías), y descuento menor que la suma. */
-  private async validar(categoryId: string, items: ComboItemDto[], descuentoBs: number) {
+  /**
+   * 2 a 4 componentes distintos de la categoría del combo (o sus subcategorías) y descuento menor que la suma. Frascos: variantes por
+   * pieza, sin presentación. Decants: variantes en ml, cada una con una presentación activa suya (un mismo perfume puede ir con dos
+   * presentaciones distintas).
+   */
+  private async validar(tipo: TipoCombo, categoryId: string, items: ComboItemDto[], descuentoBs: number) {
     if (items.length < 2 || items.length > 4) throw new BadRequestException("Un combo lleva entre 2 y 4 productos.");
-    if (new Set(items.map((i) => i.varianteId)).size !== items.length) {
-      throw new BadRequestException("No repitas el mismo producto: para llevar más de una unidad sube su cantidad.");
+    const claves = items.map((i) => `${i.varianteId}:${tipo === TipoCombo.DECANTS ? (i.presentacionId ?? "") : ""}`);
+    if (new Set(claves).size !== items.length) {
+      throw new BadRequestException(
+        tipo === TipoCombo.DECANTS
+          ? "No repitas el mismo perfume con la misma presentación: para llevar más, sube su cantidad."
+          : "No repitas el mismo producto: para llevar más de una unidad sube su cantidad.",
+      );
     }
     const categoriaIds = await this.categories.getDescendantIds(categoryId);
 
+    const varianteIds = [...new Set(items.map((i) => i.varianteId))];
     const variantes = await this.prisma.productVariant.findMany({
-      where: { id: { in: items.map((i) => i.varianteId) } },
+      where: { id: { in: varianteIds } },
       include: {
         options: { include: { optionValue: true } },
         stock: { select: { cantidadFisica: true, cantidadReservada: true } },
         product: { include: { brand: { select: { id: true, name: true } }, category: true } },
       },
     });
-    if (variantes.length !== items.length) throw new BadRequestException("Alguno de los productos elegidos no existe.");
+    if (variantes.length !== varianteIds.length) throw new BadRequestException("Alguno de los productos elegidos no existe.");
     for (const v of variantes) {
-      if (v.unidad !== UnidadVariante.PZA) throw new BadRequestException(`"${v.product.name}" se vende en ml (decants) y no puede ir en un combo.`);
+      if (tipo === TipoCombo.FRASCOS && v.unidad !== UnidadVariante.PZA) {
+        throw new BadRequestException(`"${v.product.name}" se vende en ml (decants): va en un combo de decants, no de frascos completos.`);
+      }
+      if (tipo === TipoCombo.DECANTS && v.unidad !== UnidadVariante.ML) {
+        throw new BadRequestException(`"${v.product.name}" es un frasco completo: va en un combo de frascos, no de decants.`);
+      }
       if (!categoriaIds.includes(v.product.categoryId)) {
         throw new BadRequestException(`"${v.product.name}" no es de la categoría del combo: todos los productos tienen que ser de la misma categoría.`);
       }
     }
+
     const rate = await this.settings.getExchangeRate();
-    const suma = items.reduce((n, it) => {
-      const v = variantes.find((x) => x.id === it.varianteId)!;
-      return n + precioFinalBs(v as unknown as ComboRaw["items"][number]["variante"], rate).finalBs * it.cantidad;
-    }, 0);
+    let suma = 0;
+    if (tipo === TipoCombo.DECANTS) {
+      const presentaciones = await this.prisma.presentacionVenta.findMany({ where: { id: { in: items.map((i) => i.presentacionId).filter((x): x is string => Boolean(x)) } } });
+      for (const it of items) {
+        const p = presentaciones.find((x) => x.id === it.presentacionId);
+        const nombre = variantes.find((v) => v.id === it.varianteId)!.product.name;
+        if (!it.presentacionId || !p || p.varianteId !== it.varianteId) throw new BadRequestException(`"${nombre}": elige una presentación de ese perfume.`);
+        if (!p.activo) throw new BadRequestException(`"${nombre}": la presentación de ${p.cantidadMl} ml está desactivada.`);
+        suma += precioFinalPresentacionBs(p) * it.cantidad;
+      }
+    } else {
+      if (items.some((i) => i.presentacionId)) throw new BadRequestException("Los combos de frascos completos no llevan presentaciones.");
+      suma = items.reduce((n, it) => {
+        const v = variantes.find((x) => x.id === it.varianteId)!;
+        return n + precioFinalBs(v as unknown as ComboRaw["items"][number]["variante"], rate).finalBs * it.cantidad;
+      }, 0);
+    }
     if (descuentoBs >= suma) throw new BadRequestException(`El descuento (Bs ${descuentoBs}) tiene que ser menor que la suma de los productos (Bs ${suma}).`);
   }
 
   async create(dto: CreateComboDto) {
     const descuentoBs = dto.descuentoBs ?? 0;
-    await this.validar(dto.categoryId, dto.items, descuentoBs);
+    const tipo = dto.tipo ?? TipoCombo.FRASCOS;
+    await this.validar(tipo, dto.categoryId, dto.items, descuentoBs);
     const comboCode = await generateUniqueEntityCode(async (code) => Boolean(await this.prisma.combo.findUnique({ where: { comboCode: code }, select: { id: true } })));
     try {
       const creado = await this.prisma.combo.create({
         data: {
+          tipo,
           nombre: dto.nombre.trim(),
           slug: `${slugify(dto.nombre)}-${comboCode.toLowerCase()}`,
           comboCode,
@@ -243,7 +290,7 @@ export class ComboService {
           descripcion: dto.descripcion?.trim() || null,
           descuentoBs,
           publicado: dto.publicado ?? false,
-          items: { create: dto.items.map((i) => ({ varianteId: i.varianteId, cantidad: i.cantidad })) },
+          items: { create: dto.items.map((i) => ({ varianteId: i.varianteId, presentacionId: tipo === TipoCombo.DECANTS ? i.presentacionId : null, cantidad: i.cantidad })) },
         },
         select: { id: true },
       });
@@ -257,9 +304,9 @@ export class ComboService {
     const actual = await this.prisma.combo.findUnique({ where: { id }, include: { items: true } });
     if (!actual) throw new NotFoundException("Combo no encontrado.");
     const categoryId = dto.categoryId ?? actual.categoryId;
-    const items = dto.items ?? actual.items.map((i) => ({ varianteId: i.varianteId, cantidad: i.cantidad }));
+    const items = dto.items ?? actual.items.map((i) => ({ varianteId: i.varianteId, presentacionId: i.presentacionId ?? undefined, cantidad: i.cantidad }));
     const descuentoBs = dto.descuentoBs ?? Number(actual.descuentoBs);
-    await this.validar(categoryId, items, descuentoBs);
+    await this.validar(actual.tipo, categoryId, items, descuentoBs);
     try {
       await this.prisma.$transaction(async (tx) => {
         if (dto.items) await tx.comboItem.deleteMany({ where: { comboId: id } });
@@ -271,7 +318,7 @@ export class ComboService {
             descripcion: dto.descripcion === undefined ? undefined : dto.descripcion?.trim() || null,
             descuentoBs: dto.descuentoBs,
             publicado: dto.publicado,
-            items: dto.items ? { create: dto.items.map((i) => ({ varianteId: i.varianteId, cantidad: i.cantidad })) } : undefined,
+            items: dto.items ? { create: dto.items.map((i) => ({ varianteId: i.varianteId, presentacionId: actual.tipo === TipoCombo.DECANTS ? i.presentacionId : null, cantidad: i.cantidad })) } : undefined,
           },
         });
       });
@@ -305,10 +352,14 @@ export class ComboService {
   async paraVenta(id: string) {
     const [combo, rate] = await Promise.all([this.prisma.combo.findUnique({ where: { id }, include: comboInclude }), this.settings.getExchangeRate()]);
     if (!combo) throw new NotFoundException("Combo no encontrado.");
+    // precioUnitarioBs es por unidad del componente: por frasco, o por presentación en decants (cantidadMl ml cada una).
     const items = combo.items.map((it) => ({
       varianteId: it.varianteId,
+      presentacionVentaId: it.presentacionId,
+      cantidadMl: it.presentacion?.cantidadMl ?? null,
+      costoEmpaqueBs: it.presentacion ? Number(it.presentacion.empaque.costoBs) : 0,
       cantidad: it.cantidad,
-      precioUnitarioBs: precioFinalBs(it.variante, rate).finalBs,
+      precioUnitarioBs: precioItem(it, rate).finalBs,
     }));
     return {
       id: combo.id,
@@ -321,11 +372,11 @@ export class ComboService {
 
   // ---- web pública ----
 
-  async findPublic(query: { categoryId?: string }) {
+  async findPublic(query: { categoryId?: string; tipo?: TipoCombo }) {
     const categoryIds = query.categoryId ? await this.categories.getDescendantIds(query.categoryId) : undefined;
     const [combos, rate] = await Promise.all([
       this.prisma.combo.findMany({
-        where: { publicado: true, categoryId: categoryIds ? { in: categoryIds } : undefined },
+        where: { publicado: true, tipo: query.tipo, categoryId: categoryIds ? { in: categoryIds } : undefined },
         include: comboInclude,
         orderBy: [{ orden: "asc" }, { createdAt: "desc" }],
       }),
