@@ -1,39 +1,19 @@
-"use client";
+import type { Metadata } from "next";
+import { RegistrarServiceWorker } from "../../components/RegistrarServiceWorker";
+import DashboardShell from "./DashboardShell";
 
-import { Suspense, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { clearSession, getAuthUser, type AuthUser } from "../../lib/auth";
-import { GlobalNav } from "../../components/dashboard/GlobalNav";
+// La app instalable (PWA) es solo para Gestión: el manifiesto, el service worker y los metadatos de iPad/iPhone se
+// declaran acá y no en el layout raíz, así quien navega la web pública no ve la opción de instalar.
+export const metadata: Metadata = {
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Ethereal Scents", statusBarStyle: "black-translucent" },
+};
 
-/**
- * Chrome del panel: barra de navegación superior (menús por área de trabajo) y el contenido a ancho
- * completo. La verificación de sesión vive acá: sin usuario guardado se manda a /login.
- */
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
-  const [user, setUser] = useState<AuthUser | null>(null);
-
-  useEffect(() => {
-    const stored = getAuthUser();
-    if (!stored) {
-      router.push("/login");
-      return;
-    }
-    setUser(stored);
-  }, [router]);
-
-  function logout() {
-    clearSession();
-    router.push("/login");
-  }
-
   return (
-    <div className="nocturne-theme" style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      {/* useSearchParams (para marcar el menú activo) exige un límite de Suspense. */}
-      <Suspense fallback={<header className="gnav nocturne-theme" />}>
-        <GlobalNav user={user} onLogout={logout} />
-      </Suspense>
-      <main className="dashboard-main dashboard-main--top">{children}</main>
-    </div>
+    <>
+      <RegistrarServiceWorker />
+      <DashboardShell>{children}</DashboardShell>
+    </>
   );
 }
