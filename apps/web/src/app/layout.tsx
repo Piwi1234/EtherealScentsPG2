@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Manrope, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { preload } from "react-dom";
-import { RegistrarServiceWorker } from "../components/RegistrarServiceWorker";
 import { CartRoot } from "../components/landing/CartRoot";
 import { EmpresaLogoProvider } from "../components/landing/EmpresaLogoContext";
 import { getCasaMatrizLogo } from "../lib/api";
@@ -49,8 +48,6 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(SITE_ORIGIN),
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    // En iPad/iPhone, al agregarla a la pantalla de inicio abre a pantalla completa con este nombre.
-    appleWebApp: { capable: true, title: SITE_TITLE, statusBarStyle: "black-translucent" },
     openGraph: {
       title: SITE_TITLE,
       description: SITE_DESCRIPTION,
@@ -91,7 +88,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             ]),
           }}
         />
-        <RegistrarServiceWorker />
         <EmpresaLogoProvider value={empresa}>
           <CartRoot>{children}</CartRoot>
         </EmpresaLogoProvider>
