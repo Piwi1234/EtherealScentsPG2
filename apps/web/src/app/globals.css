@@ -17051,7 +17051,10 @@ a.envio-chip-compra:hover { background: color-mix(in srgb, var(--color-accent, #
 .envio-modal-fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; align-items: end; }
 .envio-modal-fila > div { min-width: 0; }
 .envio-modal-fila label { font-size: 13px; }
-.envio-modal-tabla { max-height: 300px; overflow: auto; border: 1px solid var(--color-divider, #e8e0d0); border-radius: 10px; margin-top: 6px; }
+/* Sin min-width: 0 los hijos de la grilla crecen hasta el ancho de la tabla y se salen del modal. */
+.envio-modal-form { min-width: 0; }
+.envio-modal-form > div { min-width: 0; max-width: 100%; }
+.envio-modal-tabla { max-width: 100%; color-scheme: dark; max-height: 300px; overflow: auto; border: 1px solid var(--color-divider, #e8e0d0); border-radius: 10px; margin-top: 6px; }
 .envio-modal-tabla .table { width: 100%; margin: 0; }
 .envio-modal-tabla thead th { position: sticky; top: 0; z-index: 1; background: var(--color-surface, #fff); box-shadow: 0 1px 0 var(--color-divider, #e8e0d0); white-space: nowrap; }
 .envio-modal-tabla .table th:first-child, .envio-modal-tabla .table td:first-child { padding-left: 14px; }

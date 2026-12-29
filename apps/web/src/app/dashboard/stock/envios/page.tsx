@@ -618,7 +618,7 @@ function EnviosContenido() {
 
       {modalOpen && (
         <Modal title="Nuevo envío" onClose={() => setModalOpen(false)} maxWidth={720}>
-          <form className="form-grid" onSubmit={handleCreate}>
+          <form className="form-grid envio-modal-form" onSubmit={handleCreate}>
             <div className="envio-modal-fila">
               <div>
                 <label>Almacén destino</label>

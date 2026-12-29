@@ -103,6 +103,8 @@ export default function ProductsPage() {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [offerFilter, setOfferFilter] = useState<"" | "discount" | "flash">("");
+  // Revisión rápida: productos con alguna variante en Preventa y/o No disponible.
+  const [estadoFilter, setEstadoFilter] = useState<"" | "preventa" | "nodisponible" | "ambos">("");
   const [productCodeInput, setProductCodeInput] = useState("");
   const [debouncedProductCode, setDebouncedProductCode] = useState("");
   // "" = Recientes (orden por defecto del backend, más nuevo primero).
@@ -156,7 +158,7 @@ export default function ProductsPage() {
   // No se cargan productos hasta que se elija al menos un filtro (evita traer la tabla completa,
   // con sus columnas variables, apenas se entra a la página).
   const hasAnyFilter = Boolean(
-    effectiveCategoryFilter || brandFilter || debouncedSearch.trim() || offerFilter || debouncedProductCode.trim(),
+    effectiveCategoryFilter || brandFilter || debouncedSearch.trim() || offerFilter || estadoFilter || debouncedProductCode.trim(),
   );
 
   // Las marcas solo se asignan a subcategorías (nunca a categorías raíz), así que si todavía no
@@ -187,6 +189,7 @@ export default function ProductsPage() {
     setSearchInput("");
     setDebouncedSearch("");
     setOfferFilter("");
+    setEstadoFilter("");
     setProductCodeInput("");
     setDebouncedProductCode("");
     setSortFilter("");
@@ -204,6 +207,9 @@ export default function ProductsPage() {
     if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
     if (offerFilter === "discount") params.set("onlyDiscounted", "true");
     else if (offerFilter === "flash") params.set("onlyFlash", "true");
+    if (estadoFilter === "preventa") params.set("onlyAny", "preventa");
+    else if (estadoFilter === "nodisponible") params.set("onlyAny", "nodisponible");
+    else if (estadoFilter === "ambos") params.set("onlyAny", "preventa,nodisponible");
     if (debouncedProductCode.trim()) params.set("productCode", debouncedProductCode.trim());
     if (sortFilter) params.set("sortBy", sortFilter);
     params.set("page", String(pageNumber));
@@ -236,6 +242,10 @@ export default function ProductsPage() {
     setDebouncedSearch(searchFromUrl);
     const offerFromUrl = params.get("oferta");
     setOfferFilter(offerFromUrl === "discount" || offerFromUrl === "flash" ? offerFromUrl : "");
+    const estadoFromUrl = params.get("estado");
+    setEstadoFilter(
+      estadoFromUrl === "preventa" || estadoFromUrl === "nodisponible" || estadoFromUrl === "ambos" ? estadoFromUrl : "",
+    );
     const productCodeFromUrl = params.get("productCode") ?? "";
     setProductCodeInput(productCodeFromUrl);
     setDebouncedProductCode(productCodeFromUrl);
@@ -263,6 +273,7 @@ export default function ProductsPage() {
     setOrDelete("brandId", brandFilter || null);
     setOrDelete("search", debouncedSearch.trim() || null);
     setOrDelete("oferta", offerFilter || null);
+    setOrDelete("estado", estadoFilter || null);
     setOrDelete("productCode", debouncedProductCode.trim() || null);
     setOrDelete("sortBy", sortFilter || null);
     setOrDelete("page", pageNumber > 1 ? String(pageNumber) : null);
@@ -278,6 +289,7 @@ export default function ProductsPage() {
     brandFilter,
     debouncedSearch,
     offerFilter,
+    estadoFilter,
     debouncedProductCode,
     sortFilter,
     pageNumber,
@@ -387,6 +399,7 @@ export default function ProductsPage() {
     brandFilter,
     debouncedSearch,
     offerFilter,
+    estadoFilter,
     debouncedProductCode,
     sortFilter,
     pageNumber,
@@ -804,6 +817,22 @@ export default function ProductsPage() {
             <option value="">Todas</option>
             <option value="discount">Con Descuento</option>
             <option value="flash">Con Temporizador</option>
+          </select>
+        </div>
+        <div className="filter-field" style={{ minWidth: 200 }}>
+          <label className="filter-label">Estado</label>
+          <select
+            className="field"
+            value={estadoFilter}
+            onChange={(e) => {
+              setEstadoFilter(e.target.value as typeof estadoFilter);
+              setPageNumber(1);
+            }}
+          >
+            <option value="">Todos</option>
+            <option value="ambos">Preventa y No disponibles</option>
+            <option value="preventa">Solo Preventa</option>
+            <option value="nodisponible">Solo No disponibles</option>
           </select>
         </div>
         <div className="filter-field" style={{ minWidth: 200 }}>
