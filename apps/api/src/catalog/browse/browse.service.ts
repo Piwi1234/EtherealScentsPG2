@@ -308,6 +308,7 @@ export class CatalogBrowseService {
       ],
     };
     const condPreventa: Prisma.ProductWhereInput = { variants: { some: { estado: "PREVENTA" } } };
+    const condNoDisponible: Prisma.ProductWhereInput = { variants: { some: { estado: "NO_DISPONIBLE" } } };
 
     if (query.onlyDiscounted === "true") andConditions.push(condDescuento);
     if (query.onlyFlash === "true") andConditions.push(condFlash);
@@ -320,6 +321,7 @@ export class CatalogBrowseService {
       if (nombres.has("descuento")) alguna.push(condDescuento);
       if (nombres.has("flash")) alguna.push(condFlash);
       if (nombres.has("preventa")) alguna.push(condPreventa);
+      if (nombres.has("nodisponible")) alguna.push(condNoDisponible);
       if (alguna.length > 0) andConditions.push({ OR: alguna });
     }
 
